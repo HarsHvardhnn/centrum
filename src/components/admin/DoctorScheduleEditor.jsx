@@ -2064,6 +2064,14 @@ const DoctorScheduleManager = ({ isModal = false, doctorId, onClose }) => {
             {renderAppointmentDetailsModal()}
           </div>
         )}
+        {/* Without this the delete confirmations never appear in modal mode, so "Usuń blok" / "Usuń na stałe" did nothing. */}
+        <ConfirmDialog
+          open={Boolean(confirmDialog)}
+          title={confirmDialog?.title}
+          message={confirmDialog?.message}
+          onConfirm={confirmDialog?.onConfirm}
+          onClose={() => setConfirmDialog(null)}
+        />
       </div>
     );
   }
