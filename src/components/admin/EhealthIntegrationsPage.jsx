@@ -74,7 +74,6 @@ function validateEntity(org = {}) {
   if (org.nip && !nipOk(org.nip)) problems.push("NIP: 10 cyfr z poprawną sumą kontrolną.");
   if (org.regon && !regonOk(org.regon)) problems.push("REGON: 9 cyfr (z sumą kontrolną) albo 14 cyfr jednostki.");
   if (org.rpwdl && digits(org.rpwdl).length !== 12) problems.push("Numer księgi rejestrowej (RPWDL): 12 cyfr.");
-  if (org.rpwdlUnit && !/^\d{2}$/.test(String(org.rpwdlUnit).trim())) problems.push("Kod jednostki (część V): 2 cyfry.");
   if (org.postalCode && !/^\d{2}-\d{3}$/.test(String(org.postalCode).trim())) problems.push("Kod pocztowy: 00-000.");
   if (org.phone && !/^\+48\d{9}$/.test(String(org.phone).replace(/\s/g, ""))) problems.push("Telefon: +48 i 9 cyfr.");
   return problems;
