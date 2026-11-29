@@ -46,6 +46,7 @@ export default function CancelDocumentDialog({ document: doc, patientName, onClo
       open
       isDestructive
       layer="z-[120]"
+      doctorLine={ezla ? "Anulowanie w ZUS" : "Anulowanie w P1"}
       title={ezla ? `Anulowanie e-ZLA ${number}` : `Anulowanie ${NAMES[service] || "dokumentu"}`}
       actionText={ezla ? "Podpisz i anuluj w ZUS" : "Podpisz i anuluj w P1"}
       offlineText="Brak połączenia – dokument nie został anulowany. Spróbuj ponownie."

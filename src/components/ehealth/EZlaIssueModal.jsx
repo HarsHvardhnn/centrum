@@ -248,7 +248,8 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
     setOverlaps(clash);
     setOverlapOk(false);
     setChecked(true);
-    if (!clash.length) toast.success("Dokument sprawdzony – gotowy do podpisu.", { id: "ezla" });
+    if (clash.length) toast.warning("Pacjent ma już aktywne e-ZLA na te dni. Przeczytaj ostrzeżenie i potwierdź.", { id: "ezla" });
+    else toast.success("Dokument sprawdzony – gotowy do podpisu.", { id: "ezla" });
   };
 
   const openSign = async () => {
@@ -675,7 +676,7 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
           )}
 
           {!result && !failure && overlaps.length > 0 && (
-            <div role="alert" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <div role="alert" ref={(node) => node?.scrollIntoView({ block: "nearest" })} className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
               <p className="font-semibold">Pacjent ma już aktywne e-ZLA na te dni: {overlaps.map((c) => `${[c.series, c.number].filter(Boolean).join(" ") || "bez numeru"} (${polishDay(c.from)}–${polishDay(c.to)})`).join(", ")}.</p>
               <p>Anuluj tamto zwolnienie albo wystaw kontynuację od {polishDay(addDays(overlaps.map((c) => c.to).sort().pop(), 1))}.</p>
               <label className="mt-1 flex items-center gap-2 font-semibold">
@@ -695,7 +696,8 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
         {!result && !failure && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3">
             <button type="button" onClick={onClose} className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100">Anuluj i wróć</button>
-            {checked && <p role="status" className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700"><CheckCircle2 size={16} /> Dokument sprawdzony – gotowy do podpisu</p>}
+            {checked && !blockedSend && <p role="status" className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700"><CheckCircle2 size={16} /> Dokument sprawdzony – gotowy do podpisu</p>}
+            {checked && overlaps.length > 0 && !overlapOk && <p role="status" className="inline-flex items-center gap-1 text-sm font-semibold text-amber-700"><AlertTriangle size={16} /> Potwierdź nakładające się zwolnienie powyżej</p>}
             <div className="flex gap-2">
               <button type="button" disabled={checking} onClick={runCheck} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-60">{checking ? "Sprawdzam…" : "Sprawdź dokument"}</button>
               <button type="button" disabled={!checked || busy || blockedSend} onClick={openSign} className="rounded-lg bg-indigo-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40">Podpisz i wyślij do ZUS</button>

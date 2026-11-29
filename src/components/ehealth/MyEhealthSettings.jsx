@@ -5,7 +5,7 @@ import { readCertificateFile, resetSigningStatus } from "./ehealthSigning";
 import EwusAccountForm from "./EwusAccountForm";
 
 const inp = "w-full p-2 border border-gray-300 rounded-lg text-sm disabled:bg-gray-100 disabled:text-gray-400";
-const errText = (err) => err?.response?.data?.error?.message || err?.response?.data?.message || err?.message || "Operacja nie powiodła się";
+const errText = (err) => err?.response?.data?.error?.message || err?.response?.data?.message || err?.message || "Nie udało się wykonać operacji – serwer nie podał przyczyny. Spróbuj ponownie.";
 const ROLE_LABEL = { LEK: "Lekarz", LEKD: "Lekarz dentysta", PIEL: "Pielęgniarka / położna", FIZJO: "Fizjoterapeuta" };
 
 function Badge({ tone, children }) {
