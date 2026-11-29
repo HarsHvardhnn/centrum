@@ -853,7 +853,7 @@ const PatientDetailsPage = () => {
       } catch (err) {
         if (cancelled) return;
         console.error("Error fetching data:", err);
-        setError("Błąd serwera. Spróbuj ponownie za chwilę.");
+        setError(err?.response?.status === 403 ? "Brak dostępu do wizyty innego lekarza" : "Błąd serwera. Spróbuj ponownie za chwilę.");
       } finally {
         if (!cancelled) {
           setIsLoading(false);

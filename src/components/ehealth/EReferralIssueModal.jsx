@@ -179,6 +179,7 @@ const EReferralIssueModal = ({
       icd: !parseCoded(primaryIcd10).code || !parseCoded(primaryIcd10).name,
       purpose: !justification.trim(),
       address: addressProblem(),
+      pesel: !/^\d{11}$/.test(String(details?.pesel || "").replace(/\s/g, "")),
       procedure: !procedures.some((value) => parseCoded(value).code && parseCoded(value).name),
     };
     const next = [];
@@ -186,6 +187,7 @@ const EReferralIssueModal = ({
     if (found.icd) next.push("Wybierz rozpoznanie: kliknij „Pobierz z wizyty” albo wyszukaj kod ICD-10.");
     if (found.purpose) next.push("Wpisz cel skierowania.");
     if (found.procedure) next.push("Dodaj co najmniej jedną procedurę ICD-9 (rodzaj badania, konsultacji lub leczenia) – wybierz ją z listy.");
+    if (found.pesel) next.push("Brak prawidłowego numeru PESEL pacjenta – bez niego nie można wystawić e-skierowania („Popraw dane”).");
     if (found.address) next.push(`${found.address} – „Popraw dane”.`);
     setMissing(found);
     setErrors(next);
