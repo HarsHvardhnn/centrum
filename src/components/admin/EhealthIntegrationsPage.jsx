@@ -36,8 +36,7 @@ const USAGE_SHORT = {
 
 const ORG_FIELD_LABELS = [
   ["rpwdl", "Numer księgi RPWDL (część I)", "000000928201"],
-  ["rpwdlUnit", "Jednostka organizacyjna (część V)", "np. 01"],
-  ["unitName", "Nazwa jednostki", ""],
+  ["unitName", "Nazwa zakładu leczniczego (na wydruku)", ""],
   ["name", "Nazwa podmiotu", ""],
   ["regon", "REGON", ""],
   ["nip", "NIP", ""],
@@ -602,7 +601,7 @@ const EhealthIntegrationsPage = () => {
           <div className="rounded-lg border border-gray-200 p-3">
             <p className="text-sm font-medium text-gray-700">Dane podmiotu i jednostki</p>
             <p className="mt-1 text-xs text-gray-500">
-              Numery z rejestru RPWDL. Komórki organizacyjne dodajesz w osobnej zakładce. Po zapisaniu kliknij „Wyślij dane organizacji do Medfile”.
+              Numery z rejestru RPWDL. Komórki organizacyjne (i ich jednostki, część V) dodajesz w osobnej zakładce. Po zapisaniu kliknij „Wyślij dane organizacji do Medfile”.
             </p>
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {ORG_FIELD_LABELS.filter(([key]) => !["nfzDepartment", "nfzContract"].includes(key)).map(([key, label, placeholder]) => (
