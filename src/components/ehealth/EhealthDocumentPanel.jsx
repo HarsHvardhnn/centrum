@@ -7,6 +7,7 @@ import { useUser } from "../../context/userContext";
 import EPrescriptionIssueModal from "./EPrescriptionIssueModal";
 import EReferralIssueModal from "./EReferralIssueModal";
 import EZlaIssueModal from "./EZlaIssueModal";
+import CancelDocumentDialog from "./CancelDocumentDialog";
 import {
   SERVICE_LABELS,
   STATUS_LABELS,
@@ -76,6 +77,7 @@ const EhealthDocumentPanel = ({
   const [result, setResult] = useState(null);
   const [submitError, setSubmitError] = useState(null);
   const access = useEhealthAccess();
+  const [cancelling, setCancelling] = useState(null);
   const { user } = useUser();
 
   if (!open) return null;
@@ -145,6 +147,7 @@ const EhealthDocumentPanel = ({
   if (service === "ezla") {
     return (
       <EZlaIssueModal
+        onPatientSaved={onPatientSaved}
         open
         onClose={handleClose}
         visitId={visitId}
@@ -239,21 +242,8 @@ const EhealthDocumentPanel = ({
     }
   };
 
-  const cancelDoc = async () => {
-    if (!result?.id) return;
-    if (!window.confirm("Anulować ten dokument?")) return;
-    const reason = service === "prescription" ? window.prompt("Powód anulowania e-recepty (co najmniej 5 znaków)") : "I";
-    if (service === "prescription" && (!reason || reason.trim().length < 5)) return;
-    try {
-      setBusy(true);
-      const res = await ehealthHelper.cancelDocument(service, result.id, reason.trim());
-      if (!res?.success) throw new Error(res?.error?.message || "Anulowanie nieudane");
-      applyResult(res.data);
-    } catch (err) {
-      toast.error(unwrapEhealthError(err).message);
-    } finally {
-      setBusy(false);
-    }
+  const cancelDoc = () => {
+    if (result?.id) setCancelling({ ...result, service });
   };
 
   const draftChecked = result?.status === "draft";
@@ -344,6 +334,7 @@ const EhealthDocumentPanel = ({
           )}
         </div>
       </aside>
+      <CancelDocumentDialog document={cancelling} onClose={() => setCancelling(null)} onCancelled={(doc) => applyResult(doc)} />
     </div>
   );
 };

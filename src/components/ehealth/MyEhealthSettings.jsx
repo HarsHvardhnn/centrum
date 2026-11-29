@@ -41,6 +41,7 @@ export default function MyEhealthSettings({ embedded = false, onOpenData, only =
   const [zusFile, setZusFile] = useState(null);
   const [zusPin, setZusPin] = useState("");
   const [actionPin, setActionPin] = useState("");
+  const [workplace, setWorkplace] = useState("");
   const [replacing, setReplacing] = useState(false);
   const [changeOpen, setChangeOpen] = useState(false);
   const [changeText, setChangeText] = useState("");
@@ -105,12 +106,12 @@ export default function MyEhealthSettings({ embedded = false, onOpenData, only =
     if (fileRef.current) fileRef.current.value = "";
   };
 
-  // Upload once: the file and its password go to Medfile and stay there; from now on only a PIN per document.
+  // Upload once: the file and its password go to Medfile and stay there; from now on only the password per document.
   const uploadZus = async () => {
     try {
       const certificate = await readCertificateFile(zusFile);
-      if (!zusPin) throw new Error("Wpisz PIN (hasło) certyfikatu.");
-      const res = await run(() => ehealthAdminHelper.uploadMyZusCertificate({ certificate, pin: zusPin }), "Certyfikat wgrany i sprawdzony w ZUS. Przy dokumentach wystarczy teraz PIN.");
+      if (!zusPin) throw new Error("Wpisz hasło do certyfikatu.");
+      const res = await run(() => ehealthAdminHelper.uploadMyZusCertificate({ certificate, pin: zusPin }), "Certyfikat wgrany i sprawdzony w ZUS. Przy dokumentach wystarczy teraz hasło.");
       if (res) {
         resetUpload();
         setReplacing(false);
@@ -123,13 +124,13 @@ export default function MyEhealthSettings({ embedded = false, onOpenData, only =
   };
 
   const refreshZus = async () => {
-    if (!actionPin) return toast.error("Wpisz PIN certyfikatu.");
+    if (!actionPin) return toast.error("Wpisz hasło do certyfikatu.");
     const res = await run(() => ehealthAdminHelper.refreshMyZus(actionPin), "Dane z ZUS odświeżone.");
     if (res) setActionPin("");
   };
 
   const removeZus = async () => {
-    if (!actionPin) return toast.error("Wpisz PIN certyfikatu, aby go usunąć.");
+    if (!actionPin) return toast.error("Wpisz hasło do certyfikatu, aby go usunąć.");
     if (!window.confirm("Usunąć certyfikat? Do czasu wgrania nowego e-ZLA i podpis e-skierowań będą zablokowane.")) return;
     const res = await run(() => ehealthAdminHelper.deleteMyZusCertificate(actionPin), "Certyfikat usunięty.");
     if (res) {
@@ -233,9 +234,14 @@ export default function MyEhealthSettings({ embedded = false, onOpenData, only =
 
       {tab === "zus" && (
         <div className="space-y-3">
+          {cert?.state === "expired" && (
+            <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm font-semibold text-rose-800">
+              Certyfikat ZUS wygasł {new Date(cert.validTo).toLocaleDateString("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric" })}. Pobierz nowy w PUE ZUS (eZUS) i wgraj go poniżej. Wystawianie dokumentów jest zablokowane.
+            </p>
+          )}
           <Card
             title="Certyfikat ZUS"
-            hint="Wgrywasz go raz. Plik i hasło trafiają do Medfile i tam zostają — CM7Med nie przechowuje pliku ani hasła. Potem przy e-recepcie i e-skierowaniu wpisujesz tylko PIN. e-ZLA nie wymaga PIN-u."
+            hint="Wgrywasz go raz. Plik i hasło trafiają do Medfile i tam zostają — CM7Med nie przechowuje pliku ani hasła. Potem przy każdym podpisie i anulowaniu (e-recepta, e-skierowanie, e-ZLA) wpisujesz tylko hasło."
           >
             {p.zus.stored && !replacing ? (
               <>
@@ -243,9 +249,9 @@ export default function MyEhealthSettings({ embedded = false, onOpenData, only =
                   <Badge tone={cert?.state === "expired" ? "red" : cert?.state === "expiring" ? "yellow" : "green"}>
                     {cert?.state === "expired" ? "wygasł" : cert?.state === "expiring" ? `wygasa za ${cert.daysLeft} dni` : "wgrany"}
                   </Badge>
-                  <span className="ml-2">Wystawiony dla: <b>{cert?.owner || "—"}</b> · ważny do: <b>{cert?.validTo ? new Date(cert.validTo).toLocaleDateString("pl-PL") : "—"}</b></span>
+                  <span className="ml-2">Wystawiony dla: <b>{cert?.owner || "—"}</b> · ważny do: <b>{cert?.validTo ? new Date(cert.validTo).toLocaleDateString("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—"}</b></span>
                 </p>
-                <input type="text" autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" spellCheck={false} style={{ WebkitTextSecurity: "disc" }} className={inp} placeholder="PIN certyfikatu (do odświeżenia lub usunięcia)" value={actionPin} onChange={(e) => setActionPin(e.target.value)} autoComplete="off" />
+                <input type="text" autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" spellCheck={false} style={{ WebkitTextSecurity: "disc" }} className={inp} placeholder="Hasło do certyfikatu (do odświeżenia lub usunięcia)" value={actionPin} onChange={(e) => setActionPin(e.target.value)} autoComplete="off" />
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={busy} onClick={refreshZus} className="rounded-lg bg-teal-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Pracuję…" : "Odśwież dane z ZUS"}</button>
                   <button type="button" disabled={busy} onClick={() => setReplacing(true)} className="rounded-lg border border-teal-700 px-3 py-1.5 text-sm font-semibold text-teal-800">Wymień certyfikat</button>
@@ -255,14 +261,14 @@ export default function MyEhealthSettings({ embedded = false, onOpenData, only =
             ) : (
               <>
                 <input ref={fileRef} type="file" accept=".p12,.pfx" onChange={(e) => setZusFile(e.target.files?.[0] || null)} className="block w-full text-sm" />
-                <input type="text" autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" spellCheck={false} style={{ WebkitTextSecurity: "disc" }} className={inp} placeholder="PIN (hasło) certyfikatu" value={zusPin} onChange={(e) => setZusPin(e.target.value)} autoComplete="off" />
+                <input type="text" autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" spellCheck={false} style={{ WebkitTextSecurity: "disc" }} className={inp} placeholder="Hasło do certyfikatu" value={zusPin} onChange={(e) => setZusPin(e.target.value)} autoComplete="off" />
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={busy || !zusFile || !zusPin} onClick={uploadZus} className="rounded-lg bg-teal-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">
                     {busy ? "Wgrywam i sprawdzam…" : "Wgraj i sprawdź w ZUS"}
                   </button>
                   {replacing && <button type="button" onClick={() => { setReplacing(false); resetUpload(); }} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700">Anuluj</button>}
                 </div>
-                <p className="text-xs text-gray-500">Plik .p12 / .pfx musi należeć do Ciebie (numer PESEL w certyfikacie jest porównywany z Twoim kontem). Zapamiętaj PIN — bez niego nie podpiszesz dokumentu.</p>
+                <p className="text-xs text-gray-500">Plik .p12 / .pfx musi należeć do Ciebie (numer PESEL w certyfikacie jest porównywany z Twoim kontem). Zapamiętaj hasło — bez niego nie podpiszesz dokumentu.</p>
               </>
             )}
           </Card>
@@ -283,13 +289,27 @@ export default function MyEhealthSettings({ embedded = false, onOpenData, only =
           )}
           <Card title="Miejsce wystawiania e-zwolnień" hint="Lista pochodzi z ZUS. Wybierz miejsce, w którym wystawiasz e-ZLA.">
             {p.zus.workplaces.length === 0 ? (
-              <p className="text-sm text-gray-600">{p.zus.stored ? "Wpisz PIN powyżej i kliknij „Odśwież dane z ZUS”, aby pobrać listę miejsc." : "Najpierw wgraj certyfikat ZUS (powyżej)."}</p>
+              <p className="text-sm text-gray-600">{p.zus.stored ? "Wpisz hasło powyżej i kliknij „Odśwież dane z ZUS”, aby pobrać listę miejsc." : "Najpierw wgraj certyfikat ZUS (powyżej)."}</p>
             ) : (
               <>
-                <select className={inp} value={p.zus.workplaceId} onChange={(e) => run(() => ehealthAdminHelper.putMyZlaWorkplace(e.target.value), "Zapisano miejsce wystawiania.")}>
+                <select className={inp} value={workplace || p.zus.workplaceId} onChange={(e) => setWorkplace(e.target.value)}>
                   <option value="">— wybierz —</option>
                   {p.zus.workplaces.map((w) => <option key={w.id} value={w.id}>{w.name} — {w.address} (NIP {w.nip})</option>)}
                 </select>
+                <button
+                  type="button"
+                  disabled={busy || !(workplace || p.zus.workplaceId)}
+                  onClick={async () => {
+                    const res = await run(() => ehealthAdminHelper.putMyZlaWorkplace(workplace || p.zus.workplaceId), "Zapisano miejsce wystawiania.");
+                    if (res) setWorkplace("");
+                  }}
+                  className="rounded-lg bg-teal-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
+                >Zapisz</button>
+                {p.zus.workplaceId ? (
+                  <p className="text-sm text-gray-700">Zapisane miejsce: <b>{p.zus.workplaces.find((w) => w.id === p.zus.workplaceId)?.name}</b> — {p.zus.workplaces.find((w) => w.id === p.zus.workplaceId)?.address}</p>
+                ) : (
+                  <p role="alert" className="text-sm font-semibold text-amber-800">Nie wybrano miejsca – bez niego nie można wystawić e-ZLA.</p>
+                )}
               </>
             )}
           </Card>

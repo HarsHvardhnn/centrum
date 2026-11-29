@@ -144,7 +144,7 @@ function AccessTab({ doctorId, row, setRow, reload }) {
             : !zus ? <Pill tone="red">brak</Pill>
             : new Date(zus.validTo).getTime() < Date.now() ? <Pill tone="red">wygasł</Pill>
             : <Pill tone="green">{row.zusStored ? "wgrany" : "sprawdzony"} do {new Date(zus.validTo).toLocaleDateString("pl-PL")}</Pill>}
-          <p className="mt-1 text-xs text-gray-500">Certyfikat wgrywa sama osoba (plik i PIN są jej).</p>
+          <p className="mt-1 text-xs text-gray-500">Certyfikat wgrywa sama osoba (plik i hasło są jej).</p>
         </div>
         <div className="rounded-lg border border-gray-200 p-3">
           <p className="text-xs text-gray-500">Konto eWUŚ</p>

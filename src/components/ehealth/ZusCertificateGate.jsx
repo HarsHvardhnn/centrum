@@ -22,7 +22,7 @@ const ZusCertificateGate = ({ onReady, onClose, onSkip, doctorLine }) => (
     }}
   >
     <p className="text-sm text-slate-600">
-      Aby wystawić zwolnienie, podłącz pendrive z certyfikatem ZUS, wybierz plik i wpisz PIN. Certyfikat jest używany tylko do tego
+      Aby wystawić zwolnienie, podłącz pendrive z certyfikatem ZUS, wybierz plik i wpisz hasło. Certyfikat jest używany tylko do tego
       zwolnienia i zostaje usunięty po zamknięciu okna.
     </p>
     {onSkip && (

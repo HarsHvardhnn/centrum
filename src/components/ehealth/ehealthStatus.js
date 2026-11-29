@@ -14,10 +14,13 @@ export const STATUS_LABELS = {
 };
 
 /** e-Referral wording is the same on every screen (client list ER-34 / ER-38). */
-const REFERRAL_STATUS_LABELS = { submitted: "Wystawione", failed: "Nieudane – nie wysłano" };
+const SERVICE_STATUS_LABELS = {
+  referral: { submitted: "Wystawione", failed: "Nieudane – nie wysłano" },
+  ezla: { submitted: "Wysłane do ZUS", issued: "Wysłane do ZUS", failed: "Nieudane – nie wysłano", draft: "Sprawdzone (nie wysłane do ZUS)" },
+};
 
 export function statusLabel(row) {
-  return (row?.service === "referral" && REFERRAL_STATUS_LABELS[row.status]) || STATUS_LABELS[row?.status] || row?.status || "";
+  return SERVICE_STATUS_LABELS[row?.service]?.[row.status] || STATUS_LABELS[row?.status] || row?.status || "";
 }
 
 export const SERVICE_LABELS = {
@@ -69,6 +72,8 @@ export function canCancel(doc) {
 
 export function canPrint(doc) {
   if (!doc?.id || doc.service === "eligibility") return false;
+  // The official ZUS form exists once the sick note was sent; a cancelled one is previewed with its stamp.
+  if (doc.service === "ezla") return ["submitted", "issued", "cancelled"].includes(doc.status) && !doc.payload?.sandboxOnly;
   if (doc.service !== "prescription" && doc.service !== "referral") return true;
   // Only Medfile's official printout exists, and only once P1 accepted the document and gave its access code.
   return (doc.status === "submitted" || doc.status === "issued") && !doc.payload?.sandboxOnly && Boolean(accessCodeOf(doc));

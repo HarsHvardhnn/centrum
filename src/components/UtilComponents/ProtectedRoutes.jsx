@@ -37,7 +37,6 @@ export const ProtectedRoute = ({ allowedRoles, redirectPath = "/login" }) => {
     return <LoadingScreen />;
   }
 
-  console.log("user is :", user);
   // Not logged in - redirect to login with return path
   if (!user) {
     return (

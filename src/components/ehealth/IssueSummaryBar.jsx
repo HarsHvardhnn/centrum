@@ -34,7 +34,7 @@ function ageOf(birthDate) {
 }
 
 // issued: the document already exists, so the cell is shown as a fact (issuedCellId) and can no longer be changed.
-export default function IssueSummaryBar({ patientName, pesel, birthDate, address, doctorName, pwz, patientId, visitId, issued = false, issuedCellId = "" }) {
+export default function IssueSummaryBar({ patientName, pesel, birthDate, address, doctorName, pwz, patientId, visitId, issued = false, issuedCellId = "", hideEwus = false }) {
   const [doc, setDoc] = useState(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -154,8 +154,8 @@ export default function IssueSummaryBar({ patientName, pesel, birthDate, address
           </div>
         </>
       )}
-      <span className="text-slate-300 hidden md:inline">|</span>
-      <div ref={boxRef} className="relative flex items-center gap-1.5">
+      {!hideEwus && <span className="text-slate-300 hidden md:inline">|</span>}
+      <div ref={boxRef} className={hideEwus ? "hidden" : "relative flex items-center gap-1.5"}>
         <span className="text-slate-500 font-medium">eWUŚ:</span>
         <button
           type="button"

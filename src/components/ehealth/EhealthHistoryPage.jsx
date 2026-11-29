@@ -7,6 +7,7 @@ import { useUser } from "../../context/userContext";
 import clinicFlowHelper from "../../helpers/clinicFlowHelper";
 import { toast } from "sonner";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
+import CancelDocumentDialog from "./CancelDocumentDialog";
 import {
   SERVICE_LABELS,
   statusLabel,
@@ -36,6 +37,7 @@ const EhealthHistoryPage = () => {
   const [previewDoc, setPreviewDoc] = useState(null);
   const [detailsDoc, setDetailsDoc] = useState(null);
   const [accessDoc, setAccessDoc] = useState(null);
+  const [cancelling, setCancelling] = useState(null);
   const [auditOpen, setAuditOpen] = useState(false);
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -330,7 +332,7 @@ const EhealthHistoryPage = () => {
                             Ponów
                           </button>
                         )}
-                        {canPrint(row) && (
+                        {canPrint(row) && !(row.service === "ezla" && row.status === "cancelled") && (
                           <button
                             type="button"
                             disabled={busy}
@@ -347,16 +349,7 @@ const EhealthHistoryPage = () => {
                             type="button"
                             disabled={busy}
                             className="px-2 py-1 text-xs border border-red-300 text-red-700 rounded"
-                            onClick={() => {
-                              if (!window.confirm("Anulować ten dokument?")) return;
-                              const reason = row.service === "prescription" ? window.prompt("Powód anulowania e-recepty (co najmniej 5 znaków)") : "I";
-                              if (row.service === "prescription" && (!reason || reason.trim().length < 5)) return;
-                              run(
-                                row.id,
-                                () => ehealthHelper.cancelDocument(row.service, row.id, reason.trim()),
-                                "Anulowano"
-                              );
-                            }}
+                            onClick={() => setCancelling(row)}
                           >
                             Anuluj
                           </button>
@@ -373,6 +366,7 @@ const EhealthHistoryPage = () => {
       {previewDoc && <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />}
       {detailsDoc && <DocumentDetailsModal doc={detailsDoc} onClose={() => setDetailsDoc(null)} />}
       {accessDoc && <DocumentAccessModal doc={accessDoc} onClose={() => setAccessDoc(null)} onChanged={() => load()} />}
+      <CancelDocumentDialog document={cancelling} onClose={() => setCancelling(null)} onCancelled={() => load()} />
       {auditOpen && <AuditLogModal onClose={() => setAuditOpen(false)} />}
       <EhealthDocumentPanel
         open={Boolean(copy)}

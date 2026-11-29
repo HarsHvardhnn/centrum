@@ -22,6 +22,7 @@ const CertificateModal = ({
   children,
   layer = "z-[70]",
   forceFile = false,
+  passwordOnly = false,
   offlineText = "Brak połączenia – nic nie zostało wysłane. Spróbuj ponownie.",
   onCancel,
   onSubmit,
@@ -55,7 +56,7 @@ const CertificateModal = ({
   if (!open) return null;
 
   // The certificate was uploaded once and stays with Medfile: only the PIN is asked for.
-  const pinOnly = needsCertificate && stored && !forceFile;
+  const pinOnly = needsCertificate && (passwordOnly || (stored && !forceFile));
   const ready = !needsCertificate || (pinOnly ? Boolean(signing.pin) : signing.certificate && signing.pin);
 
   const submit = async () => {

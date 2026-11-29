@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { apiCaller, axiosInstance } from "../utils/axiosInstance";
-import { obtainSigning, signingStored, takeProvidedSigning } from "../components/ehealth/ehealthSigning";
+import { obtainSigning, takeProvidedSigning } from "../components/ehealth/ehealthSigning";
 
 const unwrap = (response) => response.data;
 const busyPrintouts = new Set();
@@ -112,8 +112,9 @@ const ehealthHelper = {
     return apiCaller("POST", "/api/ehealth/prescriptions", signing ? { ...body, signing } : body).then(unwrap);
   },
 
-  retryPrescription(id) {
-    return apiCaller("POST", `/api/ehealth/prescriptions/${id}/retry`, { retry: true }).then(unwrap);
+  async retryPrescription(id) {
+    const signing = await obtainSigning({ title: "Podpis e-recepty", actionText: "Podpisz i wyślij ponownie" });
+    return apiCaller("POST", `/api/ehealth/prescriptions/${id}/retry`, { retry: true, ...(signing ? { signing } : {}) }).then(unwrap);
   },
 
   async submitReferral(body) {
@@ -121,12 +122,13 @@ const ehealthHelper = {
     return apiCaller("POST", "/api/ehealth/referrals", signing ? { ...body, signing } : body).then(unwrap);
   },
 
-  retryReferral(id) {
-    return apiCaller("POST", `/api/ehealth/referrals/${id}/retry`, { retry: true }).then(unwrap);
+  async retryReferral(id) {
+    const signing = await obtainSigning({ title: "Podpis e-skierowania", actionText: "Podpisz i wyślij ponownie" });
+    return apiCaller("POST", `/api/ehealth/referrals/${id}/retry`, { retry: true, ...(signing ? { signing } : {}) }).then(unwrap);
   },
 
   submitEzla(body) {
-    // With a stored certificate the dialog handed over the PIN; otherwise the e-ZLA session is used.
+    // The signing window handed over the certificate password for this one signature.
     const signing = takeProvidedSigning();
     return apiCaller("POST", "/api/ehealth/ezla", signing ? { ...body, signing } : body).then(unwrap);
   },
@@ -144,21 +146,29 @@ const ehealthHelper = {
     return apiCaller("GET", `/api/ehealth/ezla/context?${params.toString()}`).then(unwrap);
   },
 
-  retryEzla(id) {
-    return apiCaller("POST", `/api/ehealth/ezla/${id}/retry`, { retry: true }).then(unwrap);
+  async retryEzla(id) {
+    const signing = await obtainSigning({ title: "Podpis e-ZLA", actionText: "Podpisz i wyślij ponownie" });
+    return apiCaller("POST", `/api/ehealth/ezla/${id}/retry`, { retry: true, ...(signing ? { signing } : {}) }).then(unwrap);
+  },
+
+  ezlaRules(visitId) {
+    const params = new URLSearchParams({ visitId: String(visitId || "") });
+    return apiCaller("GET", `/api/ehealth/ezla/rules?${params.toString()}`).then(unwrap);
+  },
+
+  ezlaCancelReasons() {
+    return apiCaller("GET", "/api/ehealth/ezla/cancel-reasons").then(unwrap);
   },
 
   handoffEzla(id) {
     return apiCaller("POST", `/api/ehealth/ezla/${id}/handoff`, { handoff: true }).then(unwrap);
   },
 
-  async cancelDocument(service, id, reason) {
-    // e-ZLA with an uploaded certificate needs no PIN.
-    const signing = service === "ezla" && (await signingStored())
-      ? null
-      : await obtainSigning({ title: "Podpis anulowania", actionText: "Podpisz i anuluj", isDestructive: true });
+  async cancelDocument(service, id, reason, extra = {}) {
+    const signing = await obtainSigning({ title: "Podpis anulowania", actionText: "Podpisz i anuluj", isDestructive: true });
     return apiCaller("POST", `/api/ehealth/${pathFor(service)}/${id}/cancel`, {
-      reason: reason || "I",
+      reason,
+      ...extra,
       ...(signing ? { signing } : {}),
     }).then(unwrap);
   },

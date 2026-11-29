@@ -31,6 +31,7 @@ import VisitClinicDocuments, { VisitFilePreview } from "./VisitClinicDocuments";
 import EhealthIssueShortcuts from "../../../ehealth/EhealthIssueShortcuts";
 import ReferralRealizationCard from "../../../ehealth/ReferralRealizationCard";
 import EhealthDocumentPanel from "../../../ehealth/EhealthDocumentPanel";
+import ehealthHelper from "../../../../helpers/ehealthHelper";
 import { Trash2, Calendar, PlusCircle, Info, X, FileText, Clock, User, Video, Activity, Save } from "lucide-react";
 import { toast } from "sonner";
 import { translateStatus, getVisitModeLabel, getVisitModeStyle, getVisitTypeDisplayLabel, stripDoctorTitle } from "../../../../utils/statusHelper";
@@ -923,6 +924,11 @@ const PatientDetailsPage = () => {
         newEndTime: endTime
       });
       toast.success("Data wizyty zaktualizowana");
+      // The visit date is the day of examination a sick note was checked against.
+      ehealthHelper.history({ visitId: currentAppointmentId, service: "ezla" }).then((res) => {
+        const issued = (res?.data || []).filter((row) => row.service === "ezla" && ["submitted", "issued"].includes(row.status));
+        if (issued.length) toast.warning("Dla tej wizyty wystawiono już e-ZLA. Data wizyty to dzień badania – sprawdź, czy zwolnienie jest nadal prawidłowe.", { duration: 15000 });
+      }).catch(() => {});
       setSelectedAppointment((prev) => (prev ? { ...prev, date: newDate } : null));
       setAppointments((prev) =>
         prev.map((apt) => (apt._id === currentAppointmentId ? { ...apt, date: newDate } : apt))

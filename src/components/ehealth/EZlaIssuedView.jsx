@@ -2,6 +2,7 @@ import React from "react";
 import { FileText, Printer, ShieldCheck, Trash2, AlertTriangle } from "lucide-react";
 import { STATUS_LABELS } from "./ehealthStatus";
 import { formatDateTime, formatPeriod } from "./ezlaFormat";
+import { polishDay } from "./ezlaRules";
 
 const INSTITUTIONS = { KRUS: "KRUS", INNE_W_POLSCE: "inny ubezpieczyciel w Polsce", W_INNYM_PANSTWIE: "ubezpieczyciel w innym państwie" };
 
@@ -53,13 +54,16 @@ export default function EZlaIssuedView({ result, days, busy, onPreview, onPrint,
           {!payer ? (
             <>Ubezpieczenie: {INSTITUTIONS[payload.institution] || "ZUS"}. Płatnik składek nie jest wskazany.</>
           ) : paper || !sent ? (
-            <>Płatnik składek: <strong className="text-slate-900">{payerName}</strong> ({payerId}).{paper ? " Pacjent musi dostarczyć pracodawcy podpisany wydruk zaświadczenia." : ""}</>
+            <>Płatnik składek: <strong className="text-slate-900">{payerName}</strong> ({payerId}).{paper ? " Wydrukuj zaświadczenie, podpisz je i przybij pieczątkę, a potem przekaż pacjentowi – pacjent zanosi je pracodawcy." : ""}</>
           ) : (
             <>Dokument został przekazany na profil płatnika składek: <strong className="text-slate-900">{payerName}</strong> ({payerId}). Pacjent nie musi dostarczać wydruku pracodawcy.</>
           )}
         </p>
-        {cancelled && payload.cancellationReason && (
-          <p className="mx-auto mt-3 max-w-md rounded-xl border border-rose-200 bg-white p-3 text-xs text-rose-800">Powód anulowania: {payload.cancellationReason}</p>
+        {cancelled && (
+          <p className="mx-auto mt-3 max-w-md rounded-xl border border-rose-200 bg-white p-3 text-xs text-rose-800">
+            Anulowano {formatDateTime(payload.cancelledAt) || ""}{payload.cancelledByName ? ` · ${payload.cancelledByName}` : ""}
+            {payload.cancellationReason ? ` · powód: ${payload.cancellationReason}` : ""}
+          </p>
         )}
       </div>
 
@@ -67,7 +71,7 @@ export default function EZlaIssuedView({ result, days, busy, onPreview, onPrint,
         <button type="button" onClick={onPreview} className="flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">
           <FileText size={16} /> Otwórz podgląd (PDF)
         </button>
-        <button type="button" onClick={onPrint} className={`flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white hover:bg-indigo-700 ${paper ? "ring-2 ring-amber-400 ring-offset-2" : ""}`}>
+        <button type="button" onClick={onPrint} disabled={cancelled || !sent} title={cancelled ? "Anulowanego zaświadczenia nie drukuje się dla pacjenta ani płatnika" : ""} className={`disabled:cursor-not-allowed disabled:opacity-40 flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white hover:bg-indigo-700 ${paper ? "ring-2 ring-amber-400 ring-offset-2" : ""}`}>
           <Printer size={16} /> Wydrukuj zaświadczenie
         </button>
         <button type="button" disabled={busy || cancelled} onClick={onCancel} className="flex items-center justify-center gap-2 rounded-xl border border-rose-300 bg-white px-4 py-3 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-400">
@@ -85,7 +89,7 @@ export default function EZlaIssuedView({ result, days, busy, onPreview, onPrint,
           </div>
           <div>
             <span className="block text-slate-500">Wskazanie lekarskie:</span>
-            <strong className="text-slate-900">{payload.suggestion === "1" ? "1 — Chory powinien leżeć" : "2 — Chory może chodzić"}</strong>
+            <strong className="text-slate-900">{payload.suggestion === "1" ? "1 — chory powinien leżeć" : "2 — chory może chodzić"}</strong>
             <span className="mt-0.5 block text-[11px] text-slate-500">Pobyt w szpitalu: {hospital || "NIE"}</span>
           </div>
           <div>
@@ -97,7 +101,7 @@ export default function EZlaIssuedView({ result, days, busy, onPreview, onPrint,
         {payload.familyMemberCode && (
           <p className="border-t border-slate-100 pt-2 text-slate-600">
             Opieka nad członkiem rodziny: {[payload.relationship, payload.familyName].filter(Boolean).join(", ")}
-            {payload.familyMemberDate ? `, data urodzenia: ${String(payload.familyMemberDate).slice(0, 10)}` : ""}
+            {payload.familyMemberDate ? `, data urodzenia: ${polishDay(payload.familyMemberDate)}` : ""}
           </p>
         )}
         {payload.issuingPlace?.name && <p className="text-slate-600">Miejsce udzielania świadczeń: {payload.issuingPlace.name}</p>}

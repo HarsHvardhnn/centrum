@@ -71,13 +71,13 @@ const CertificateFields = ({ onChange, onSubmit, info, error, disabled, destruct
               if (e.key === "Enter") onSubmit?.();
             }}
             className={`h-11 w-full rounded-xl border border-slate-300 px-3 pr-11 text-sm tracking-widest outline-none focus:ring-2 ${ring}`}
-            placeholder="Wpisz PIN"
+            placeholder="Wpisz hasło"
           />
-          <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Ukryj PIN" : "Pokaż PIN"} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-500">
+          <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Ukryj hasło" : "Pokaż hasło"} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-500">
             {show ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
         </div>
-        <p className="mt-1.5 text-[11px] text-slate-500">PIN i plik nie są nigdzie zapisywane. Podajesz je przy każdym podpisie.</p>
+        <p className="mt-1.5 text-[11px] text-slate-500">Hasło i plik nie są nigdzie zapisywane. Podajesz je przy każdym podpisie.</p>
       </div>
 
       {info && (

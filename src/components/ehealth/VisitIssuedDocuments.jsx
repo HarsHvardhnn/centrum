@@ -4,11 +4,18 @@ import { useSearchParams } from "react-router-dom";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import { SERVICE_LABELS, accessCodeOf, canCancel, canPrint } from "./ehealthStatus";
 import { formatDateTime, formatPeriod } from "./ezlaFormat";
+import CancelDocumentDialog from "./CancelDocumentDialog";
 
 function statusView(status, service) {
   if (service === "referral") {
     if (status === "cancelled") return { label: "Anulowane", className: "bg-red-50 text-red-700" };
     if (status === "issued" || status === "submitted") return { label: "Wystawione", className: "bg-emerald-50 text-emerald-700" };
+    if (status === "failed" || status === "retry") return { label: "Nieudane – nie wysłano", className: "bg-red-50 text-red-700" };
+  }
+  if (service === "ezla") {
+    if (status === "cancelled") return { label: "Anulowane", className: "bg-red-50 text-red-700" };
+    if (status === "issued" || status === "submitted") return { label: "Wysłane do ZUS", className: "bg-emerald-50 text-emerald-700" };
+    if (status === "draft") return { label: "Sprawdzone, niewysłane", className: "bg-amber-50 text-amber-800" };
     if (status === "failed" || status === "retry") return { label: "Nieudane – nie wysłano", className: "bg-red-50 text-red-700" };
   }
   if (status === "cancelled") return { label: "Anulowana w P1", className: "bg-red-50 text-red-700" };
@@ -60,6 +67,7 @@ function titleOf(service, index) {
 const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, patientPhone, onCopy, onChanged }) => {
   const [rows, setRows] = useState([]);
   const [busyId, setBusyId] = useState("");
+  const [cancelling, setCancelling] = useState(null);
 
   const load = async () => {
     if (!visitId) {
@@ -127,6 +135,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, pat
         const summary = summaryOf(row);
         const busy = busyId === row.id;
         const cancelled = row.status === "cancelled";
+        const ezla = row.service === "ezla";
         const buttonClass = "px-2.5 py-1 text-xs border border-gray-200 rounded-md bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-50";
         return (
           <li
@@ -161,7 +170,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, pat
                   Podgląd PDF
                 </button>
               )}
-              {canPrint(row) && (
+              {canPrint(row) && !(ezla && cancelled) && (
                 <button
                   type="button"
                   disabled={busy}
@@ -171,7 +180,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, pat
                   Drukuj
                 </button>
               )}
-              {!cancelled && (
+              {!cancelled && !ezla && (
                 <button type="button" className={buttonClass} onClick={() => sendSms(row)}>Wyślij SMS</button>
               )}
               {canCancel(row) && (
@@ -179,20 +188,21 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, pat
                   type="button"
                   disabled={busy}
                   className="px-2.5 py-1 text-xs font-medium text-red-600 hover:text-red-700 disabled:opacity-50"
-                  onClick={() => {
-                    if (!window.confirm("Anulować ten dokument?")) return;
-                    const reason = row.service === "prescription" ? window.prompt("Powód anulowania e-recepty (co najmniej 5 znaków)") : "I";
-                    if (row.service === "prescription" && (!reason || reason.trim().length < 5)) return;
-                    run(row.id, () => ehealthHelper.cancelDocument(row.service, row.id, reason.trim()), "Anulowano");
-                  }}
+                  onClick={() => setCancelling(row)}
                 >
                   Anuluj
                 </button>
               )}
             </div>
+            {cancelled && row.payload?.cancelledAt && (
+              <p className="mt-1 text-[11px] text-red-700">
+                Anulowano {formatDateTime(row.payload.cancelledAt)}{row.payload.cancelledByName ? ` · ${row.payload.cancelledByName}` : ""}{row.payload.cancellationReason ? ` · powód: ${row.payload.cancellationReason}` : ""}
+              </p>
+            )}
           </li>
         );
       })}
+      <CancelDocumentDialog document={cancelling} onClose={() => setCancelling(null)} onCancelled={() => { load(); onChanged?.(); }} />
     </ul>
   );
 };
