@@ -76,7 +76,8 @@ export function canPrint(doc) {
   if (doc.service === "ezla") return ["submitted", "issued", "cancelled"].includes(doc.status) && !doc.payload?.sandboxOnly;
   if (doc.service !== "prescription" && doc.service !== "referral") return true;
   // Only Medfile's official printout exists, and only once P1 accepted the document and gave its access code.
-  return (doc.status === "submitted" || doc.status === "issued") && !doc.payload?.sandboxOnly && Boolean(accessCodeOf(doc));
+  const accepted = doc.status === "submitted" || doc.status === "issued" || (doc.service === "referral" && doc.status === "cancelled");
+  return accepted && !doc.payload?.sandboxOnly && Boolean(accessCodeOf(doc));
 }
 
 // Medfile returns the patient PIN glued to the PESEL (4 + 11 digits). Patients and pharmacies use only the 4-digit PIN.

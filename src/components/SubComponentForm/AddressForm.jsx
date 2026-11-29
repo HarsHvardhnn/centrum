@@ -2,6 +2,7 @@
 
 import { useFormContext } from "../../context/SubStepFormContext";
 import { VOIVODESHIPS, normalizeVoivodeship, formatVoivodeshipLabel } from "../../utils/voivodeshipUtils";
+import { formatPostcode, isPoland, postcodeProblem } from "../../utils/patientRules";
 
 const AddressForm = () => {
   const { formData, updateFormData } = useFormContext();
@@ -44,10 +45,11 @@ const AddressForm = () => {
             type="text" 
             name="pinCode"
             value={formData.pinCode}
-            onChange={handleChange}
-            placeholder="Wprowadź kod" 
+            onChange={(e) => updateFormData("pinCode", isPoland(formData.country) ? formatPostcode(e.target.value) : e.target.value)}
+            placeholder="00-000"
             className="w-full px-3 py-2 border border-gray-300 rounded-md"
           />
+          {formData.pinCode && postcodeProblem(formData.pinCode, formData.country) ? <p className="mt-1 text-xs text-red-600">{postcodeProblem(formData.pinCode, formData.country)}</p> : null}
         </div>
       </div>
       
@@ -62,6 +64,7 @@ const AddressForm = () => {
             placeholder="np. 12A"
             className="w-full px-3 py-2 border border-gray-300 rounded-md"
           />
+          {formData.address && !formData.houseNumber && isPoland(formData.country) ? <p className="mt-1 text-xs text-amber-700">Wpisz numer domu – bez niego nie można wystawić e-recepty ani e-skierowania.</p> : null}
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Nr lokalu</label>

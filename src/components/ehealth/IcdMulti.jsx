@@ -1,7 +1,7 @@
 import React from "react";
 import { X } from "lucide-react";
-import { Stethoscope } from "lucide-react";
-import IcdCombobox, { isIcdRange, unusedVisitCodes } from "./IcdCombobox";
+import IcdCombobox, { isIcdRange } from "./IcdCombobox";
+import VisitImport from "./VisitImport";
 
 export const MAX_DIAGNOSES = 5;
 
@@ -15,13 +15,11 @@ export function uniqueExtra(code, extra) {
 export default function IcdMulti({ visitDiagnoses = [], code, name, extra = [], onChange, optional = false, label }) {
   const list = uniqueExtra(code, extra);
   const taken = [code, ...list.map((row) => row.code)].filter(Boolean);
-  const headings = visitDiagnoses.filter((row) => isIcdRange(row.code)).map((row) => row.code);
-  const fromVisit = unusedVisitCodes(visitDiagnoses, taken);
-  // All of the visit's diagnoses at once: the main one as main (if still empty), the others as additional.
-  const importVisit = () => {
-    const rest = [...fromVisit].sort((a, b) => Number(Boolean(b.isPrimary)) - Number(Boolean(a.isPrimary)));
-    const main = code ? { code, name } : rest.shift();
-    const added = rest.map((row) => ({ code: row.code, name: row.name }));
+  const ranges = visitDiagnoses.filter((row) => isIcdRange(row.code));
+  const importVisit = (chosen, mainCode) => {
+    const main = code ? { code, name } : chosen.find((row) => row.code === mainCode) || chosen[0];
+    if (!main) return;
+    const added = chosen.filter((row) => row.code !== main.code).map((row) => ({ code: row.code, name: row.name }));
     onChange({ code: main.code, name: main.name, extra: uniqueExtra(main.code, [...list, ...added]).slice(0, MAX_DIAGNOSES - 1) });
   };
   return (
@@ -61,14 +59,20 @@ export default function IcdMulti({ visitDiagnoses = [], code, name, extra = [], 
           onChange={(next) => next.code && !taken.includes(next.code) && onChange({ code, name, extra: [...list, { code: next.code, name: next.name }] })}
         />
       )}
-      {fromVisit.length > 0 && taken.length < MAX_DIAGNOSES && (
-        <button type="button" onClick={importVisit} className="inline-flex items-center gap-1 text-left text-[11px] font-semibold text-[#0D5C46]">
-          <Stethoscope size={12} /> Pobierz z wizyty: {fromVisit.map((row) => row.code).join(", ")}
-        </button>
-      )}
-      {headings.length > 0 && (
+      <VisitImport
+        rows={visitDiagnoses}
+        isHeading={(row) => isIcdRange(row.code)}
+        headingNote="wybierz konkretny kod"
+        taken={taken}
+        withMain
+        mainCode={code}
+        mainDefault={visitDiagnoses.find((row) => row.isPrimary)?.code || ""}
+        limit={MAX_DIAGNOSES}
+        onApply={importVisit}
+      />
+      {ranges.length > 0 && !code && (
         <p className="text-[11px] font-normal text-amber-700">
-          Z wizyty nie można pobrać: {headings.join(", ")}. To zakres kodów, którego P1 nie przyjmuje — wybierz konkretny kod.
+          Na wizycie wpisano grupę {ranges.map((row) => row.code).join(", ")} – wybierz konkretny kod, np. {ranges[0].code.slice(0, 3)}.
         </p>
       )}
     </div>

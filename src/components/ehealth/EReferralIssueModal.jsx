@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Stethoscope } from "lucide-react";
+import VisitImport from "./VisitImport";
+import { postcodeProblem, splitStreet } from "../../utils/patientRules";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import appointmentHelper from "../../helpers/appointmentHelper";
 import { accessCodeOf, canCancel, canPrint } from "./ehealthStatus";
@@ -12,7 +13,6 @@ import IssuePatientCard, { normalizePatient, patientForDocument } from "./IssueP
 import { ANATOMICAL_SITES, PURPOSE_HINTS, REFERRAL_TYPES, RESORT_HINTS } from "./eReferralCatalog";
 import { useResortCodes } from "./resortCodes";
 import IcdMulti, { uniqueExtra } from "./IcdMulti";
-import { unusedVisitCodes } from "./IcdCombobox";
 import { formatCoded, visitDiagnosisRows } from "./visitIcd";
 
 const inputClass = "w-full h-9 px-3 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-900";
@@ -87,6 +87,14 @@ const EReferralIssueModal = ({
   const visitIcd = useMemo(() => visitDiagnosisRows(diagnoses), [diagnoses]);
   const visitIcd9 = useMemo(() => visitDiagnosisRows(visitProcedures), [visitProcedures]);
 
+  const [visitGroups, setVisitGroups] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    Promise.all(visitIcd9.filter((row) => row.code).map((row) => appointmentHelper.searchIcd9(row.code).then((hits) => (hits.find((h) => h.code === row.code)?.group ? row.code : "")).catch(() => "")))
+      .then((codes) => alive && setVisitGroups(codes.filter(Boolean)));
+    return () => { alive = false; };
+  }, [visitIcd9]);
+
   // Every time the form is opened it starts empty (or from the referral being copied), never from the previous entry.
   useEffect(() => {
     if (!open) return;
@@ -141,7 +149,6 @@ const EReferralIssueModal = ({
   const changeType = (next) => {
     set({ referralType: next, target: "" });
     setShowAll(false);
-    setTargetOpen(true);
   };
 
   const searchProcedure = async (index, value) => {
@@ -159,18 +166,27 @@ const EReferralIssueModal = ({
     setProcQuery(value.trim());
   };
 
+  const addressProblem = () => {
+    if (!details?.street || !details?.postalCode || !details?.city) return "Uzupełnij adres pacjenta";
+    if (postcodeProblem(details.postalCode, details.country)) return "Popraw kod pocztowy pacjenta (00-000)";
+    if (!details.houseNumber && !splitStreet(details.street).houseNumber) return "Uzupełnij numer domu pacjenta";
+    return "";
+  };
+
   const validate = () => {
     const found = {
       target: !target.code || !target.name,
       icd: !parseCoded(primaryIcd10).code || !parseCoded(primaryIcd10).name,
       purpose: !justification.trim(),
-      address: !details?.street || !details?.postalCode || !details?.city,
+      address: addressProblem(),
+      procedure: !procedures.some((value) => parseCoded(value).code && parseCoded(value).name),
     };
     const next = [];
     if (found.target) next.push("Wybierz komórkę, do której kierujesz pacjenta.");
     if (found.icd) next.push("Wybierz rozpoznanie: kliknij „Pobierz z wizyty” albo wyszukaj kod ICD-10.");
     if (found.purpose) next.push("Wpisz cel skierowania.");
-    if (found.address) next.push("Uzupełnij adres pacjenta – „Popraw dane”.");
+    if (found.procedure) next.push("Dodaj co najmniej jedną procedurę ICD-9 (rodzaj badania, konsultacji lub leczenia) – wybierz ją z listy.");
+    if (found.address) next.push(`${found.address} – „Popraw dane”.`);
     setMissing(found);
     setErrors(next);
     setChecked(next.length ? "" : snapshot);
@@ -292,7 +308,7 @@ const EReferralIssueModal = ({
         <div className="space-y-4">
           <div className="border-2 border-rose-200 rounded-2xl p-6 text-center bg-rose-50">
             <p className="text-sm font-bold text-rose-800">{result.offline ? result.error.message : "Nie udało się wysłać e-skierowania do P1."}</p>
-            {!result.offline && <p className="mt-2 text-rose-700">{result.error?.message || "P1 nie podało przyczyny."} Popraw dane i spróbuj ponownie.</p>}
+            {!result.offline && <p className="mt-2 text-rose-700">{result.error?.message || "P1 nie podało przyczyny."}{/po stronie systemu P1|chwilowo niedostępna|Spróbuj ponownie/i.test(result.error?.message || "") ? "" : " Popraw dane i spróbuj ponownie."}</p>}
             {result.error?.eventId && <p className="mt-3 text-[10px] text-slate-500">Numer zdarzenia: {result.error.eventId}</p>}
           </div>
           <div className="flex justify-end gap-2">
@@ -312,7 +328,18 @@ const EReferralIssueModal = ({
               <p className="text-slate-700">Pacjent realizuje je kodem i numerem PESEL{details?.pesel ? ` (${details.pesel})` : ""}.</p>
             </>
           )}
-          {result.status === "cancelled" && <p className="text-sm font-bold text-rose-800">To e-skierowanie zostało anulowane w P1.</p>}
+          {result.status === "cancelled" && (
+            <>
+              <p className="text-sm font-bold text-rose-800">To e-skierowanie zostało anulowane w P1.</p>
+              {code && <div className="my-2 font-mono text-3xl font-black text-rose-700 line-through">{code}</div>}
+              <p className="text-slate-700">{[typeLabel, [result.payload?.performerCode, result.payload?.performer].filter(Boolean).join(" ")].filter(Boolean).join(" · ")}</p>
+              <p className="mt-1 text-slate-600">
+                Anulowano {result.payload?.cancelledAt ? new Date(result.payload.cancelledAt).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : ""}
+                {result.payload?.cancelledByName ? ` · ${result.payload.cancelledByName}` : ""}{result.payload?.cancellationReason ? ` · powód: ${result.payload.cancellationReason}` : ""}
+              </p>
+              <button type="button" onClick={() => setHistoryOpen(true)} className="mt-3 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700">Historia e-skierowań</button>
+            </>
+          )}
           {!accepted && result.status !== "cancelled" && <p className="text-sm text-amber-900">{result.error?.message || "Kod dostępu pojawi się dopiero po przyjęciu dokumentu przez P1."}</p>}
           {result.error?.eventId && <p className="mt-3 text-[10px] text-slate-500">Numer zdarzenia: {result.error.eventId}</p>}
         </div>
@@ -452,7 +479,7 @@ const EReferralIssueModal = ({
                 )}
               </div>
 
-              <div className={`bg-slate-50 border rounded-xl p-3 space-y-2 ${missing.icd && !parseCoded(primaryIcd10).code ? "border-rose-400" : ""}`}>
+              <div className={`bg-slate-50 border rounded-xl p-3 space-y-2 ${(missing.icd && !parseCoded(primaryIcd10).code) || (missing.procedure && !procedures.some((v) => parseCoded(v).name)) ? "border-rose-400" : ""}`}>
                 <div className="grid sm:grid-cols-12 gap-2">
                   <div className="sm:col-span-9">
                     <IcdMulti
@@ -471,11 +498,9 @@ const EReferralIssueModal = ({
                     </select>
                   </div>
                 </div>
-                <p className="text-[11px] text-slate-500">Strona lewa i prawa idzie do P1 jako L albo R. „Obie” jest zapisywane w opisie skierowania, bo P1 przyjmuje jedną stronę.</p>
 
                 <div className="pt-2 border-t space-y-2">
-                  <div className="font-bold">Procedury (ICD-9) — opcjonalnie</div>
-                  {referralType === "diagnostic_exam" && <p className="text-[11px] text-slate-500">Dla pracowni diagnostycznej P1 zaleca podanie procedury ICD-9.</p>}
+                  <div className="font-bold">Procedury (ICD-9) *</div>
                   {procedures.map((value, index) => (
                     <div key={index} className="relative">
                       <div className="flex gap-2">
@@ -493,22 +518,29 @@ const EReferralIssueModal = ({
                       </div>
                       {procIndex === index && (procHits.length > 0 || value.trim().length >= 2) && (
                         <div className="mt-1 bg-white border rounded-xl max-h-40 overflow-y-auto">
-                          {procHits.map((row) => (
+                          {procHits.map((row) => (row.group ? (
+                            <p key={`${row.code}-${row.name}`} className="flex gap-2 bg-slate-50 px-3 py-1.5 text-slate-400" title="Grupa procedur – wybierz kod szczegółowy">
+                              <span className="font-mono">{row.code}</span><span className="flex-1 font-semibold">{row.name}</span><span className="shrink-0 text-[10px]">grupa</span>
+                            </p>
+                          ) : (
                             <button key={`${row.code}-${row.name}`} type="button" onMouseDown={() => { set({ procedures: procedures.map((v, i) => (i === index ? `${row.code} - ${row.name || row.display || ""}` : v)) }); setProcIndex(-1); }} className="w-full text-left px-3 py-2 hover:bg-blue-50">
                               <span className="font-mono mr-2">{row.code}</span>{row.name || row.display}
                             </button>
-                          ))}
+                          )))}
                           {procHits.length === 0 && procQuery === value.trim() && <p className="px-3 py-2 text-slate-500">Brak kodów ICD-9 dla „{value.trim()}”.</p>}
                           <button type="button" onMouseDown={(e) => { e.preventDefault(); setProcIndex(-1); }} className="w-full text-right px-3 py-1.5 text-[11px] font-semibold text-slate-500 hover:bg-slate-50">Zamknij listę</button>
                         </div>
                       )}
                     </div>
                   ))}
-                  {unusedVisitCodes(visitIcd9, procedures.map((value) => parseCoded(value).code)).map((row) => (
-                    <button key={row.code} type="button" onClick={() => set({ procedures: [...procedures.filter((value) => value.trim()), formatCoded(row.code, row.name || row.code)] })} className="flex items-center gap-1 text-left text-[11px] font-semibold text-[#0D5C46]">
-                      <Stethoscope size={12} /> Pobierz z wizyty: {row.code} {row.name}
-                    </button>
-                  ))}
+                  <VisitImport
+                    rows={visitIcd9}
+                    isHeading={(row) => visitGroups.includes(row.code)}
+                    headingNote="grupa – wybierz kod szczegółowy"
+                    taken={procedures.map((value) => parseCoded(value).code).filter(Boolean)}
+                    limit={10}
+                    onApply={(chosen) => set({ procedures: [...procedures.filter((value) => value.trim()), ...chosen.map((row) => formatCoded(row.code, row.name || row.code))] })}
+                  />
                   <button type="button" onClick={() => set({ procedures: [...procedures, ""] })} className="font-bold text-blue-700">+ Dodaj procedurę (ICD-9)</button>
                 </div>
               </div>
@@ -537,7 +569,7 @@ const EReferralIssueModal = ({
             {changedSinceCheck && <span className="mr-auto self-center text-xs font-semibold text-amber-700">Zmieniono dane – sprawdź dokument ponownie przed podpisem.</span>}
             <button type="button" onClick={onClose} className="px-4 py-2 border rounded-xl font-bold text-xs">Anuluj</button>
             <button type="button" onClick={validate} className="px-4 py-2 border border-slate-300 rounded-xl font-bold text-xs">Sprawdź dokument</button>
-            <button type="button" onClick={startSigning} className="px-5 py-2.5 bg-blue-700 text-white rounded-xl font-bold text-xs">Zapisz i przejdź do podpisu</button>
+            <button type="button" onClick={startSigning} disabled={!checkedOk} title={checkedOk ? "" : "Najpierw sprawdź dokument"} className="px-5 py-2.5 bg-blue-700 text-white rounded-xl font-bold text-xs disabled:cursor-not-allowed disabled:opacity-40">Zapisz i przejdź do podpisu</button>
           </div>
         )}
       </div>

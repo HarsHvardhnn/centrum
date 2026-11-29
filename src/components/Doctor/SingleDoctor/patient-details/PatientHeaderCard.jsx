@@ -1,3 +1,4 @@
+import { shownGender } from "../../../../utils/patientRules";
 import React from "react";
 import { User } from "lucide-react";
 import EwusStatusCard from "../../../ehealth/EwusStatusCard";
@@ -33,12 +34,7 @@ const PatientHeaderCard = ({ patient, onShowMoreDetails, ewusPatientId }) => {
     patient?.dateOfBirth || patient?.birthDate || patient?.dob || null;
   const computedAge = calculateAgeFromBirthDate(birthDate);
   const age = patient?.age ?? computedAge ?? "—";
-  const gender =
-    patient?.gender === "Male" || patient?.sex === "Male"
-      ? "Mężczyzna"
-      : patient?.gender === "Female" || patient?.sex === "Female"
-      ? "Kobieta"
-      : patient?.gender || patient?.sex || "—";
+  const gender = shownGender(patient);
   const patientId = patient?.patientId ?? patient?.patient_id ?? "—";
   const pesel = patient?.govtId || patient?.pesel || patient?.PESEL || "—";
 

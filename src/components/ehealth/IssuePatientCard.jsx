@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { X } from "lucide-react";
 import { toast } from "sonner";
 import patientService from "../../helpers/patientHelper";
+import { formatPostcode, isPoland, postcodeProblem, splitStreet } from "../../utils/patientRules";
 
 export function normalizePatient(patient) {
   const street = String(patient?.street || "").trim();
@@ -9,12 +10,21 @@ export function normalizePatient(patient) {
   const postalCode = String(patient?.postalCode || "").trim();
   const legacy = String(patient?.address || "").trim();
   const resolvedStreet = street || (!city && !postalCode ? legacy : street);
+  // The house and flat number are kept apart, also when they were typed into the street line.
+  const savedHouse = String(patient?.houseNumber || "").trim();
+  const split = splitStreet(resolvedStreet);
+  const houseNumber = savedHouse || split.houseNumber;
+  const unitId = String(patient?.unitId ?? patient?.apartmentNumber ?? "").trim() || (savedHouse ? "" : split.unitId);
+  const streetOnly = split.houseNumber && (!savedHouse || split.houseNumber === savedHouse) ? split.street : resolvedStreet;
+  const line = [streetOnly, [houseNumber, unitId].filter(Boolean).join("/")].filter(Boolean).join(" ");
   return {
     ...(patient || {}),
-    street: resolvedStreet,
+    street: streetOnly,
+    houseNumber,
+    unitId,
     city,
     postalCode,
-    address: [resolvedStreet, postalCode, city].filter(Boolean).join(", "),
+    address: [line, postalCode, city].filter(Boolean).join(", "),
   };
 }
 
@@ -26,6 +36,8 @@ export function patientForDocument(patient) {
     pesel: String(patient?.pesel || "").replace(/\D/g, ""),
     birthDate: String(patient?.birthDate || "").slice(0, 10),
     street: patient?.street || "",
+    houseNumber: patient?.houseNumber || "",
+    unitId: patient?.unitId || "",
     postalCode: patient?.postalCode || "",
     city: patient?.city || "",
     phone: patient?.phone || "",
@@ -64,12 +76,24 @@ export default function IssuePatientCard({ patient, patientId, onChange, onSaved
       toast.error("Ulica, kod pocztowy i miasto są wymagane.");
       return;
     }
+    if (isPoland(card.country) && !form.houseNumber.trim()) {
+      toast.error("Wpisz numer domu.");
+      return;
+    }
+    const wrongPostcode = postcodeProblem(form.postalCode, card.country);
+    if (wrongPostcode) {
+      toast.error(wrongPostcode);
+      return;
+    }
     const next = normalizePatient({
       ...card,
       name: `${form.first} ${form.last}`.trim(),
       pesel,
       birthDate: form.birthDate,
       street: form.street.trim(),
+      houseNumber: form.houseNumber.trim(),
+      unitId: form.unitId.trim(),
+      apartmentNumber: form.unitId.trim(),
       postalCode: form.postalCode.trim(),
       city: form.city.trim(),
       phone: form.phone.trim(),
@@ -83,6 +107,8 @@ export default function IssuePatientCard({ patient, patientId, onChange, onSaved
           ...(pesel ? { govtId: pesel } : {}),
           ...(form.birthDate ? { dateOfBirth: form.birthDate } : {}),
           address: next.street,
+          houseNumber: next.houseNumber,
+          apartmentNumber: next.unitId,
           pinCode: next.postalCode,
           city: next.city,
           phone: next.phone,
@@ -129,6 +155,8 @@ function PatientEditDialog({ patient, busy, canSaveRecord, onClose, onApply }) {
     pesel: patient?.pesel || "",
     birthDate: String(patient?.birthDate || birthFromPesel(patient?.pesel) || "").slice(0, 10),
     street: patient?.street || "",
+    houseNumber: patient?.houseNumber || "",
+    unitId: patient?.unitId || "",
     postalCode: patient?.postalCode || "",
     city: patient?.city || "",
     phone: patient?.phone || "",
@@ -151,10 +179,17 @@ function PatientEditDialog({ patient, busy, canSaveRecord, onClose, onApply }) {
           <label className="text-xs block">Data urodzenia
             <input type="date" value={form.birthDate} onChange={set("birthDate")} className="mt-1 w-full p-2 border rounded-lg" />
           </label>
-          <label className="col-span-2 text-xs block">Ulica i numer
-            <textarea value={form.street} onChange={set("street")} rows={3} className="mt-1 w-full p-2 border rounded-lg break-words" />
+          <div className="col-span-2 grid grid-cols-4 gap-2">
+            <label className="col-span-2 text-xs block">Ulica *
+              <input value={form.street} onChange={set("street")} className="mt-1 w-full p-2 border rounded-lg" />
+            </label>
+            <Field label="Nr domu *" value={form.houseNumber} onChange={set("houseNumber")} />
+            <Field label="Nr lokalu" value={form.unitId} onChange={set("unitId")} />
+          </div>
+          <label className="text-xs block">Kod pocztowy *
+            <input value={form.postalCode} inputMode="numeric" placeholder="00-000" onChange={(e) => setForm((prev) => ({ ...prev, postalCode: isPoland(patient?.country) ? formatPostcode(e.target.value) : e.target.value }))} className="mt-1 w-full p-2 border rounded-lg" />
+            {form.postalCode && postcodeProblem(form.postalCode, patient?.country) ? <span className="mt-1 block text-rose-700">{postcodeProblem(form.postalCode, patient?.country)}</span> : null}
           </label>
-          <Field label="Kod pocztowy" value={form.postalCode} onChange={set("postalCode")} />
           <Field label="Miasto" value={form.city} onChange={set("city")} />
           <Field label="Telefon" value={form.phone} onChange={set("phone")} />
           <Field label="E-mail" value={form.email} onChange={set("email")} />

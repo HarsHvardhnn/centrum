@@ -367,7 +367,7 @@ const EhealthHistoryPage = () => {
                             Ponów
                           </button>
                         )}
-                        {canPrint(row) && !(row.service === "ezla" && row.status === "cancelled") && (
+                        {canPrint(row) && row.status !== "cancelled" && (
                           <button
                             type="button"
                             disabled={busy}

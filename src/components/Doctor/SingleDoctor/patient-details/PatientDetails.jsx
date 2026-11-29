@@ -31,6 +31,7 @@ import VisitClinicDocuments, { VisitFilePreview } from "./VisitClinicDocuments";
 import EhealthIssueShortcuts from "../../../ehealth/EhealthIssueShortcuts";
 import ReferralRealizationCard from "../../../ehealth/ReferralRealizationCard";
 import EhealthDocumentPanel from "../../../ehealth/EhealthDocumentPanel";
+import { shownGender } from "../../../../utils/patientRules";
 import ehealthHelper from "../../../../helpers/ehealthHelper";
 import { Trash2, Calendar, PlusCircle, Info, X, FileText, Clock, User, Video, Activity, Save } from "lucide-react";
 import { toast } from "sonner";
@@ -211,7 +212,7 @@ const PatientDetailsModal = ({ isOpen, onClose, patientData }) => {
         return raw.startsWith("+") ? raw : `+${raw}`;
       })(),
       "PESEL": patientData.govtId || patientData.pesel || patientData.PESEL || "Nie określono",
-      "Płeć": patientData.sex === "Male" ? "Mężczyzna" : patientData.sex === "Female" ? "Kobieta" : patientData.sex,
+      "Płeć": shownGender(patientData),
       "Data urodzenia": patientData.dateOfBirth ? formatDate(patientData.dateOfBirth) : null,
       "Wiek": patientData.age,
       "Nazwa użytkownika": patientData.username,
@@ -1653,7 +1654,6 @@ const PatientDetailsPage = () => {
             <PatientHeaderCard
               patient={{
                 ...patientData,
-                gender: patientData.gender === "Male" ? "Mężczyzna" : patientData.gender === "Female" ? "Kobieta" : patientData.sex,
                 patientId: patientData.patientId ?? patientData.patient_id,
               }}
               onShowMoreDetails={handleShowDetails}

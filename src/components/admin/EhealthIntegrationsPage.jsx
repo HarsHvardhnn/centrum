@@ -585,7 +585,8 @@ const EhealthIntegrationsPage = () => {
                   const res = await ehealthAdminHelper.createOrganization({ oidRoot });
                   if (!res?.success) throw new Error(res?.error?.message || "Błąd");
                   setEnvForm({ ...envForm, organizationUuid: res.data.organizationUuid || envForm.organizationUuid });
-                  toast.success(res.data?.updatedInPlace ? "Dane organizacji zaktualizowane w Medfile" : "Organizacja utworzona w Medfile");
+                  toast.success(`${res.data?.updatedInPlace ? "Dane organizacji zaktualizowane w Medfile" : "Organizacja utworzona w Medfile"}. Zaktualizowane komórki: ${res.data?.cellsUpdated ?? 0}.`);
+                  if (res.data?.cellsFailed?.length) toast.error(`Nie zaktualizowano komórek: ${res.data.cellsFailed.join("; ")}`);
                 } catch (err) {
                   toast.error(err.message || "Nie udało się utworzyć organizacji");
                 } finally {

@@ -194,6 +194,20 @@ const ehealthHelper = {
     return apiCaller("GET", `/api/ehealth/admin/audit/log?${params.toString()}`).then(unwrap);
   },
 
+  /** P1 sometimes has no printout for a few minutes after issuing: wait and ask again before giving up. */
+  async fetchWhenReady(service, id) {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.fetchDocumentBlob(service, id);
+      } catch (err) {
+        const notReady = err?.response?.status === 503 && /oficjalnego wydruku/i.test(err.message || err?.response?.data?.error?.message || "");
+        if (!notReady) throw err;
+        if (attempt >= 4) throw new Error("Wydruk będzie dostępny w Historii za kilka minut.");
+        await new Promise((resolve) => setTimeout(resolve, 8000));
+      }
+    }
+  },
+
   async fetchDocumentBlob(service, id, { purpose } = {}) {
     let res;
     try {
@@ -214,6 +228,7 @@ const ehealthHelper = {
       throw err;
     }
     const blob = res.data;
+    blob.filename = /filename="?([^";]+)/.exec(res.headers?.["content-disposition"] || "")?.[1] || "";
     if (blob?.type && blob.type.includes("json")) {
       const text = await blob.text();
       const parsed = JSON.parse(text);
@@ -231,9 +246,9 @@ const ehealthHelper = {
     busyPrintouts.add(key);
     window.dispatchEvent(new CustomEvent("ehealth:preview", { detail: { loading: true, title: "Podgląd wydruku" } }));
     try {
-      const blob = await this.fetchDocumentBlob(service, id);
+      const blob = await this.fetchWhenReady(service, id);
       const objectUrl = URL.createObjectURL(blob);
-      window.dispatchEvent(new CustomEvent("ehealth:preview", { detail: { url: objectUrl, type: blob.type, title: "Podgląd wydruku", filename: `${service}-${id}` } }));
+      window.dispatchEvent(new CustomEvent("ehealth:preview", { detail: { url: objectUrl, type: blob.type, title: "Podgląd wydruku", filename: blob.filename || `${service}-${id}` } }));
       return { success: true };
     } catch (err) {
       window.dispatchEvent(new CustomEvent("ehealth:preview", { detail: null }));

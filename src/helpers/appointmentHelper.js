@@ -566,7 +566,7 @@ class AppointmentService {
     const code = item.code ?? item.icdCode ?? item.icd10Code ?? item.icd10_code ?? item.icd9Code ?? item.icd9_code ?? "";
     const name = item.name ?? item.full_name ?? item.icd10_name ?? item.icd9_name ?? item.icd10Display ?? item.title ?? item.displayName ?? item.description ?? item.label ?? "";
     if (!code && !name) return null;
-    return { code: String(code), name: String(name) };
+    return { code: String(code), name: String(name), ...(item.group ? { group: true } : {}) };
   }
 
   _unwrapIcdList(response) {

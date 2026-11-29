@@ -36,6 +36,10 @@ function ageOf(birthDate) {
 // issued: the document already exists, so the cell is shown as a fact (issuedCellId) and can no longer be changed.
 export default function IssueSummaryBar({ patientName, pesel, birthDate, address, doctorName, pwz, patientId, visitId, issued = false, issuedCellId = "", hideEwus = false }) {
   const [doc, setDoc] = useState(null);
+  const [runtime, setRuntime] = useState(null);
+  useEffect(() => {
+    ehealthHelper.runtime().then((res) => setRuntime(res?.data || null)).catch(() => {});
+  }, []);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const boxRef = useRef(null);
@@ -115,6 +119,8 @@ export default function IssueSummaryBar({ patientName, pesel, birthDate, address
 
   return (
     <div className="bg-slate-50 border-b border-slate-200 px-6 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-700">
+      {runtime && !/prod/i.test(runtime.environment || "") && <span className="rounded-full border border-amber-400 bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">TEST</span>}
+      {runtime && !runtime.liveSendEnabled && <span title="Dokument jest tylko sprawdzany – nic nie jest wysyłane" className="rounded-full border border-rose-400 bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-800">Tylko sprawdzanie – nic nie jest wysyłane</span>}
       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
         <span className="text-slate-500 font-medium">Pacjent:</span>
         <strong className="text-slate-900 font-bold break-words">{patientName || "—"}</strong>

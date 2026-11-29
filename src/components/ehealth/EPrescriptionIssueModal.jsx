@@ -1744,7 +1744,7 @@ function DrugCard({ item, index, form, diagnoses = [], onChange, onRemove }) {
           </label>
           <label className="md:col-span-5 block space-y-1">
             <span className="text-[11px] font-bold text-amber-900 flex items-center justify-between gap-2">
-              <span>Ilość substancji czynnej SŁOWNIE (wymóg P1): *</span>
+              <span>Ilość substancji czynnej SŁOWNIE: *</span>
               <span className={`text-[9px] uppercase font-black px-1.5 py-0.5 rounded border ${wordsMissing ? "text-red-700 bg-red-100 border-red-300" : "text-amber-800 bg-amber-100/80 border-amber-300"}`}>Wymagane</span>
             </span>
             <input
@@ -1753,7 +1753,7 @@ function DrugCard({ item, index, form, diagnoses = [], onChange, onRemove }) {
               placeholder="np. sto miligramów"
               className={`w-full h-8 px-2.5 bg-white border rounded-lg text-xs font-semibold text-slate-900 ${wordsMissing ? "border-red-500 bg-red-50/40" : "border-amber-300"}`}
             />
-            {wordsMissing && <p className="text-[10px] text-red-600 font-semibold">Pole wymagane przez P1 — zapisz ilość słownie.</p>}
+            {wordsMissing && <p className="text-[10px] text-red-600 font-semibold">Pole wymagane – zapisz ilość słownie.</p>}
           </label>
         </div>
       )}

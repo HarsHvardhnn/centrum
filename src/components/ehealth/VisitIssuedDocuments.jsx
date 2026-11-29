@@ -170,7 +170,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, pat
                   Podgląd PDF
                 </button>
               )}
-              {canPrint(row) && !(ezla && cancelled) && (
+              {canPrint(row) && !cancelled && (
                 <button
                   type="button"
                   disabled={busy}

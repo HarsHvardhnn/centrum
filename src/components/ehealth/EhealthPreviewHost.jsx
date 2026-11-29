@@ -38,6 +38,7 @@ export default function EhealthPreviewHost() {
         <div className="flex flex-col items-center gap-3 rounded-2xl bg-white px-10 py-8 shadow-2xl">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-[#0D5C46]" />
           <p className="text-sm font-semibold text-slate-700">Przygotowuję podgląd wydruku…</p>
+          <p className="max-w-xs text-center text-xs text-slate-500">Tworzenie wydruku tuż po wystawieniu może potrwać do kilkudziesięciu sekund.</p>
           <button type="button" onClick={close} className="text-xs font-semibold text-slate-500">Zamknij</button>
         </div>
       </div>
@@ -72,7 +73,7 @@ export default function EhealthPreviewHost() {
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-4 py-3">
           <h3 className="mr-auto text-sm font-bold text-slate-900">{doc.title || "Podgląd dokumentu"}</h3>
           <button type="button" onClick={print} className="inline-flex items-center gap-1.5 rounded-lg bg-[#0D5C46] px-3 py-2 text-xs font-bold text-white"><Printer size={14} /> Drukuj</button>
-          <a href={doc.url} download={`${doc.filename || "dokument"}.${ext}`} className={btn}><Download size={14} /> Pobierz</a>
+          <a href={doc.url} download={`${String(doc.filename || "dokument").replace(/\.(pdf|html)$/i, "")}.${ext}`} className={btn}><Download size={14} /> Pobierz</a>
           <a href={doc.url} target="_blank" rel="noopener noreferrer" className={btn}><ExternalLink size={14} /> Nowa karta</a>
           <button type="button" onClick={close} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Zamknij"><X size={18} /></button>
         </div>
