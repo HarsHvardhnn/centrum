@@ -130,7 +130,7 @@ export function letterHints({ icd, from, cards, letters }) {
       .sort((a, b) => String(b.to).localeCompare(String(a.to)))[0];
     if (previous) {
       const number = [previous.series, previous.number].filter(Boolean).join(" ");
-      hints.push({ letter: "A", text: `Zaznaczyć A? Ta sama choroba co w e-ZLA ${number || "bez numeru"} do ${polishDay(previous.to)}, przerwa ${gap(previous.to)} dni.` });
+      hints.push({ letter: "A", text: `Zaznaczyć A? Ta sama choroba co w e-ZLA ${number || "bez numeru"} do ${polishDay(previous.to)}, przerwa ${gap(previous.to) === 1 ? "1 dzień" : `${gap(previous.to)} dni`}.` });
     }
   }
   if (!letters.includes("D") && /^A1[5-9]$/.test(root)) hints.push({ letter: "D", text: `Zaznaczyć D? ${root} to gruźlica.` });
