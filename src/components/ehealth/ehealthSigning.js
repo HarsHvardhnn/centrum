@@ -19,8 +19,8 @@ export function signingStatus() {
   if (!statusPromise || Date.now() - statusAt > STATUS_TTL_MS) {
     statusAt = Date.now();
     statusPromise = apiCaller("GET", "/api/ehealth/signing/status")
-      .then((res) => ({ required: Boolean(res?.data?.data?.required), stored: Boolean(res?.data?.data?.stored) }))
-      .catch(() => ({ required: false, stored: false }));
+      .then((res) => ({ required: Boolean(res?.data?.data?.required), stored: Boolean(res?.data?.data?.stored), warning: res?.data?.data?.warning || "" }))
+      .catch(() => ({ required: false, stored: false, warning: "" }));
   }
   return statusPromise;
 }

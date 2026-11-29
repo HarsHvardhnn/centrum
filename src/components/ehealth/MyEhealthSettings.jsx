@@ -1,3 +1,4 @@
+import ehealthHelper from "../../helpers/ehealthHelper";
 import React, { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import ehealthAdminHelper from "../../helpers/ehealthAdminHelper";
@@ -33,6 +34,64 @@ function Card({ title, hint, children }) {
  * The signed-in person's own e-Zdrowie settings (readiness, ZUS certificate, eWUŚ, prescriptions for themselves, defaults).
  * `embedded`: shown as a tab of the account page, which already has the personal data tab.
  */
+const day = (value) => (value ? new Date(value).toLocaleDateString("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", year: "numeric" }) : "—");
+const moment = (value) => (value ? new Date(value).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+
+/** "Gotowość": the real state of the uploaded certificate. */
+function CertificateStatus({ zus, onOpen }) {
+  const cert = zus.stored ? zus.cert : null;
+  const tone = !cert ? "grey" : cert.state === "expired" ? "red" : cert.state === "expiring" ? "yellow" : "green";
+  const rows = cert
+    ? [
+        ["Wystawiony dla", cert.owner || "—"],
+        ["Ważny do", `${day(cert.validTo)}${cert.daysLeft >= 0 ? ` (jeszcze ${cert.daysLeft} dni)` : ""}`],
+        ["Hasło", cert.lockedUntil ? `zablokowane do ${moment(cert.lockedUntil)}` : cert.passwordVerifiedAt ? `ostatnio potwierdzone ${moment(cert.passwordVerifiedAt)}` : "jeszcze niepotwierdzone przy podpisie"],
+      ]
+    : [];
+  return (
+    <div className="rounded-lg border border-gray-200 p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-semibold text-gray-900">Certyfikat ZUS <Badge tone={tone}>{!cert ? "nie wgrany" : cert.state === "expired" ? "wygasł" : cert.state === "expiring" ? "wygasa" : "ważny"}</Badge></p>
+        <button type="button" onClick={onOpen} className="rounded-lg border border-teal-700 px-2.5 py-1 text-xs font-semibold text-teal-800">Otwórz</button>
+      </div>
+      {cert ? (
+        <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-3">
+          {rows.map(([label, value]) => (
+            <div key={label}><dt className="text-xs text-gray-500">{label}</dt><dd className="font-medium text-gray-800">{value}</dd></div>
+          ))}
+        </dl>
+      ) : (
+        <p className="mt-1 text-xs text-gray-600">Bez wgranego certyfikatu plik i hasło podajesz przy podpisie.</p>
+      )}
+      <p className="mt-2 text-xs text-gray-500">Hasła nie przechowujemy, dlatego jego poprawność potwierdza się dopiero przy podpisie.</p>
+    </div>
+  );
+}
+
+/** Which e-health environment is connected and whether documents really leave the clinic. */
+function EnvironmentStatus() {
+  const [runtime, setRuntime] = useState(null);
+  useEffect(() => {
+    ehealthHelper.runtime().then((res) => setRuntime(res?.data || null)).catch(() => setRuntime(null));
+  }, []);
+  if (!runtime) return null;
+  const production = /prod/i.test(String(runtime.environment || ""));
+  return (
+    <div className="rounded-lg border border-gray-200 p-3 text-sm">
+      <p className="font-semibold text-gray-900">
+        Środowisko: {production ? "produkcyjne" : "testowe"} <Badge tone={runtime.liveSendEnabled ? "green" : "yellow"}>{runtime.liveSendEnabled ? "wystawianie na żywo włączone" : "wystawianie na żywo wyłączone"}</Badge>
+      </p>
+      <p className="mt-1 text-xs text-gray-600">
+        {runtime.liveSendEnabled
+          ? `Po podpisie dokumenty są wysyłane do ${production ? "P1 i ZUS" : "testowych systemów P1 i ZUS"}.`
+          : "Dokumenty są tylko sprawdzane. Nic nie jest wysyłane do P1 ani ZUS."}
+        {" "}Przełącznik zmienia wyłącznie administrator (Integracje e-Zdrowie).
+      </p>
+      <p className="mt-1 text-xs text-gray-500">Przejście na produkcję to osobne dane dostępowe Medfile, produkcyjne certyfikaty TLS i WSS z CeZ oraz dane rejestrowe placówki. Test i produkcja mają osobne adresy i dane.</p>
+    </div>
+  );
+}
+
 export default function MyEhealthSettings({ embedded = false, onOpenData, only = null }) {
   const [p, setP] = useState(null);
   const [tab, setTab] = useState(only || "ready");
@@ -161,6 +220,8 @@ export default function MyEhealthSettings({ embedded = false, onOpenData, only =
           <Card title="Twoje konto" hint="Dane zawodowe ustawia administrator.">
             <p className="text-sm text-gray-800"><b>{p.fullName}</b> · {ROLE_LABEL[p.role] || p.role} · PWZ {p.pwz || "—"}</p>
           </Card>
+          {p.doctorLike && <CertificateStatus zus={p.zus} onOpen={() => setTab("zus")} />}
+          <EnvironmentStatus />
           {p.readiness.length === 0 ? (
             <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Administrator nie włączył Ci jeszcze żadnej usługi e-Zdrowie.</p>
           ) : (
@@ -171,7 +232,7 @@ export default function MyEhealthSettings({ embedded = false, onOpenData, only =
                   {p.readiness.map((r) => (
                     <tr key={r.service} className="border-t border-gray-100">
                       <td className="px-3 py-2 font-medium">{r.label}</td>
-                      <td className="px-3 py-2">{r.ready ? <Badge tone="green">gotowe</Badge> : <Badge tone="red">do uzupełnienia</Badge>}</td>
+                      <td className="px-3 py-2">{!r.ready ? <Badge tone="red">do uzupełnienia</Badge> : r.warn ? <Badge tone="yellow">certyfikat wygasa</Badge> : <Badge tone="green">gotowe</Badge>}</td>
                       <td className="px-3 py-2 text-gray-600">{r.todo || "—"}</td>
                       <td className="px-3 py-2 text-right"><button type="button" onClick={() => (embedded && r.tab === "mydata" && onOpenData ? onOpenData() : setTab(r.tab))} className="rounded-lg border border-teal-700 px-2.5 py-1 text-xs font-semibold text-teal-800">Ustaw</button></td>
                     </tr>
@@ -234,9 +295,9 @@ export default function MyEhealthSettings({ embedded = false, onOpenData, only =
 
       {tab === "zus" && (
         <div className="space-y-3">
-          {cert?.state === "expired" && (
-            <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm font-semibold text-rose-800">
-              Certyfikat ZUS wygasł {new Date(cert.validTo).toLocaleDateString("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric" })}. Pobierz nowy w PUE ZUS (eZUS) i wgraj go poniżej. Wystawianie dokumentów jest zablokowane.
+          {(cert?.state === "expired" || cert?.state === "expiring") && (
+            <p role="alert" className={`rounded-lg border p-3 text-sm font-semibold ${cert.state === "expired" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
+              {cert.message}{cert.state === "expired" ? " Wystawianie dokumentów jest zablokowane." : ""}
             </p>
           )}
           <Card

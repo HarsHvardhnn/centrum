@@ -1,6 +1,6 @@
 import { icdRoot } from "./visitIcd";
 import {
-  OLD_RELATIONSHIPS, RELATIONSHIPS, addDays, careBirthProblem, hospitalProblem, periodProblem, relationshipProblem, startProblem,
+  OLD_RELATIONSHIPS, RELATIONSHIPS, addDays, careBirthProblem, hospitalProblem, periodProblem, polishDay, relationshipProblem, startProblem,
 } from "./ezlaRules";
 
 export const emptyForm = {
@@ -112,6 +112,29 @@ export function formFromPayload(payload, fallback) {
 export function continuationStart(previousEnd, examDate, cancelled) {
   const next = previousEnd && !cancelled ? addDays(String(previousEnd).slice(0, 10), 1) : "";
   return next && next >= examDate && next <= addDays(examDate, 1) ? next : examDate;
+}
+
+/**
+ * Suggestions for the letter codes, never ticked automatically (the doctor decides):
+ * A – the same disease (first three characters) as a certificate that ended at most 60 days before, after a break;
+ * D – tuberculosis (A15–A19).
+ */
+export function letterHints({ icd, from, cards, letters }) {
+  const root = icdRoot(icd);
+  if (!root) return [];
+  const hints = [];
+  if (!letters.includes("A") && from) {
+    const gap = (end) => Math.round((Date.parse(`${from}T12:00:00Z`) - Date.parse(`${end}T12:00:00Z`)) / 86400000) - 1;
+    const previous = (cards || [])
+      .filter((c) => !c.cancelled && c.icd === root && c.to && gap(c.to) >= 1 && gap(c.to) <= 60)
+      .sort((a, b) => String(b.to).localeCompare(String(a.to)))[0];
+    if (previous) {
+      const number = [previous.series, previous.number].filter(Boolean).join(" ");
+      hints.push({ letter: "A", text: `Zaznaczyć A? Ta sama choroba co w e-ZLA ${number || "bez numeru"} do ${polishDay(previous.to)}, przerwa ${gap(previous.to)} dni.` });
+    }
+  }
+  if (!letters.includes("D") && /^A1[5-9]$/.test(root)) hints.push({ letter: "D", text: `Zaznaczyć D? ${root} to gruźlica.` });
+  return hints;
 }
 
 /** Field → message, in the order the fields appear on the screen. */

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Shield, X } from "lucide-react";
 import CertificateFields from "./CertificateFields";
-import { signingStored, verifyCertificate } from "./ehealthSigning";
+import { signingStatus, signingStored, verifyCertificate } from "./ehealthSigning";
 
 /**
  * The one window that asks for the doctor's certificate + PIN. Variants:
@@ -33,11 +33,13 @@ const CertificateModal = ({
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
   const [stored, setStored] = useState(false);
+  const [expiry, setExpiry] = useState("");
 
   useEffect(() => {
     if (!open) return undefined;
     let cancelled = false;
     signingStored().then((v) => !cancelled && setStored(Boolean(v)));
+    signingStatus().then((s) => !cancelled && setExpiry(s.warning || ""));
     return () => {
       cancelled = true;
     };
@@ -115,6 +117,7 @@ const CertificateModal = ({
         {(
           <div className="p-6" style={{ display: busy ? "none" : "block" }}>
             {children ? <div className="mb-5">{children}</div> : null}
+            {needsCertificate && pinOnly && expiry ? <p role="alert" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">{expiry}</p> : null}
             {pinOnly ? (
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-slate-700">Hasło do certyfikatu</label>

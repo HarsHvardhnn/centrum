@@ -8,6 +8,7 @@ import clinicFlowHelper from "../../helpers/clinicFlowHelper";
 import { toast } from "sonner";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import CancelDocumentDialog from "./CancelDocumentDialog";
+import { formatPeriod } from "./ezlaFormat";
 import {
   SERVICE_LABELS,
   statusLabel,
@@ -17,6 +18,13 @@ import {
   canPrint,
   accessCodeOf,
 } from "./ehealthStatus";
+
+/** A sent sick note whose employer will not receive it electronically: it has to be printed, signed and handed over. */
+function needsEmployerPrint(row) {
+  const payload = row.payload || {};
+  return row.service === "ezla" && ["submitted", "issued"].includes(row.status) && !payload.sandboxOnly
+    && (payload.payers || []).length > 0 && (payload.doNotSend || payload.payers.some((p) => p.hasPue === false));
+}
 
 const EMPTY_FILTERS = {
   patient: "", service: "", status: "", visitFrom: "", visitTo: "", visitType: "", visitDoctorId: "",
@@ -38,6 +46,7 @@ const EhealthHistoryPage = () => {
   const [detailsDoc, setDetailsDoc] = useState(null);
   const [accessDoc, setAccessDoc] = useState(null);
   const [cancelling, setCancelling] = useState(null);
+  const [printOnly, setPrintOnly] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -108,6 +117,15 @@ const EhealthHistoryPage = () => {
     }
   };
 
+  const shownRows = printOnly ? rows.filter(needsEmployerPrint) : rows;
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" });
+  const monday = (() => {
+    const d = new Date(`${today}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return d.toISOString().slice(0, 10);
+  })();
+  const quick = (on) => `rounded-lg border px-3 py-1.5 text-sm font-semibold ${on ? "border-teal-700 bg-teal-700 text-white" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"}`;
+
   const field = "p-2 border rounded-lg text-sm bg-white";
   const label = "block text-[11px] font-semibold text-gray-500 mb-1";
 
@@ -128,6 +146,16 @@ const EhealthHistoryPage = () => {
       </div>
 
       <div className="bg-white border rounded-lg p-4 mb-4 space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-semibold text-gray-500">Wystawione:</span>
+          <button type="button" className={quick(filters.from === today && filters.to === today)} onClick={() => patch({ from: today, to: today })}>Dziś</button>
+          <button type="button" className={quick(filters.from === monday && filters.to === today && monday !== today)} onClick={() => patch({ from: monday, to: today })}>Ten tydzień</button>
+          <button type="button" className={quick(!filters.from && !filters.to)} onClick={() => patch({ from: "", to: "" })}>Wszystkie</button>
+          <label className="ml-2 flex items-center gap-2 text-sm text-gray-700">
+            <input type="checkbox" checked={printOnly} onChange={(e) => { setPrintOnly(e.target.checked); if (e.target.checked) patch({ service: "ezla", status: "" }); }} />
+            e-ZLA do wydruku dla pracodawcy{printOnly ? ` (${shownRows.length})` : ""}
+          </label>
+        </div>
         <input
           value={filters.patient}
           onChange={(e) => patch({ patient: e.target.value })}
@@ -209,7 +237,7 @@ const EhealthHistoryPage = () => {
         </div>
 
         <div className="flex justify-end">
-          <button type="button" onClick={() => setFilters({ ...EMPTY_FILTERS })} className="rounded-lg border px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+          <button type="button" onClick={() => { setFilters({ ...EMPTY_FILTERS }); setPrintOnly(false); }} className="rounded-lg border px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
             Wyczyść filtry
           </button>
         </div>
@@ -234,14 +262,14 @@ const EhealthHistoryPage = () => {
               </tr>
             </thead>
             <tbody>
-              {rows.length === 0 && (
+              {shownRows.length === 0 && (
                 <tr>
                   <td colSpan={7} className="p-6 text-center text-gray-400">
                     Brak dokumentów. Wystaw je z karty wizyty.
                   </td>
                 </tr>
               )}
-              {rows.map((row) => {
+              {shownRows.map((row) => {
                 const busy = busyId === row.id;
                 return (
                   <tr key={row.id} className="border-t align-top">
@@ -251,6 +279,13 @@ const EhealthHistoryPage = () => {
                         ? <div className="font-mono text-[11px] text-slate-600 break-all" title="Unikalny numer dokumentu w P1">{row.externalId}</div>
                         : <div className="text-[11px] italic text-slate-400" title="P1 nie nadał numeru (dokument nie został przyjęty)">brak numeru P1</div>}
                       {row.patientName ? <div className="text-xs text-gray-700">{row.patientName}{row.patientPesel ? ` · ${row.patientPesel}` : ""}</div> : null}
+                      {row.service === "ezla" && row.payload?.from ? (
+                        <div className="text-[11px] text-gray-700">
+                          {formatPeriod(row.payload.from, row.payload.to)}
+                          {row.payload.payers?.[0]?.name ? ` · płatnik: ${row.payload.payers.map((p) => p.name).filter(Boolean).join(", ")}` : ""}
+                        </div>
+                      ) : null}
+                      {needsEmployerPrint(row) ? <div className="text-[11px] font-semibold text-amber-800">Do wydruku dla pracodawcy</div> : null}
                       {row.visitDate ? (
                         <div className="text-[11px] text-gray-500">
                           Wizyta {new Date(row.visitDate).toLocaleDateString("pl-PL")}{row.visitStartTime ? ` ${row.visitStartTime}` : ""}

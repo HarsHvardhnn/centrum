@@ -15,7 +15,7 @@ import IcdField from "./IcdField";
 import { icdRoot, visitDiagnosisRows } from "./visitIcd";
 import { RELATIONSHIPS, addDays, polishDay, todayWarsaw } from "./ezlaRules";
 import {
-  continuationStart, emptyForm, formFromPayload, malePatient, parseAddress, payerRow, payersAllowed, selectedPayers, validate,
+  continuationStart, emptyForm, formFromPayload, letterHints, malePatient, parseAddress, payerRow, payersAllowed, selectedPayers, validate,
 } from "./ezlaForm";
 
 const INSTITUTIONS = [
@@ -61,6 +61,9 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
   const [failure, setFailure] = useState(null);
   const [history, setHistory] = useState({ open: false, busy: false, clinic: [], zus: [], error: "" });
   const [cancelling, setCancelling] = useState(null);
+  // The patient's earlier certificates, read once when a diagnosis is chosen, for the code hints.
+  const [past, setPast] = useState(null);
+  const pastAsked = useRef(false);
   const [addOpen, setAddOpen] = useState(false);
   const [newPayer, setNewPayer] = useState({ name: "", nip: "", type: "1", hasPue: true });
   const [zus, setZus] = useState({ state: "loading", message: "", blocked: "", placeMissing: false, place: null });
@@ -103,6 +106,8 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
     setFailure(null);
     zusCache.current = {};
     payerStore.current = {};
+    setPast(null);
+    pastAsked.current = false;
     let alive = true;
     ehealthHelper.ezlaRules(visitId).then((res) => {
       if (!alive || !res?.data?.examDate) return;
@@ -161,7 +166,17 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
     return () => { alive = false; };
   }, [open, patientId, form.institution, zusMissing, pesel]);
 
+  useEffect(() => {
+    if (!open || !root || zusMissing || pastAsked.current || pesel.length !== 11) return;
+    pastAsked.current = true;
+    ehealthHelper.ezlaHistory({ patientId }).then((res) => {
+      const data = res?.data || {};
+      setPast(buildLeaveCards(data.clinic, data.zus));
+    }).catch(() => { pastAsked.current = false; });
+  }, [open, root, zusMissing, pesel]);
+
   if (!open) return null;
+  const hints = letterHints({ icd: root, from: form.startDate, cards: past, letters: form.letters });
 
   const switchInstitution = (next) => {
     if (next === form.institution) return;
@@ -240,7 +255,9 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
     let clash = [];
     try {
       const data = await fetchHistory();
-      clash = buildLeaveCards(data.clinic, data.zus).filter((c) => !c.cancelled && c.from && c.to && c.from <= form.endDate && c.to >= form.startDate);
+      const cards = buildLeaveCards(data.clinic, data.zus);
+      setPast(cards);
+      clash = cards.filter((c) => !c.cancelled && c.from && c.to && c.from <= form.endDate && c.to >= form.startDate);
     } catch {
       /* the server checks the overlap again before sending */
     }
@@ -661,6 +678,12 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
                     onPick={(item) => patch({ icd10: icdRoot(item.code) || "", icdName: item.name || "" })}
                   />
                   {err("icd10")}
+                  {hints.map((hint) => (
+                    <div key={hint.letter} role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
+                      <span>{hint.text}</span>
+                      <button type="button" onClick={() => toggleLetter(hint.letter)} className="shrink-0 rounded-lg border border-sky-700 px-2.5 py-1 font-semibold text-sky-800">Zaznacz {hint.letter}</button>
+                    </div>
+                  ))}
                   <div className="mt-3 space-y-1">
                     {LETTERS.map((item) => (
                       <label key={item.id} className={`flex items-center gap-2 text-xs ${item.id === "B" && male ? "text-slate-400" : "text-slate-700"}`}>
@@ -738,6 +761,8 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
         patientName={details?.name}
         onClose={() => setCancelling(null)}
         onCancelled={(doc) => {
+          pastAsked.current = false;
+          setPast(null);
           if (result?.id === doc?.id) setResult(doc);
           onDocumentsChanged?.(doc);
           if (history.open) loadHistory();
