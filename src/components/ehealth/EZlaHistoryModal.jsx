@@ -38,7 +38,7 @@ export function buildLeaveCards(clinic, zus) {
       letters: [payload.disease1, payload.disease2, payload.disease3, payload.disease4].filter(Boolean).join(", "),
       hospital: payload.hospitalFrom && payload.hospitalTo ? formatPeriod(payload.hospitalFrom, payload.hospitalTo) : "",
       cancelInfo: row.status === "cancelled"
-        ? [formatDateTime(payload.cancelledAt), payload.cancelledByName, payload.cancellationReason && `powód: ${payload.cancellationReason}`].filter(Boolean).join(" · ")
+        ? [formatDateTime(payload.cancelledAt), payload.cancelledByName, payload.cancellationReason && `powód: ${[payload.cancellationCode, payload.cancellationReason].filter(Boolean).join(" – ")}`].filter(Boolean).join(" · ")
         : "",
     };
     cards.push(card);
