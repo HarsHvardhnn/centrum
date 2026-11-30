@@ -15,7 +15,7 @@ import ZusCertificateGate from "./ZusCertificateGate";
 import { endZusSession, signingRequired, signingStored } from "./ehealthSigning";
 import IcdField from "./IcdField";
 import { icdRoot, visitDiagnosisRows } from "./visitIcd";
-import { RELATIONSHIPS, addDays, careBirthProblem, polishDay, relationshipFor, todayWarsaw } from "./ezlaRules";
+import { RELATIONSHIPS, addDays, careBirthProblem, justificationNeeded, polishDay, relationshipFor, todayWarsaw } from "./ezlaRules";
 import useEhealthRuntime from "../../hooks/useEhealthRuntime";
 import { COUNTRY_NAMES } from "./countries";
 import {
@@ -125,8 +125,9 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
   const root = icdRoot(form.icd10);
   const psychiatric = root.startsWith("F");
   const backdated = Boolean(form.startDate) && form.startDate < facts.examDate;
-  // Up to 3 days back a justification may be written; it is not required.
-  const mayExplain = !psychiatric && Boolean(form.startDate) && (form.startDate < facts.examDate || form.startDate < today);
+  // A leave starting in the past may be explained; more than 3 days back ZUS requires it.
+  const mayExplain = Boolean(form.startDate) && (form.startDate < facts.examDate || form.startDate < today);
+  const mustExplain = justificationNeeded(form.startDate, today);
   const asksPsychiatrist = psychiatric && facts.psychiatrist === null && Boolean(form.startDate) && form.startDate < addDays(facts.examDate, -3);
   const days = dayCount(form.startDate, form.endDate);
   const careWarning = form.isCare && form.familyBirth ? careBirthProblem({ relationship: form.relationship, birth: form.familyBirth, from: form.startDate, today }) : "";
@@ -802,8 +803,9 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
                     <p className="mt-2 flex items-start gap-1 text-xs text-amber-800"><AlertTriangle size={14} className="mt-0.5 shrink-0" /> Zwolnienie zaczyna się przed dniem badania: najwyżej 3 dni wstecz, gdy badanie wykazuje, że pacjent był wtedy niezdolny do pracy.</p>
                   )}
                   {mayExplain && (
-                    <label className="mt-2 block text-xs font-semibold text-slate-600">Uzasadnienie zwolnienia wstecznego (opcjonalnie)
-                      <textarea value={form.reasonInPast} onChange={(e) => patch({ reasonInPast: e.target.value })} rows={2} placeholder="np. pacjent zgłosił się po dyżurze" className="mt-1 w-full rounded-lg border px-2 py-2 text-sm font-normal" />
+                    <label className="mt-2 block text-xs font-semibold text-slate-600">Uzasadnienie zwolnienia wstecznego {mustExplain ? "* (wymagane przez ZUS)" : "(opcjonalnie)"}
+                      <textarea value={form.reasonInPast} onChange={(e) => patch({ reasonInPast: e.target.value })} rows={2} placeholder="np. pacjent zgłosił się po dyżurze" className={`mt-1 w-full rounded-lg border px-2 py-2 text-sm font-normal ${errors.reasonInPast ? "border-rose-400" : ""}`} />
+                      {err("reasonInPast")}
                     </label>
                   )}
                   {asksPsychiatrist && (

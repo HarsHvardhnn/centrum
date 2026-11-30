@@ -1,7 +1,7 @@
 import { icdRoot } from "./visitIcd";
 import { validNip, validPesel } from "../../utils/contactRules";
 import {
-  OLD_RELATIONSHIPS, RELATIONSHIPS, addDays, careBirthProblem, hospitalProblem, periodProblem, polishDay, relationshipProblem, startProblem,
+  JUSTIFICATION_MISSING, OLD_RELATIONSHIPS, RELATIONSHIPS, addDays, careBirthProblem, justificationNeeded, hospitalProblem, periodProblem, polishDay, relationshipProblem, startProblem,
 } from "./ezlaRules";
 
 export const emptyForm = {
@@ -178,6 +178,7 @@ export function validate(form, { patient, examDate, today, psychiatrist }) {
     psychiatrist, psychiatristConfirmed: form.psychiatristConfirmed,
   });
   if (start) add(/Potwierdź/.test(start) ? "psychiatrist" : "startDate", start);
+  if (justificationNeeded(form.startDate, today) && !String(form.reasonInPast || "").trim()) add("reasonInPast", JUSTIFICATION_MISSING);
   if (form.isHospital) add("hospital", hospitalProblem({ from: form.startDate, to: form.endDate, hospitalFrom: form.hospitalStart, hospitalTo: form.hospitalEnd }));
   if (!/^[A-Z][0-9]{2}$/.test(root)) add("icd10", "Wybierz kod ICD-10. Do ZUS trafia człon główny, bez części po kropce.");
   if (form.letters.includes("B") && malePatient(patient)) add("letters", "Kod B dotyczy ciąży i nie może być zaznaczony u mężczyzny.");
