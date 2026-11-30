@@ -7,11 +7,12 @@ import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import { accessCodeOf } from "./ehealthStatus";
 import { formatDateTime, formatPeriod } from "./ezlaFormat";
 
-// ZUS gives no explanation on screen for these two; the wording follows its dictionary.
+// ZUS gives no explanation on screen; the wording follows its dictionary.
 const REASON_HINTS = {
   B: "B – błąd systemu: zwolnienie jest błędne z powodu błędu systemu.",
-  E: "E – błędne dane: przy przenoszeniu do systemu błędnie wypełnionego druku ZLA.",
 };
+// E and X belong to paper forms entered into the system later: ZUS refuses them for an e-ZLA (its error W005).
+const PAPER_ONLY = ["E", "X"];
 const dayCount = (from, to) => (from && to ? Math.round((Date.parse(`${String(to).slice(0, 10)}T12:00:00Z`) - Date.parse(`${String(from).slice(0, 10)}T12:00:00Z`)) / 86400000) + 1 : 0);
 
 const NAMES = { ezla: "e-ZLA", prescription: "e-recepty", referral: "e-skierowania" };
@@ -150,7 +151,7 @@ export default function CancelDocumentDialog({ document: doc, patientName, onClo
             <label className="block font-bold text-slate-700">Powód anulowania *
               <select value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 font-normal">
                 <option value="">Wybierz z listy ZUS</option>
-                {reasons.map((r) => <option key={r.code} value={r.code}>{r.code} – {r.title}</option>)}
+                {reasons.map((r) => <option key={r.code} value={r.code} disabled={PAPER_ONLY.includes(r.code)}>{r.code} – {r.title}{PAPER_ONLY.includes(r.code) ? " (tylko dla druków papierowych)" : ""}</option>)}
               </select>
               {REASON_HINTS[reason] && <span className="mt-1 block font-normal text-slate-500">{REASON_HINTS[reason]}</span>}
             </label>
