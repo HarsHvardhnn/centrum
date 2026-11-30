@@ -1,7 +1,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { Clock, LogOut } from "lucide-react";
-import { formatTimeRemaining } from "../../utils/jwtUtils";
+import { formatCountdown } from "../../utils/jwtUtils";
 
 const overlayStyle = {
   position: "fixed",
@@ -44,7 +44,7 @@ const InactivityPopup = ({
               Nie wykryto żadnej aktywności przez określony czas. Zostaniesz
               automatycznie wylogowany za{" "}
               <strong>
-                {formatTimeRemaining(Math.max(0, idlePromptRemainingMs || 0))}
+                {formatCountdown(Math.max(0, idlePromptRemainingMs || 0))}
               </strong>
               . Aby pozostać w systemie, kliknij &quot;Pozostań aktywny&quot;.
             </p>

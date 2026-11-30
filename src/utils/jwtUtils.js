@@ -106,6 +106,12 @@ export const getAccessToken = () => {
   return token;
 };
 
+/** The countdown in a warning window: "1:58 min", so that two minutes do not read as one. */
+export const formatCountdown = (ms) => {
+  const seconds = Math.max(0, Math.ceil((ms || 0) / 1000));
+  return seconds >= 3600 ? formatTimeRemaining(ms) : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} min`;
+};
+
 /**
  * Format time in milliseconds to human-readable string
  * @param {number} ms - Time in milliseconds

@@ -1,7 +1,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, RefreshCw, LogOut } from "lucide-react";
-import { formatTimeRemaining } from "../../utils/jwtUtils";
+import { formatCountdown } from "../../utils/jwtUtils";
 
 const overlayStyle = {
   position: "fixed",
@@ -60,7 +60,7 @@ const TokenExpiryPopup = ({
                 <>
                   Twoja sesja wygaśnie za{" "}
                   <strong>
-                    {formatTimeRemaining(Math.max(0, jwtRemainingMs || 0))}
+                    {formatCountdown(Math.max(0, jwtRemainingMs || 0))}
                   </strong>
                   . Możesz przedłużyć sesję lub wylogować się.
                 </>
