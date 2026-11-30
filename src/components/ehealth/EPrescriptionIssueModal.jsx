@@ -865,6 +865,32 @@ export default function EPrescriptionIssueModal({
     setNurseOrder(emptyNurseOrder);
   };
 
+  // A drug taken over from an earlier prescription is read again from the dictionary: package, units, refund.
+  const readAgain = useRef(new Set());
+  useEffect(() => {
+    if (!open) return;
+    tabs.forEach((tab) => tab.items.forEach((item) => {
+      const ean = item.drug?.ean;
+      if (!ean || item.drug.paymentLevels || readAgain.current.has(item.key)) return;
+      readAgain.current.add(item.key);
+      ehealthHelper.searchDrugs(ean)
+        .then((res) => {
+          const found = (res?.data || []).find((drug) => drug.ean === ean);
+          if (!found) return;
+          setTabs((prev) => prev.map((row) => ({
+            ...row,
+            items: row.items.map((one) => {
+              if (one.key !== item.key) return one;
+              const drug = { ...one.drug, ...found };
+              // A unit nobody has dosed in yet follows the drug's real package.
+              return { ...one, drug, doseUnit: one.frequency || one.dosage ? one.doseUnit : defaultDoseUnit(drug) };
+            }),
+          })));
+        })
+        .catch(() => readAgain.current.delete(item.key));
+    }));
+  }, [open, tabs]);
+
   const checks = useMemo(() => {
     const result = reviewTabs(header, tabs, details);
     const blocking = [...result.blocking];
@@ -944,7 +970,9 @@ export default function EPrescriptionIssueModal({
   };
   const patchItem = (key, patch) => setItems((prev) => prev.map((item) => (item.key === key ? { ...item, ...patch } : item)));
 
-  const addDrug = (drug) => {
+  const addDrug = (picked) => {
+    // "Z historii wizyt" keeps an old copy of the drug; the dictionary result on screen is the full one.
+    const drug = picked.paymentLevels ? picked : { ...picked, ...catalog.find((row) => row.ean && row.ean === picked.ean) };
     if (drug.nurseProblem) {
       toast.error(drug.nurseProblem);
       return;
@@ -1820,16 +1848,6 @@ function DrugCard({ item, index, form, diagnoses = [], entitlement = "", onChang
     }
     if (Object.keys(patch).length) onChange(patch);
   }, [rpw, item.key]);
-  // A drug taken over from an earlier prescription is read again from the dictionary: package, units, refund.
-  useEffect(() => {
-    if (item.drug?.paymentLevels || !item.drug?.ean) return;
-    ehealthHelper.searchDrugs(item.drug.ean)
-      .then((res) => {
-        const found = (res?.data || []).find((drug) => drug.ean === item.drug.ean);
-        if (found) onChange({ drug: { ...item.drug, ...found } });
-      })
-      .catch(() => {});
-  }, [item.key]);
   const asNeededBlocked = rpw || Boolean(item.annual);
   const category = itemKind(item, form);
   const problems = itemProblems(item, category);
