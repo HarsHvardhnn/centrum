@@ -24,6 +24,7 @@ const CertificateModal = ({
   layer = "z-[70]",
   forceFile = false,
   passwordOnly = false,
+  pinNote = "Certyfikat jest już wgrany. Hasło zatwierdza ten jeden dokument i nie jest nigdzie zapisywane.",
   offlineText = "Brak połączenia – nic nie zostało wysłane. Spróbuj ponownie.",
   onCancel,
   onSubmit,
@@ -135,7 +136,7 @@ const CertificateModal = ({
                   }}
                   className="h-11 w-full rounded-xl border border-slate-300 px-3 text-sm tracking-widest outline-none focus:ring-2 focus:border-slate-800 focus:ring-slate-800/15"
                 />
-                <p className="mt-1.5 text-xs text-slate-500">Certyfikat jest już wgrany. Hasło zatwierdza ten jeden dokument i nie jest nigdzie zapisywane.</p>
+                <p className="mt-1.5 text-xs text-slate-500">{pinNote}</p>
                 {error && (
                   <div role="alert" className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
                     {error}

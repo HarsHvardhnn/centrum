@@ -19,6 +19,12 @@ import { batchOutcome, rowError, rowState } from "./prescriptionOutcome";
 import { classifyDrug } from "./drugClass";
 import P1SignDialog from "./P1SignDialog";
 import CancelDocumentDialog from "./CancelDocumentDialog";
+import ehealthAdminHelper from "../../helpers/ehealthAdminHelper";
+import { provideSigning, takeProvidedSigning } from "./ehealthSigning";
+import { badgeFor } from "./EwusStatusCard";
+import { doseWarning, entitlementProblem, itemProblems, maxDays, quantityProblem, supplyDays } from "./rxRules";
+import { defaultDoseUnit, doseUnitOptions, doseWords, unitLabel } from "./doseUnits";
+import EventNumber from "./EventNumber";
 
 const PAYMENTS = [
   { value: "100%", label: "100%" },
@@ -29,7 +35,7 @@ const PAYMENTS = [
 ];
 
 const ENTITLEMENTS = [
-  ["", "BRAK — standardowe"],
+  ["", "Brak uprawnień dodatkowych"],
   ["S", "S — seniorzy 65+"],
   ["DZ", "DZ — dzieci i młodzież do 18 r.ż."],
   ["C", "C — kobiety w ciąży"],
@@ -44,6 +50,10 @@ const ENTITLEMENTS = [
 ];
 
 const DOC_ENTITLEMENTS = ["ZK", "IB", "IW", "WP", "IN"];
+const ICD_LABEL = "Rozpoznanie (ICD-10) – wymagane przy refundacji";
+const KIND_LABELS = { ZW: "Zwykła", PA: "Pro auctore", PF: "Pro familiae" };
+const formLabel = (form) => (form === "recipe" ? "Receptura" : form || "—");
+const drugKey = (drug) => String(drug?.ean || drug?.name || "").trim().toLowerCase();
 
 function todayIso() {
   const now = new Date();
@@ -70,13 +80,14 @@ const RECIPE_FORMS = [
   "Czopki (Suppositoria)",
 ];
 
-const RECIPE_PACKS = [
-  "do 100 g (1 op. ryczałt)",
-  "do 200 g (2 op.)",
-  "Płyn do 100 ml",
-  "Proszki do 20 szt.",
-  "Czopki do 12 szt.",
-];
+/** Quantities offered for each form of a compounded drug: pieces, millilitres or grams. */
+function recipePacks(form) {
+  if (/Suppositoria|Czopki/.test(form)) return ["Czopki do 6 szt.", "Czopki do 12 szt.", "Czopki do 24 szt."];
+  if (/Pulveres|Proszki/.test(form)) return ["Proszki do 10 szt.", "Proszki do 20 szt.", "Proszki do 40 szt."];
+  if (/Guttae|Krople/.test(form)) return ["Krople do 10 ml", "Krople do 20 ml", "Krople do 40 ml"];
+  if (/Solutio|Roztwór|Suspensio|Zawiesina/.test(form)) return ["Płyn do 100 ml", "Płyn do 200 ml", "Płyn do 250 ml"];
+  return ["do 100 g (1 op. ryczałt)", "do 200 g (2 op.)"];
+}
 
 const RECIPE_MODIFIERS = [
   ["none", "Dokładna ilość"],
@@ -91,7 +102,6 @@ const RECIPE_TEMPLATES = [
     name: "Maść z hydrokortyzonem 1% (100 g)",
     form: "Maść (Unguentum)",
     packaging: "do 100 g (1 op. ryczałt)",
-    payment: "R",
     dosage: "Smarować chorobowo zmienione miejsca na skórze 2 x dziennie przez 14 dni",
     ingredients: [
       { name: "Hydrocortisonum", amount: "1,0", unit: "g", modifier: "none" },
@@ -103,7 +113,6 @@ const RECIPE_TEMPLATES = [
     name: "Maść z mocznikiem 10% (100 g)",
     form: "Maść (Unguentum)",
     packaging: "do 100 g (1 op. ryczałt)",
-    payment: "R",
     dosage: "Smarować zrogowaciały naskórek 2 x dziennie po kąpieli przez 14 dni",
     ingredients: [
       { name: "Urea (Mocznik)", amount: "10,0", unit: "g", modifier: "none" },
@@ -140,7 +149,7 @@ function recipeDefaultsForForm(form) {
   if (/Solutio|Roztwór|Krople|Guttae|Suspensio|Zawiesina/.test(form)) {
     return { recipePackageType: "Butelka z ciemnego szkła", recipeSummary: /Suspensio|Zawiesina/.test(form) ? "M.f. suspensio" : "M.f. solutio" };
   }
-  if (/Cremor|Krem/.test(form)) return { recipePackageType: "Tuba z maścią", recipeSummary: "M.f. cremor" };
+  if (/Cremor|Krem/.test(form)) return { recipePackageType: "Tuba", recipeSummary: "M.f. cremor" };
   if (/Pulveres|Proszki/.test(form)) return { recipePackageType: "Pudełko z tworzywa", recipeSummary: "M.f. pulvis" };
   if (/Suppositoria|Czopki/.test(form)) return { recipePackageType: "Pudełko z tworzywa", recipeSummary: "M.f. suppositorium" };
   return { recipePackageType: "Pudełko z tworzywa", recipeSummary: "M.f. unguentum" };
@@ -172,9 +181,9 @@ function syncRecipeItem(item, patch) {
 function blankRecipe(diagnoses) {
   return syncRecipeItem({
     ...blankItem("recipe"),
-    payment: "R",
+    payment: "100%",
     recipeForm: RECIPE_FORMS[0],
-    recipePackaging: RECIPE_PACKS[0],
+    recipePackaging: recipePacks(RECIPE_FORMS[0])[0],
     ingredients: [emptyIngredient("1,0", "none"), emptyIngredient("100,0", "ad")],
   }, {});
 }
@@ -415,39 +424,42 @@ function fillRpwSubstance(item) {
   return item;
 }
 
-function therapyDays(item, dosesPerDay) {
-  const perPack = packageUnits(item.drug) || 30;
-  const packs = Number(item.quantity) || 1;
-  const perDay = Math.max(1, Number(dosesPerDay) || 1);
-  return Math.max(1, Math.floor((perPack * packs) / perDay));
+/** Days the boxes last at this dosing, kept within the limit of the prescription; null when it cannot be computed. */
+function therapyDays(item, rpw = false) {
+  const days = supplyDays(item);
+  if (days === null) return null;
+  return Math.max(1, Math.min(days, maxDays(item.annual, rpw ? "Rpw" : "Rp")));
 }
 
-/** New duration and dosage text after the number of packs changed, so "Wystarczy na" follows the packs. */
+/** New duration and dosage text after the number of packs changed, so the treatment follows the packs. */
 function durationPatchForQuantity(item, quantity, { rpw = false } = {}) {
   const asNeeded = !item.frequency && /doraźnie/i.test(item.dosage || "");
   if (!asNeeded && !Number(item.frequency)) return {};
-  const perDay = asNeeded ? 1 : (Number(item.frequency) * (Number(String(item.doseQuantity || "1").replace(",", ".")) || 1)) / (item.periodHours === "48" ? 2 : 1);
-  let days = therapyDays({ ...item, quantity }, perDay);
-  if (item.annual && days > 360) days = 360;
-  if (rpw && days > 90) days = 90;
-  const patch = { durationDays: String(days) };
-  patch.dosage = asNeeded
-    ? `Doraźnie po ${item.doseQuantity || 1} ${item.doseUnit || "tabl."} przez ${days} dni`
-    : composeDosage({ ...item, durationDays: String(days) });
-  return patch;
+  const next = { ...item, quantity, ...(asNeeded ? { frequency: "1", periodHours: "24", doseQuantity: item.doseQuantity || "1" } : {}) };
+  const days = therapyDays(next, rpw);
+  // Without a computable pack the days the doctor typed stay.
+  if (!days) return {};
+  return {
+    durationDays: String(days),
+    dosage: asNeeded ? asNeededText(item.doseQuantity || "1", item.doseUnit, days) : composeDosage({ ...item, durationDays: String(days) }),
+  };
+}
+
+function asNeededText(dose, unit, days) {
+  return `Doraźnie po ${dose} ${doseWords(unit || "tabl.", dose)}${days ? ` przez ${days} dni` : ""}`;
 }
 
 function composeDosage(item) {
   if (!item.frequency && /doraźnie/i.test(item.dosage || "")) return "Doraźnie";
   const times = Number(item.frequency);
   const dose = String(item.doseQuantity || "").trim();
-  const unit = item.doseUnit || "tabl.";
   const parts = [];
   if (item.periodHours === "48" && times === 1) parts.push("co 2 dni");
   else if (times === 1) parts.push("1 x dziennie");
   else if (times > 1) parts.push(`${times} x dziennie`);
-  if (dose) parts.push(`po ${dose} ${unit}`);
-  if (item.timeOfDay) parts.push(`(${item.timeOfDay})`);
+  if (dose) parts.push(`po ${dose} ${doseWords(item.doseUnit || "tabl.", dose)}`);
+  // "rano (przed posiłkiem)" must not end up in double brackets.
+  if (item.timeOfDay) parts.push(`(${item.timeOfDay.replace(" (", ", ").replace(")", "")})`);
   if (item.durationDays) parts.push(`przez ${item.durationDays} dni`);
   return parts.join(" ");
 }
@@ -598,7 +610,10 @@ function buildPackages(items, headerForm) {
 function review(header, items, patient) {
   const blocking = [];
   const passed = [];
+  const warnings = [];
   if (patient) {
+    const notEntitled = entitlementProblem(header.entitlement, patient.pesel);
+    if (notEntitled) blocking.push(notEntitled);
     const pesel = String(patient.pesel || "").replace(/\D/g, "");
     if (pesel.length !== 11) blocking.push("Kto: brak prawidłowego numeru PESEL pacjenta.");
     else passed.push("Kto: pacjent i PESEL są na wizycie.");
@@ -638,7 +653,18 @@ function review(header, items, patient) {
     }
     const dosing = String(item.dosage || "");
     const scheme = item.annual || (item.payment && item.payment !== "100%");
-    if (kind === "Rpw" && item.annual) blocking.push(`${name}: recepta Rpw nie może być roczna (maks. 30 dni).`);
+    itemProblems(item, kind).forEach((problem) => blocking.push(`${name}: ${problem}`));
+    // On a prescription paid in full a quantity that does not fit is a warning; with a refund or for a year it blocks.
+    if (header.form !== "recipe") {
+      const structured = item.annual || (item.payment && item.payment !== "100%");
+      const mismatch = structured ? "" : quantityProblem(item);
+      if (mismatch) warnings.push(`${name}: ${mismatch}`);
+      const high = doseWarning(item);
+      if (high) warnings.push(`${name}: ${high}`);
+      if (String(item.frequency) === "1" && /rano i wieczorem/.test(item.timeOfDay || "")) {
+        warnings.push(`${name}: „1 x dziennie” i „rano i wieczorem” wykluczają się – sprawdź dawkowanie.`);
+      }
+    }
     if (header.form === "recipe" && item.annual) blocking.push(`${name}: receptura nie może być receptą na 365 dni.`);
     if (kind === "Rpw" && item.realizationFrom && item.realizationFrom !== todayIso()) {
       blocking.push(`${name}: recepty Rpw nie można odroczyć.`);
@@ -646,7 +672,7 @@ function review(header, items, patient) {
     if (kind === "Rpw" && /doraźnie/i.test(dosing)) blocking.push(`${name}: dawkowanie doraźne jest zablokowane na Rpw.`);
     if (item.annual && /doraźnie/i.test(dosing)) blocking.push(`${name}: dawkowanie doraźne jest zablokowane na leku ważnym 365 dni.`);
     if (scheme && header.form !== "recipe") {
-      if (!Number(item.frequency) || !Number(item.durationDays) || !Number(item.doseQuantity)) {
+      if (!Number(item.frequency) || !String(item.durationDays || "").trim() || !String(item.doseQuantity || "").trim()) {
         blocking.push(`${name}: uzupełnij schemat dawkowania (ile razy, dawka, liczba dni).`);
       }
     } else if (dosing.trim().length < 3) {
@@ -660,11 +686,10 @@ function review(header, items, patient) {
       if (!/[A-Za-zÀ-ž]/.test(String(item.substanceWords || "")) || String(item.substanceWords || "").trim().length < 3) {
         blocking.push(`${name}: ilość substancji czynnej musi być zapisana słownie.`);
       }
-      if (Number(item.durationDays) > 90) blocking.push("Kuracja Rpw może trwać najwyżej 90 dni.");
     }
   });
   if (items.length && !blocking.some((row) => row.startsWith("Kiedy"))) passed.push("Kiedy: daty i ważność nie blokują podpisu.");
-  return { blocking, passed };
+  return { blocking, passed, warnings };
 }
 
 function reviewTabs(header, tabs, patient) {
@@ -672,17 +697,31 @@ function reviewTabs(header, tabs, patient) {
   if (!filled.length) return review({ ...header, form: tabs[0]?.form || header.form }, [], patient);
   const blocking = [];
   const passed = [];
+  const warnings = [];
+  // A pro auctore prescription carries the doctor's data, so the patient's data is checked on the others.
+  const withPatient = filled.findIndex((tab) => (tab.kind || header.kind) !== "PA");
   filled.forEach((tab, index) => {
     const part = review({
       ...header,
       form: tab.form,
       kind: tab.kind || header.kind,
       examMode: tab.examMode || "",
-    }, tab.items, index === 0 ? patient : null);
-    part.blocking.forEach((row) => blocking.push(filled.length > 1 ? `${tab.title}: ${row}` : row));
-    if (index === 0) passed.push(...part.passed);
+    }, tab.items, index === withPatient ? patient : null);
+    const titled = (row) => (filled.length > 1 ? `${tab.title}: ${row}` : row);
+    part.blocking.forEach((row) => blocking.push(titled(row)));
+    part.warnings.forEach((row) => warnings.push(titled(row)));
+    if (index === withPatient) passed.push(...part.passed);
   });
-  return { blocking, passed };
+  const places = new Map();
+  filled.forEach((tab) => tab.items.forEach((item) => {
+    const key = drugKey(item.drug);
+    if (!key || tab.form === "recipe") return;
+    places.set(key, [...(places.get(key) || []), { title: tab.title, name: item.drug.name }]);
+  }));
+  places.forEach((rows) => {
+    if (rows.length > 1) warnings.push(`${rows[0].name}: ten lek jest dodany ${rows.length} razy (${[...new Set(rows.map((row) => row.title))].join(", ")}).`);
+  });
+  return { blocking, passed, warnings };
 }
 
 export default function EPrescriptionIssueModal({
@@ -734,6 +773,25 @@ export default function EPrescriptionIssueModal({
   const [issued, setIssued] = useState([]);
   const [busy, setBusy] = useState(false);
   const [details, setDetails] = useState(() => normalizePatient(patient));
+  const [ewus, setEwus] = useState(null);
+  const [paAllowed, setPaAllowed] = useState(null);
+  const [formToChange, setFormToChange] = useState("");
+
+  // "Pro auctore" and "pro familiae" exist only for doctors the administrator allowed.
+  useEffect(() => {
+    if (!open) return undefined;
+    let cancelled = false;
+    ehealthAdminHelper.getMyProfile()
+      .then((res) => !cancelled && setPaAllowed(Boolean(res?.data?.pa?.allowed)))
+      .catch(() => !cancelled && setPaAllowed(false));
+    return () => { cancelled = true; };
+  }, [open]);
+
+  useEffect(() => {
+    if (paAllowed !== false || tabs.every((tab) => (tab.kind || "ZW") === "ZW") && header.kind === "ZW") return;
+    setHeader((prev) => ({ ...prev, kind: "ZW" }));
+    setTabs((prev) => prev.map((tab) => ({ ...tab, kind: "ZW" })));
+  }, [paAllowed, tabs, header.kind]);
 
   useEffect(() => {
     if (!open) return;
@@ -762,7 +820,7 @@ export default function EPrescriptionIssueModal({
     const timer = setTimeout(async () => {
       try {
         setSearching(true);
-        const res = await ehealthHelper.searchDrugs(term, "", header.form === "Rpw" ? "Rpw" : "", nurse ? nurseOrder.mode : "");
+        const res = await ehealthHelper.searchDrugs(term, "", ["Rpw", "Rpz"].includes(header.form) ? header.form : "", nurse ? nurseOrder.mode : "");
         if (!cancelled) setCatalog(res?.data || []);
       } catch (err) {
         if (!cancelled) {
@@ -809,9 +867,23 @@ export default function EPrescriptionIssueModal({
 
   const checks = useMemo(() => {
     const result = reviewTabs(header, tabs, details);
+    const blocking = [...result.blocking];
+    const warnings = [...result.warnings];
     const missing = nurse ? nurseOrderProblem(nurseOrder) : "";
-    return missing ? { ...result, blocking: [...result.blocking, missing] } : result;
-  }, [header, tabs, details, nurse, nurseOrder]);
+    if (missing) blocking.push(missing);
+    const filled = tabs.filter((tab) => tab.items.length);
+    const refunded = filled.some((tab) => tab.items.some((item) => item.payment && item.payment !== "100%"));
+    if (refunded && !(ewus?.status === "confirmed" && badgeFor(ewus).label !== "Wygasło")) {
+      warnings.push("Refundacja bez ważnego potwierdzenia eWUŚ – sprawdź uprawnienie na pasku u góry.");
+    }
+    // The family member's data typed for "pro familiae" must not go onto the patient's own prescription.
+    const family = filled.filter((tab) => tab.kind === "PF").length;
+    const visitPesel = String(normalizePatient(patient)?.pesel || "");
+    if (family && family < filled.length && String(details?.pesel || "") !== visitPesel) {
+      blocking.push("Recepty pro familiae wystaw osobno: dane członka rodziny nie mogą trafić na receptę pacjenta.");
+    }
+    return { ...result, blocking, warnings };
+  }, [header, tabs, details, nurse, nurseOrder, ewus, patient]);
   const packages = useMemo(
     () => tabs.flatMap((tab) => buildPackages(tab.items, tab.form).map((pack) => ({ ...pack, title: tab.title }))),
     [tabs],
@@ -823,7 +895,11 @@ export default function EPrescriptionIssueModal({
   const setActiveForm = (form) => {
     const recipeBlank = header.form === "recipe" && items.every((item) => !(item.ingredients || []).some((ingredient) => String(ingredient.name || "").trim()) && !String(item.dosage || "").trim());
     if (form === header.form) return;
-    if (items.length && !recipeBlank && !window.confirm("Zmiana typu recepty usunie leki dodane do tej recepty. Kontynuować?")) return;
+    if (items.length && !recipeBlank) setFormToChange(form || "-");
+    else applyForm(form);
+  };
+  const applyForm = (form) => {
+    setFormToChange("");
     setHeader((prev) => ({ ...prev, form }));
     setTabs((prev) => prev.map((tab) => {
       if (tab.id !== activeTabId) return tab;
@@ -878,25 +954,39 @@ export default function EPrescriptionIssueModal({
       return;
     }
     const klass = catalogClass(drug);
-    if (header.form === "Rp" && klass === "Rpw") {
-      if (items.length > 0) {
-        toast.error("Lek psychotropowy nie może być dodany do recepty Rp. Dodaj nową receptę i wybierz typ Rpw.");
+    const newItem = (form) => {
+      const item = blankItem(form);
+      item.drug = drug;
+      item.doseUnit = defaultDoseUnit(drug);
+      item.category = form === "Rpw" || form === "Rpz" ? form : (klass === "OTC" ? "OTC" : "Rp");
+      if (form === "Rpw") fillRpwSubstance(item);
+      else item.substanceName = drug.activeSubstance || "";
+      return item;
+    };
+    const already = tabs.find((tab) => tab.form !== "recipe" && tab.items.some((row) => drugKey(row.drug) === drugKey(drug)));
+    const warnAlready = () => already && toast.warning(`Ten lek jest już na recepcie „${already.title}”.`);
+    // An Rpw or Rpz drug picked on an Rp prescription gets its own prescription.
+    if (header.form === "Rp" && (klass === "Rpw" || klass === "Rpz")) {
+      if (nurse) {
+        toast.error(`Lek ${klass} wymaga recepty, której nie możesz wystawić.`);
         return;
       }
-      const item = blankItem("Rpw");
-      item.drug = drug;
-      item.category = "Rpw";
-      fillRpwSubstance(item);
-      item.payment = drug.reimbursed ? "30%" : "100%";
-      setHeader((prev) => ({ ...prev, form: "Rpw" }));
-      setTabs((prev) => prev.map((tab) => (tab.id !== activeTab?.id ? tab : { ...tab, form: "Rpw", items: [item] })));
+      const item = newItem(klass);
+      if (!items.length) {
+        setHeader((prev) => ({ ...prev, form: klass }));
+        setTabs((prev) => prev.map((tab) => (tab.id !== activeTab?.id ? tab : { ...tab, form: klass, items: [item] })));
+        toast.success(`To lek ${klass}. Recepta została przełączona na ${klass}.`);
+      } else {
+        const id = `rx-${Date.now()}`;
+        const title = `e-Recepta #${tabs.length + 1}`;
+        setTabs((prev) => [...prev, { id, title, form: klass, kind: header.kind || "ZW", examMode: "", items: [item] }]);
+        setActiveTabId(id);
+        setHeader((prev) => ({ ...prev, form: klass, examMode: "" }));
+        toast.success(`To lek ${klass} – dodałem osobną receptę: ${title}.`);
+      }
+      warnAlready();
       setQuery("");
       setCatalog([]);
-      toast.success("To jest lek Rpw. Recepta została przełączona na Rpw.");
-      return;
-    }
-    if (header.form === "Rp" && klass === "Rpz") {
-      toast.error("Lek Rpz wymaga osobnej recepty. Dodaj nową receptę i wybierz typ Rpz.");
       return;
     }
     if (header.form === "Rpw" && klass !== "Rpw") {
@@ -904,7 +994,7 @@ export default function EPrescriptionIssueModal({
       return;
     }
     if (header.form === "Rpz" && klass && klass !== "Rpz") {
-      toast.error("Na recepcie Rpz można dodać tylko lek o kategorii Rpz.");
+      toast.error(`To lek ${klass} – wybierz typ recepty ${klass === "Rpw" ? "Rpw" : "Rp"}.`);
       return;
     }
     if ((header.form === "recipe" || header.form === "Rpz" || header.form === "Rpw") && items.length >= 1) {
@@ -915,12 +1005,8 @@ export default function EPrescriptionIssueModal({
       toast.error("Osiągnięto limit 5 leków. Utwórz nową receptę.");
       return;
     }
-    const item = blankItem(header.form);
-    item.drug = drug;
-    item.category = header.form === "Rpw" ? "Rpw" : header.form === "Rpz" ? "Rpz" : (klass === "OTC" ? "OTC" : "Rp");
-    if (header.form === "Rpw") fillRpwSubstance(item);
-    else item.substanceName = drug.activeSubstance || "";
-    item.payment = drug.reimbursed ? "30%" : "100%";
+    const item = newItem(header.form);
+    warnAlready();
     setItems((prev) => [...prev, item]);
     setQuery("");
     setCatalog([]);
@@ -934,9 +1020,10 @@ export default function EPrescriptionIssueModal({
     item.payment = row.payment || "100%";
     item.dosage = row.dosage || "";
     item.frequency = row.frequency || "";
+    item.periodHours = row.periodHours || "24";
     item.durationDays = row.durationDays || "";
     item.doseQuantity = row.doseQuantity || "";
-    item.doseUnit = row.doseUnit || "tabl.";
+    item.doseUnit = row.doseUnit || defaultDoseUnit(item.drug);
     item.timeOfDay = row.timeOfDay || "";
     item.annual = row.annual === true;
     item.cito = row.cito === true;
@@ -952,7 +1039,8 @@ export default function EPrescriptionIssueModal({
   const repeatFromHistory = (rows) => {
     if (!rows.length) return;
     const stamp = Date.now();
-    const kept = tabs.map((tab) => ({ ...tab, items: tab.items.slice() }));
+    // Empty prescriptions are replaced by the repeated ones.
+    const kept = tabs.filter((tab) => tab.items.length).map((tab) => ({ ...tab, items: tab.items.slice() }));
     const rpItems = [];
     const separate = [];
     rows.forEach((row) => {
@@ -1042,6 +1130,8 @@ export default function EPrescriptionIssueModal({
       examMode: tab.examMode || "",
     })));
     const rows = [];
+    // The certificate password typed once signs every prescription of this package.
+    const signing = takeProvidedSigning();
     for (const pack of packs) {
       const payload = {
         ...header,
@@ -1055,16 +1145,19 @@ export default function EPrescriptionIssueModal({
         ...(nurse ? nursePayload(nurseOrder) : {}),
       };
       try {
+        if (signing) provideSigning(signing);
         const res = await ehealthHelper.submitPrescription({ visitId, patientId, payload });
         if (!res?.success) throw new Error(res?.error?.message || "Wystawianie nieudane");
         if (res.licenseWarning) toast.warning(res.licenseWarning);
         rows.push({ form: pack.form, items: pack.items, result: res.data, error: "" });
       } catch (err) {
-        rows.push({ form: pack.form, items: pack.items, result: null, error: unwrapEhealthError(err).message });
+        const failure = unwrapEhealthError(err);
+        rows.push({ form: pack.form, items: pack.items, result: null, error: failure.message, eventId: failure.eventId });
       }
     }
     if (!rows.some((row) => row.result?.id)) {
-      throw new Error(rows.find((row) => row.error)?.error || "Wystawianie nieudane");
+      const first = rows.find((row) => row.error);
+      throw new Error(first ? `${first.error}${first.eventId ? ` Numer zdarzenia: ${first.eventId}` : ""}` : "Wystawianie nieudane");
     }
     // Sent: nothing is left to restore.
     draft.discard();
@@ -1072,7 +1165,7 @@ export default function EPrescriptionIssueModal({
     setIssued(rows);
     const failed = rows.filter((row) => row.error || row.result?.status === "failed");
     if (failed.length) toast.error(failed[0].error || failed[0].result?.error?.message || "Część recept nie została przyjęta.");
-    else toast.success(rows.length > 1 ? `Podpisano ${rows.length} recepty. Każda ma osobny kod.` : "E-recepta jest na liście dokumentów tej wizyty.");
+    else toast.success(rows.length > 1 ? `Podpisano ${rows.length} ${polishInflection(rows.length, "receptę", "recepty", "recept")}. Każda ma osobny kod.` : "E-recepta jest na liście dokumentów tej wizyty.");
   };
 
   const applyCancelled = (cancelled) => {
@@ -1106,7 +1199,7 @@ export default function EPrescriptionIssueModal({
           </div>
         </div>
 
-        <IssueSummaryBar destination="P1" patientName={details?.name} pesel={details?.pesel} birthDate={details?.birthDate} address={details?.address || "brak adresu"} doctorName={patient?.doctorName} pwz={patient?.pwz} patientId={patientId} visitId={visitId} issued={issued.length > 0} issuedCellId={issued.find((row) => row.result)?.result.payload?.cellId} />
+        <IssueSummaryBar destination="P1" patientName={details?.name} pesel={details?.pesel} birthDate={details?.birthDate} address={details?.address || "brak adresu"} doctorName={patient?.doctorName} pwz={patient?.pwz} patientId={patientId} visitId={visitId} issued={issued.length > 0} issuedCellId={issued.find((row) => row.result)?.result.payload?.cellId} onEligibility={setEwus} />
         {!issued.length && <DraftNotice at={draft.restoredAt} onStartOver={startOver} />}
 
         {issued.length ? (
@@ -1128,11 +1221,11 @@ export default function EPrescriptionIssueModal({
           <div className="flex-1 flex flex-col lg:flex-row overflow-hidden bg-slate-100/70">
             <aside className="w-full lg:w-[340px] shrink-0 border-r border-slate-200 bg-white p-3.5 overflow-y-auto space-y-3 text-xs">
               {nurse && <NurseOrderFields profile={nurseProfile} value={nurseOrder} onChange={setNurseOrder} />}
-              <IssuePatientCard patient={details} patientId={patientId} onChange={setDetails} onSavedToRecord={onPatientSaved} />
+              <IssuePatientCard patient={details} patientId={patientId} onChange={setDetails} onSavedToRecord={onPatientSaved} documentOnly={tabs.some((tab) => tab.kind === "PF")} />
               <section className="border border-slate-200 rounded-xl p-4 space-y-2">
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Ubezpieczenie i uprawnienia</div>
                 <select value={header.entitlement} onChange={(e) => patchHeader({ entitlement: e.target.value })} className="w-full p-2 border border-slate-300 rounded-lg">
-                  {ENTITLEMENTS.map(([value, label]) => <option key={value || "none"} value={value}>{label}</option>)}
+                  {ENTITLEMENTS.map(([value, label]) => <option key={value || "none"} value={value} disabled={Boolean(entitlementProblem(value, details?.pesel))}>{label}</option>)}
                 </select>
                 {DOC_ENTITLEMENTS.includes(header.entitlement) && (
                   <input value={header.entitlementDocument} onChange={(e) => patchHeader({ entitlementDocument: e.target.value })} placeholder="Nr dokumentu uprawnienia" className="w-full p-2 border border-slate-300 rounded-lg" />
@@ -1141,6 +1234,7 @@ export default function EPrescriptionIssueModal({
               <section className="border border-slate-200 rounded-xl p-3 space-y-2">
                 <div className="font-bold uppercase tracking-wider text-slate-500">Kontrola: kto, gdzie, kiedy</div>
                 {checks.blocking.map((row) => <p key={row} className="text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2">{row}</p>)}
+                {checks.warnings.map((row) => <p key={row} className="text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2">{row}</p>)}
                 {checks.passed.map((row) => <p key={row} className="text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg p-2">{row}</p>)}
                 {!checks.blocking.length && tabs.some((tab) => tab.items.length) && <p className="font-semibold text-emerald-800">Brak błędów blokujących podpis.</p>}
               </section>
@@ -1149,7 +1243,7 @@ export default function EPrescriptionIssueModal({
                   <div className="font-bold uppercase tracking-wider text-slate-500">Recepty do podpisu</div>
                   {packages.map((pack, index) => (
                     <div key={`${pack.title}-${pack.form}-${index}`} className="bg-slate-50 rounded-lg p-2">
-                      <div className="font-semibold text-slate-800">{pack.title} · {pack.form === "Rpw" ? "Rpw — osobna" : pack.form}</div>
+                      <div className="font-semibold text-slate-800">{pack.title} · {pack.form === "Rpw" ? "Rpw — osobna" : formLabel(pack.form)}</div>
                       {pack.items.map((item) => (
                         <div key={item.key} className="text-slate-600 break-words">
                           {item.drug?.name || "Receptura"}
@@ -1181,7 +1275,7 @@ export default function EPrescriptionIssueModal({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs font-bold uppercase tracking-wider text-slate-700">Parametry: {activeTab.title}</div>
                   <span className="text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
-                    {!header.form ? "Wybierz typ" : header.form === "Rp" ? `${items.length}/5 leków` : header.form === "Rpw" ? "1 lek · 30 dni" : "1 pozycja"}
+                    {!header.form ? "Wybierz typ" : header.form === "Rp" ? `${items.length}/5 leków` : header.form === "Rpw" ? "1 lek · 30 dni" : header.form === "recipe" ? "Receptura · 1 pozycja" : "1 pozycja"}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -1192,11 +1286,11 @@ export default function EPrescriptionIssueModal({
                     {!nurse && <option value="Rpz">Rpz — 1 pozycja</option>}
                     {!nurse && <option value="recipe">Receptura — opis słowny</option>}
                   </select>
-                  <select value={header.kind} onChange={(e) => setActiveKind(e.target.value)} aria-label="Kontekst recepty" className="p-2 border border-slate-300 rounded-lg text-sm bg-white">
-                    <option value="ZW">Zwykła</option>
-                    <option value="PA">Pro auctore</option>
-                    <option value="PF">Pro familiae</option>
-                  </select>
+                  {paAllowed && (
+                    <select value={header.kind} onChange={(e) => setActiveKind(e.target.value)} aria-label="Kontekst recepty" className="p-2 border border-slate-300 rounded-lg text-sm bg-white">
+                      {Object.entries(KIND_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                  )}
                   {(header.form === "Rpw" || items.some((item) => itemKind(item, header.form) === "Rpw")) && (
                     <select value={header.examMode} onChange={(e) => setActiveExam(e.target.value)} aria-label="Sposób badania" className="p-2 border border-slate-300 rounded-lg text-sm bg-white">
                       <option value="">Sposób badania</option>
@@ -1205,6 +1299,8 @@ export default function EPrescriptionIssueModal({
                     </select>
                   )}
                 </div>
+                {header.kind === "PA" && <p className="text-xs text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1">Pro auctore: na recepcie będą Twoje dane (nazwisko, PESEL i adres z Moich ustawień e-Zdrowie), nie dane pacjenta z wizyty.</p>}
+                {header.kind === "PF" && <p className="text-xs text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1">Pro familiae: wpisz dane członka rodziny – „Popraw dane” w karcie pacjenta → „Tylko w tym dokumencie”.</p>}
                 {header.form === "Rpw" && (
                   <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1">Tryb Rpw: jeden lek, ważność 30 dni, kuracja maksymalnie 90 dni, bez odroczenia realizacji.</p>
                 )}
@@ -1244,8 +1340,8 @@ export default function EPrescriptionIssueModal({
                   {!searching && query.trim().length >= 2 && catalog.length === 0 && (
                     <p className="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3">Brak leków w bazie dla „{query.trim()}”.</p>
                   )}
-                  <DrugList title="Z historii wizyt" drugs={(query.trim() ? historyDrugs.filter((drug) => drugMatches(drug, query)) : []).filter((drug) => header.form === "Rp" || catalogClass(drug) === header.form)} onAdd={addDrug} />
-                  <DrugList title="Baza leków" drugs={catalog.filter((drug) => header.form === "Rp" || catalogClass(drug) === header.form)} onAdd={addDrug} />
+                  <DrugList key={`history-${query}`} title="Z historii wizyt" form={header.form} drugs={(query.trim() ? historyDrugs.filter((drug) => drugMatches(drug, query)) : []).filter((drug) => header.form !== "Rpw" || catalogClass(drug) === "Rpw")} onAdd={addDrug} />
+                  <DrugList key={`base-${query}`} title="Baza leków" form={header.form} drugs={catalog.filter((drug) => header.form !== "Rpw" || catalogClass(drug) === "Rpw")} onAdd={addDrug} />
                 </>
               )}
               {header.form !== "recipe" && items.map((item, index) => (
@@ -1255,6 +1351,7 @@ export default function EPrescriptionIssueModal({
                   index={index}
                   form={header.form === "Rpw" ? "Rpw" : header.form === "recipe" ? "recipe" : "Rp"}
                   diagnoses={visitDiagnoses(diagnoses)}
+                  entitlement={header.entitlement}
                   onChange={(patch) => patchItem(item.key, patch)}
                   onRemove={() => setItems((prev) => prev.filter((row) => row.key !== item.key))}
                 />
@@ -1272,7 +1369,7 @@ export default function EPrescriptionIssueModal({
               onClick={() => setSignOpen(true)}
               className="px-4 py-2 rounded-lg bg-[#0D5C46] text-white text-sm font-semibold disabled:opacity-40"
             >
-              Podpisz {packages.length > 1 ? `${packages.length} recepty` : "i wyślij e-receptę"}
+              Podpisz {packages.length > 1 ? `${packages.length} ${polishInflection(packages.length, "receptę", "recepty", "recept")}` : "i wyślij e-receptę"}
             </button>
           </div>
         )}
@@ -1281,7 +1378,7 @@ export default function EPrescriptionIssueModal({
       {previewOpen && (
         <PreviewOverlay
           items={tabs.flatMap((tab) => tab.items)}
-          header={{ ...header, form: packages.length > 1 ? `${packages.length} recepty` : header.form }}
+          header={{ ...header, form: packages.length > 1 ? `${packages.length} ${polishInflection(packages.length, "recepta", "recepty", "recept")}` : header.form }}
           onClose={() => setPreviewOpen(false)}
         />
       )}
@@ -1296,6 +1393,7 @@ export default function EPrescriptionIssueModal({
         open={signOpen}
         title="Autoryzacja wysyłki do P1"
         actionText="Podpisz i wyślij"
+        pinNote={packages.length > 1 ? `Certyfikat jest już wgrany. Jedno hasło zatwierdza wszystkie recepty z listy (${packages.length}) i nie jest nigdzie zapisywane.` : undefined}
         doctorLine={[patient?.doctorName, patient?.pwz ? `PWZ ${patient.pwz}` : ""].filter(Boolean).join(" · ") || "Bezpieczny podpis P1"}
         onClose={() => setSignOpen(false)}
         onConfirm={async () => {
@@ -1311,24 +1409,41 @@ export default function EPrescriptionIssueModal({
           }
         }}
       >
-        <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 flex items-center justify-between text-sm">
-          <span>{packages.length <= 1 ? "1 e-recepta" : `${packages.length} e-recepty, każda z osobnym kodem`}</span>
-          <button type="button" onClick={() => setPreviewOpen(true)} className="text-slate-700 font-semibold text-xs underline underline-offset-4">Podgląd</button>
+        <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-sm space-y-2">
+          <div className="font-semibold">{packages.length <= 1 ? "1 e-recepta" : `${packages.length} ${polishInflection(packages.length, "e-recepta", "e-recepty", "e-recept")} – jeden podpis, każda dostanie osobny kod`}</div>
+          <ol className="max-h-40 overflow-y-auto space-y-1 text-xs text-slate-700">
+            {packages.map((pack, index) => (
+              <li key={`${pack.title}-${pack.form}-${index}`}><span className="font-semibold">Recepta {index + 1} · {formLabel(pack.form)}</span> – {pack.items.map((item) => item.drug?.name || "Receptura").join(", ")}</li>
+            ))}
+          </ol>
         </div>
       </P1SignDialog>
+      {formToChange && (
+        <div className="fixed inset-0 z-[70] bg-slate-900/60 flex items-center justify-center p-4">
+          <div role="dialog" aria-label="Zmiana typu recepty" className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-5 space-y-3">
+            <h3 className="font-semibold text-slate-900">Zmienić typ recepty?</h3>
+            <p className="text-sm text-slate-600">Leki dodane do tej recepty zostaną usunięte.</p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setFormToChange("")} className="px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold">Zostaw</button>
+              <button type="button" onClick={() => applyForm(formToChange === "-" ? "" : formToChange)} className="px-3 py-2 rounded-lg bg-[#0D5C46] text-white text-sm font-semibold">Zmień typ</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function Switch({ checked, onClick, onClass, label }) {
+function Switch({ checked, onClick, onClass, label, disabled = false }) {
   return (
     <div className="flex items-center gap-2">
       <button
         type="button"
         role="switch"
         aria-checked={checked}
+        disabled={disabled}
         onClick={onClick}
-        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full ${checked ? onClass : "bg-slate-200"}`}
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full disabled:cursor-not-allowed disabled:opacity-50 ${checked ? onClass : "bg-slate-200"}`}
       >
         <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition ${checked ? "translate-x-6" : "translate-x-1"}`} />
       </button>
@@ -1337,8 +1452,8 @@ function Switch({ checked, onClick, onClass, label }) {
   );
 }
 
-function IcdPicker({ diagnoses, code, name, extra, onChange, optional }) {
-  return <IcdMulti visitDiagnoses={diagnoses} code={code} name={name} extra={extra} optional={optional} onChange={onChange} />;
+function IcdPicker({ diagnoses, code, name, extra, onChange, optional, label }) {
+  return <IcdMulti visitDiagnoses={diagnoses} code={code} name={name} extra={extra} optional={optional} label={label} chooseFromVisit onChange={onChange} />;
 }
 
 const COMMON_RAW_MATERIALS = [
@@ -1523,7 +1638,6 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
       recipeTemplate: template.name,
       recipeForm: template.form,
       recipePackaging: template.packaging,
-      payment: template.payment,
       dosage: template.dosage,
       ingredients: template.ingredients.map((ingredient) => ({ ...ingredient, key: emptyIngredient().key })),
       ...recipeDefaultsForForm(template.form),
@@ -1555,14 +1669,14 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
             <label className="md:col-span-4 block space-y-1">
               <span className="font-bold text-slate-700">Postać leku recepturowego: *</span>
-              <select value={item.recipeForm || RECIPE_FORMS[0]} onChange={(e) => onChange({ recipeForm: e.target.value, ...recipeDefaultsForForm(e.target.value) })} className="w-full p-2 border border-slate-300 rounded-lg font-medium">
+              <select value={item.recipeForm || RECIPE_FORMS[0]} onChange={(e) => onChange({ recipeForm: e.target.value, recipePackaging: recipePacks(e.target.value)[0], ...recipeDefaultsForForm(e.target.value) })} className="w-full p-2 border border-slate-300 rounded-lg font-medium">
                 {RECIPE_FORMS.map((form) => <option key={form} value={form}>{form}</option>)}
               </select>
             </label>
             <label className="md:col-span-3 block space-y-1">
               <span className="font-bold text-slate-700">Ilość / opakowanie: *</span>
-              <select value={item.recipePackaging || RECIPE_PACKS[0]} onChange={(e) => onChange({ recipePackaging: e.target.value })} className="w-full p-2 border border-slate-300 rounded-lg font-semibold">
-                {RECIPE_PACKS.map((pack) => <option key={pack} value={pack}>{pack}</option>)}
+              <select value={item.recipePackaging || recipePacks(item.recipeForm || RECIPE_FORMS[0])[0]} onChange={(e) => onChange({ recipePackaging: e.target.value })} className="w-full p-2 border border-slate-300 rounded-lg font-semibold">
+                {recipePacks(item.recipeForm || RECIPE_FORMS[0]).map((pack) => <option key={pack} value={pack}>{pack}</option>)}
               </select>
             </label>
             <label className="md:col-span-2 block space-y-1">
@@ -1574,6 +1688,7 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
             </label>
             <div className="md:col-span-3">
               <IcdPicker
+                label={ICD_LABEL}
                 diagnoses={diagnoses}
                 code={item.icd10Code}
                 name={item.icd10Display}
@@ -1651,6 +1766,7 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
                   <select value={item.recipePackageType || "Pudełko z tworzywa"} onChange={(e) => onChange({ recipePackageType: e.target.value })} className="w-full p-2 bg-white border border-slate-300 rounded-lg">
                     <option>Pudełko z tworzywa</option>
                     <option>Tuba z maścią</option>
+                    <option>Tuba</option>
                     <option>Butelka z ciemnego szkła</option>
                   </select>
                 </label>
@@ -1671,7 +1787,7 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
   );
 }
 
-function DrugCard({ item, index, form, diagnoses = [], onChange, onRemove }) {
+function DrugCard({ item, index, form, diagnoses = [], entitlement = "", onChange, onRemove }) {
   const [dosageOpen, setDosageOpen] = useState(true);
   const [notesOpen, setNotesOpen] = useState(Boolean(item.patientNote || item.pharmacyNote));
   const rpw = form === "Rpw";
@@ -1704,9 +1820,29 @@ function DrugCard({ item, index, form, diagnoses = [], onChange, onRemove }) {
     }
     if (Object.keys(patch).length) onChange(patch);
   }, [rpw, item.key]);
+  // A drug taken over from an earlier prescription is read again from the dictionary: package, units, refund.
+  useEffect(() => {
+    if (item.drug?.paymentLevels || !item.drug?.ean) return;
+    ehealthHelper.searchDrugs(item.drug.ean)
+      .then((res) => {
+        const found = (res?.data || []).find((drug) => drug.ean === item.drug.ean);
+        if (found) onChange({ drug: { ...item.drug, ...found } });
+      })
+      .catch(() => {});
+  }, [item.key]);
   const asNeededBlocked = rpw || Boolean(item.annual);
-  const over90 = rpw && Number(item.durationDays) > 90;
-  const maxDays = rpw ? 90 : item.annual ? 360 : 365;
+  const category = itemKind(item, form);
+  const problems = itemProblems(item, category);
+  const structured = Boolean(item.annual) || (item.payment && item.payment !== "100%");
+  const notes = [structured ? "" : quantityProblem(item), doseWarning(item)].filter(Boolean);
+  const lasts = supplyDays(item);
+  const dayLimit = maxDays(item.annual, category);
+  const daysWrong = problems.some((problem) => /kuracj|Kuracj/.test(problem) && !/Ilość/.test(problem));
+  const annualBlocked = item.drug?.antibiotic ? "Antybiotyku nie można przepisać na receptę roczną." : item.drug?.vaccine ? "Szczepionki nie można przepisać na receptę roczną." : "";
+  const levels = item.drug?.paymentLevels;
+  const refundable = (levels?.length || 0) > 1;
+  const payments = !levels?.length ? PAYMENTS : PAYMENTS.filter((option) => levels.includes(option.value) || option.value === item.payment || (option.value === "B" && refundable && entitlement));
+  const units = doseUnitOptions(item.drug);
   const packs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20];
 
   const applyStructured = (patch) => {
@@ -1811,10 +1947,12 @@ function DrugCard({ item, index, form, diagnoses = [], onChange, onRemove }) {
         </label>
         <label className="text-xs font-semibold text-slate-700">Odpłatność *
           <select value={item.payment} onChange={(e) => onChange({ payment: e.target.value })} className="mt-1 w-full p-2 border rounded-lg font-medium">
-            {PAYMENTS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            {payments.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
+          {levels?.length === 1 && <span className="mt-1 block text-[11px] font-normal text-slate-500">Lek bez refundacji – tylko 100%.</span>}
         </label>
         <IcdPicker
+          label={ICD_LABEL}
           diagnoses={diagnoses}
           code={item.icd10Code}
           name={item.icd10Display}
@@ -1828,24 +1966,22 @@ function DrugCard({ item, index, form, diagnoses = [], onChange, onRemove }) {
       {form !== "recipe" && (
         <div className="bg-slate-50 rounded-xl border border-slate-200 p-3 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-xs font-bold text-slate-800">Dawkowanie *{item.annual ? " · stały schemat (360 dni)" : ""}</div>
+            <div className="text-xs font-bold text-slate-800">Dawkowanie *{item.annual ? " · stały schemat (maks. 360 dni)" : ""}</div>
             <div className="flex flex-wrap gap-1.5">
               {DOSE_PILLS.map((pill) => {
                 const active = String(item.frequency) === pill.frequency && item.periodHours === pill.periodHours && String(item.doseQuantity) === pill.doseQuantity && (item.timeOfDay || "") === pill.timeOfDay;
                 return (
                   <button key={pill.id} type="button" onClick={() => {
                     setDosageOpen(true);
-                    let days = therapyDays(item, pill.frequency);
-                    if (item.annual && days > 360) days = 360;
-                    if (rpw && days > 90) days = 90;
-                    applyStructured({
+                    const chosen = {
                       frequency: pill.frequency,
                       periodHours: pill.periodHours,
                       doseQuantity: pill.doseQuantity,
-                      doseUnit: packageUnitLabel(item.drug, item.doseUnit || "tabl."),
+                      doseUnit: item.doseUnit || defaultDoseUnit(item.drug),
                       timeOfDay: pill.timeOfDay,
-                      durationDays: String(days),
-                    });
+                    };
+                    const days = therapyDays({ ...item, ...chosen }, rpw);
+                    applyStructured({ ...chosen, durationDays: days ? String(days) : item.durationDays || "" });
                   }} className={`text-[11px] px-2.5 py-1 rounded-md border ${active ? "bg-[#0D5C46] text-white border-[#0D5C46]" : "bg-white text-slate-600 border-slate-200"}`}>{pill.id}</button>
                 );
               })}
@@ -1855,17 +1991,10 @@ function DrugCard({ item, index, form, diagnoses = [], onChange, onRemove }) {
                 title={asNeededBlocked ? (rpw ? "Dawkowanie doraźne jest zablokowane na Rpw" : "Dawkowanie doraźne jest zablokowane na leku ważnym 365 dni") : undefined}
                 onClick={() => {
                   setDosageOpen(true);
-                  const unit = packageUnitLabel(item.drug, item.doseUnit || "tabl.");
-                  let days = therapyDays(item, 1);
-                  if (item.annual && days > 360) days = 360;
-                  onChange({
-                    frequency: "",
-                    doseQuantity: "1",
-                    doseUnit: unit,
-                    timeOfDay: "",
-                    durationDays: String(days),
-                    dosage: `Doraźnie po 1 ${unit} przez ${days} dni`,
-                  });
+                  const unit = item.doseUnit || defaultDoseUnit(item.drug);
+                  const days = therapyDays({ ...item, frequency: "1", periodHours: "24", doseQuantity: "1", doseUnit: unit }, rpw);
+                  const durationDays = days ? String(days) : item.durationDays || "";
+                  onChange({ frequency: "", doseQuantity: "1", doseUnit: unit, timeOfDay: "", durationDays, dosage: asNeededText("1", unit, durationDays) });
                 }}
                 className={`text-[11px] px-2.5 py-1 rounded-md border ${asNeededBlocked ? "bg-slate-100 text-slate-400 border-slate-200" : /doraźnie/i.test(item.dosage || "") ? "bg-[#0D5C46] text-white border-[#0D5C46]" : "bg-white text-slate-600 border-slate-200"}`}
               >
@@ -1894,8 +2023,15 @@ function DrugCard({ item, index, form, diagnoses = [], onChange, onRemove }) {
               </label>
               <label className="text-[10px] font-semibold text-slate-600">Dawka jednorazowa *
                 <span className="mt-1 h-8 flex items-center border rounded-lg px-2 bg-white">
-                  <input value={item.doseQuantity || ""} onChange={(e) => applyStructured({ doseQuantity: e.target.value })} className="w-full text-xs outline-none" />
-                  <input value={item.doseUnit || "tabl."} onChange={(e) => applyStructured({ doseUnit: e.target.value })} className="w-14 text-[11px] text-slate-500 outline-none" />
+                  <input aria-label="Dawka" inputMode="decimal" value={item.doseQuantity || ""} onChange={(e) => applyStructured({ doseQuantity: e.target.value })} className="w-full min-w-0 text-xs outline-none" />
+                  {units.length ? (
+                    <select aria-label="Jednostka dawki" value={item.doseUnit || ""} onChange={(e) => applyStructured({ doseUnit: e.target.value })} className="max-w-[7.5rem] bg-transparent text-[11px] text-slate-600 outline-none">
+                      {!units.includes(item.doseUnit) && <option value={item.doseUnit || ""}>{item.doseUnit || "—"}</option>}
+                      {units.map((unit) => <option key={unit} value={unit}>{unitLabel(unit)}</option>)}
+                    </select>
+                  ) : (
+                    <input aria-label="Jednostka dawki" value={item.doseUnit || ""} onChange={(e) => applyStructured({ doseUnit: e.target.value })} className="w-14 text-[11px] text-slate-500 outline-none" />
+                  )}
                 </span>
               </label>
               <label className="text-[10px] font-semibold text-slate-600">Pora dnia / posiłek
@@ -1904,19 +2040,26 @@ function DrugCard({ item, index, form, diagnoses = [], onChange, onRemove }) {
                 </select>
               </label>
               <label className="text-[10px] font-semibold text-slate-600">Czas kuracji / dni *{rpw ? " · maks. 90 dni (Rpw)" : ""}
-                <input type="number" min="1" max={maxDays} value={item.durationDays || ""} onChange={(e) => {
+                <input type="number" min="1" step="1" max={dayLimit} value={item.durationDays || ""} onChange={(e) => {
                   const durationDays = rpw && Number(e.target.value) > 90 ? "90" : e.target.value;
                   applyStructured({ durationDays });
-                }} className={`mt-1 h-8 w-full border rounded-lg px-2 text-xs ${over90 ? "border-red-500" : ""}`} />
+                }} className={`mt-1 h-8 w-full border rounded-lg px-2 text-xs ${daysWrong ? "border-red-500" : ""}`} />
               </label>
             </div>
           )}
           <div className="bg-white rounded-lg border border-slate-200 p-2 flex flex-col sm:flex-row sm:items-center gap-2">
             <span className="text-xs text-slate-500 whitespace-nowrap">Zapis na recepcie:</span>
             <input value={item.dosage || ""} onChange={(e) => onChange({ dosage: e.target.value })} placeholder="np. 1 x dziennie po 1 tabl. (wieczorem) przez 30 dni" className="flex-1 px-2 py-1 text-xs font-semibold border border-slate-200 rounded-md" />
-            <span className={`text-[11px] font-semibold px-2 py-1 rounded-md ${over90 ? "text-red-700 bg-red-100" : "text-[#0D5C46] bg-[#0D5C46]/10"}`}>Wystarczy na: {item.durationDays || "—"} dni</span>
+            <span title={lasts === null ? "Liczone z opakowań i dawkowania; dla tej jednostki albo bez dawkowania nie można wyliczyć" : "Liczba opakowań × zawartość ÷ dawka na dobę"} className={`text-[11px] font-semibold px-2 py-1 rounded-md whitespace-nowrap ${problems.length ? "text-red-700 bg-red-100" : notes.length ? "text-amber-900 bg-amber-100" : "text-[#0D5C46] bg-[#0D5C46]/10"}`}>Wystarczy na: {lasts === null ? "—" : `${lasts} dni`}</span>
           </div>
-          {over90 && <p className="text-xs font-semibold text-red-700">Leki na recepcie Rpw można przepisać na maksymalnie 90 dni kuracji.</p>}
+        </div>
+      )}
+
+      {(problems.length > 0 || notes.length > 0 || (item.drug?.shortValidity && !item.annual)) && (
+        <div className="space-y-1">
+          {problems.map((problem) => <p key={problem} role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700">{problem}</p>)}
+          {notes.map((note) => <p key={note} className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">{note}</p>)}
+          {item.drug?.shortValidity && !item.annual && <p className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-900">Antybiotyk: recepta ważna 7 dni od {item.realizationFrom ? "daty realizacji od" : "daty wystawienia"}.</p>}
         </div>
       )}
 
@@ -1933,9 +2076,11 @@ function DrugCard({ item, index, form, diagnoses = [], onChange, onRemove }) {
               {form !== "recipe" && (
                 <Switch
                   checked={Boolean(item.annual)}
+                  disabled={Boolean(annualBlocked) && !item.annual}
                   onClick={() => {
                     const annual = !item.annual;
                     const patch = { annual };
+                    if (annual) patch.realizationFrom = "";
                     if (annual && /doraźnie/i.test(item.dosage || "")) {
                       patch.frequency = "1";
                       patch.periodHours = "24";
@@ -1949,6 +2094,7 @@ function DrugCard({ item, index, form, diagnoses = [], onChange, onRemove }) {
                   label="e-Recepta roczna (ważna 365 dni)"
                 />
               )}
+              {form !== "recipe" && annualBlocked && <span className="text-[11px] text-slate-500">{annualBlocked}</span>}
             </div>
             <div className="space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-1">
@@ -1960,12 +2106,12 @@ function DrugCard({ item, index, form, diagnoses = [], onChange, onRemove }) {
                       ? !item.realizationFrom || item.realizationFrom <= todayIso()
                       : item.realizationFrom === target;
                     return (
-                      <button key={chip.label} type="button" onClick={() => onChange({ realizationFrom: target })} className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${active ? "bg-[#0D5C46] text-white border-[#0D5C46]" : "bg-white text-slate-700 border-slate-200"}`}>{chip.label}</button>
+                      <button key={chip.label} type="button" disabled={Boolean(item.annual && target)} onClick={() => onChange({ realizationFrom: target })} className={`disabled:opacity-40 px-2 py-0.5 rounded-md text-[10px] font-bold border ${active ? "bg-[#0D5C46] text-white border-[#0D5C46]" : "bg-white text-slate-700 border-slate-200"}`}>{chip.label}</button>
                     );
                   })}
                 </div>
               </div>
-              <input type="date" min={todayIso()} value={item.realizationFrom || todayIso()} onChange={(e) => onChange({ realizationFrom: e.target.value && e.target.value > todayIso() ? e.target.value : "" })} className="w-full h-8 px-3 border border-slate-300 rounded-lg text-xs" />
+              <input type="date" disabled={Boolean(item.annual) && !item.realizationFrom} title={item.annual ? "Recepty rocznej nie można odroczyć" : ""} min={todayIso()} value={item.realizationFrom || todayIso()} onChange={(e) => onChange({ realizationFrom: e.target.value && e.target.value > todayIso() ? e.target.value : "" })} className="w-full h-8 px-3 border border-slate-300 rounded-lg text-xs" />
             </div>
           </div>
         )}
@@ -1999,13 +2145,23 @@ function Small({ label, value, onChange }) {
   );
 }
 
-function DrugList({ title, drugs, onAdd }) {
+const PAGE = 40;
+
+function DrugList({ title, drugs, form, onAdd }) {
+  const [shown, setShown] = useState(PAGE);
   if (!drugs?.length) return null;
+  const hint = (drug) => {
+    const klass = classifyDrug(drug);
+    if (form === "Rp" && (klass === "Rpw" || klass === "Rpz")) return `To lek ${klass} – po kliknięciu dostanie osobną receptę ${klass}.`;
+    if (form === "Rpz" && klass && klass !== "Rpz") return `To lek ${klass} – wybierz typ recepty ${klass === "Rpw" ? "Rpw" : "Rp"}.`;
+    return "";
+  };
   return (
     <div className="space-y-1">
       <p className="text-[11px] font-semibold text-slate-500">{title}</p>
-      {drugs.map((drug) => (
-        <button key={`${title}-${drug.ean || drug.name}`} type="button" onClick={() => onAdd(drug)} title={drug.nurseProblem || ""} className={`w-full text-left border rounded-lg px-3 py-2 ${drug.nurseProblem ? "bg-slate-50 border-slate-200 opacity-60" : "bg-white border-slate-200 hover:border-[#0D5C46]"}`}>
+      {form === "Rpz" && !drugs.some((drug) => classifyDrug(drug) === "Rpz") && <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2">Wśród wyników nie ma leków Rpz.</p>}
+      {drugs.slice(0, shown).map((drug, index) => (
+        <button key={`${title}-${drug.ean || drug.name}-${index}`} type="button" onClick={() => onAdd(drug)} title={drug.nurseProblem || hint(drug)} className={`w-full text-left border rounded-lg px-3 py-2 ${drug.nurseProblem ? "bg-slate-50 border-slate-200 opacity-60" : "bg-white border-slate-200 hover:border-[#0D5C46]"}`}>
           {drug.nurseProblem ? <span className="block text-[11px] font-semibold text-amber-800">Niedostępny dla pielęgniarki w tym trybie</span> : null}
           <div className="text-sm font-medium flex items-center gap-2">
             <span>{drug.name}</span>
@@ -2015,8 +2171,13 @@ function DrugList({ title, drugs, onAdd }) {
             )}
           </div>
           <div className="text-[11px] text-slate-500">{[classifyDrug(drug) || drug.kdlek, drug.activeSubstance, drug.strength, drug.form, drug.package, drug.ean ? `EAN ${drug.ean}` : ""].filter(Boolean).join(" · ")}</div>
+          {hint(drug) && <div className="text-[11px] font-semibold text-amber-800">{hint(drug)}</div>}
         </button>
       ))}
+      {drugs.length > shown && (
+        <button type="button" onClick={() => setShown((count) => count + PAGE)} className="w-full rounded-lg border border-slate-300 bg-white py-2 text-xs font-semibold text-[#0D5C46]">Pokaż więcej (jeszcze {drugs.length - shown})</button>
+      )}
+      {drugs.length >= 200 && <p className="text-[11px] text-slate-500">To pierwsze {drugs.length} wyników – zawęź wyszukiwanie (np. dopisz dawkę).</p>}
     </div>
   );
 }
@@ -2026,7 +2187,7 @@ function PreviewOverlay({ items, header, onClose }) {
     <div className="fixed inset-0 z-[60] bg-slate-900/50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-3">
         <div className="flex justify-between"><h3 className="font-semibold">Podgląd e-recepty</h3><button type="button" onClick={onClose}><X size={16} /></button></div>
-        <p className="text-sm text-slate-600">{header.form} · {header.kind}</p>
+        <p className="text-sm text-slate-600">{formLabel(header.form)} · {KIND_LABELS[header.kind] || header.kind}</p>
         {items.map((item) => (
           <div key={item.key} className="text-sm border rounded-lg p-2">
             <div className="font-medium">{item.drug?.name}{item.cito ? " · CITO" : ""}{item.annual ? " · 365 dni" : ""}</div>
@@ -2095,7 +2256,7 @@ function IssuedBatch({ rows, patient, onCancelled, onClose, onAnother, onFix }) 
           const rejected = rowState(row) === "rejected";
           return (
             <button key={row.result?.id || index} type="button" onClick={() => setActive(index)} className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${cancelled || rejected ? "border-rose-300 text-rose-800 bg-rose-50" : index === active ? "bg-[#14532d] text-white border-[#14532d]" : "border-emerald-300 text-emerald-900 bg-emerald-50"}`}>
-              {row.form === "recipe" ? "Receptura" : row.form === "Rpw" ? "Rpw" : `e-Recepta #${index + 1}`}
+              {`Recepta ${index + 1} · ${formLabel(row.form)}`}
               {code ? ` · kod ${code}` : ""}
               {cancelled ? " · anulowana" : ""}
               {rejected ? " · odrzucona" : ""}
@@ -2125,11 +2286,12 @@ function IssuedBatch({ rows, patient, onCancelled, onClose, onAnother, onFix }) 
               const drugs = row.items.map((item) => item.drug?.name).filter(Boolean).join(", ") || `Recepta ${index + 1}`;
               if (rowState(row) === "rejected") {
                 return (
-                  <button key={row.result?.id || index} type="button" onClick={() => setActive(index)} className="w-full rounded-2xl border border-rose-200 bg-rose-50 p-4 text-left">
+                  <div key={row.result?.id || index} onClick={() => setActive(index)} className="w-full rounded-2xl border border-rose-200 bg-rose-50 p-4 text-left">
                     <div className="text-[11px] text-slate-600">{drugs}</div>
                     <div className="text-sm font-bold text-rose-800">Nie wystawiono</div>
                     <p className="mt-1 text-xs text-rose-700">{rowError(row)}</p>
-                  </button>
+                    <EventNumber value={row.eventId || row.result?.error?.eventId} />
+                  </div>
                 );
               }
               return (
@@ -2140,6 +2302,9 @@ function IssuedBatch({ rows, patient, onCancelled, onClose, onAnother, onFix }) 
                     <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(code); toast.success("Skopiowano kod"); }} className="text-xs text-[#0D5C46] inline-flex items-center gap-1"><Copy size={14} /> Kopiuj</span>
                   )}
                   {!code && row.result && <p className="text-xs text-slate-500">Kod pojawi się, gdy P1 przyjmie receptę.</p>}
+                  {!cancelled && row.items.some((item) => item.drug?.shortValidity && !item.annual) && (
+                    <p className="text-xs font-semibold text-sky-900">Antybiotyk: recepta ważna 7 dni od {row.items.some((item) => item.realizationFrom) ? "daty realizacji od" : "daty wystawienia"}.</p>
+                  )}
                   {cancelled && <p className="text-xs text-rose-700">Ta e-recepta została anulowana i nie można jej zrealizować.{row.result?.payload?.cancellationReason ? ` Powód: ${row.result.payload.cancellationReason}` : ""}</p>}
                 </button>
               );

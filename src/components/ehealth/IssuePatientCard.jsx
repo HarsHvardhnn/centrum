@@ -78,7 +78,7 @@ function dialogProblems(form, country) {
   return Object.fromEntries(Object.entries(found).filter(([, problem]) => problem));
 }
 
-export default function IssuePatientCard({ patient, patientId, onChange, onSavedToRecord, sendsCode = true }) {
+export default function IssuePatientCard({ patient, patientId, onChange, onSavedToRecord, sendsCode = true, documentOnly = false }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const card = normalizePatient(patient);
@@ -164,7 +164,7 @@ export default function IssuePatientCard({ patient, patientId, onChange, onSaved
           Popraw dane
         </button>
       </div>
-      {open && <PatientEditDialog patient={card} busy={busy} canSaveRecord={Boolean(patientId)} onClose={() => !busy && setOpen(false)} onApply={apply} />}
+      {open && <PatientEditDialog patient={card} busy={busy} canSaveRecord={Boolean(patientId) && !documentOnly} onClose={() => !busy && setOpen(false)} onApply={apply} />}
     </section>
   );
 }

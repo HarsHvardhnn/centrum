@@ -5,7 +5,7 @@ import { Stethoscope } from "lucide-react";
  * "Pobierz z wizyty": every code written on the visit, with check boxes. Headings (ICD-10 ranges, ICD-9
  * groups) are greyed. With `withMain` the doctor also marks which diagnosis is the main one.
  */
-export default function VisitImport({ rows, isHeading, headingNote, taken = [], withMain = false, mainCode = "", mainDefault = "", limit = 5, onApply }) {
+export default function VisitImport({ rows, isHeading, headingNote, taken = [], withMain = false, onlyMain = false, mainCode = "", mainDefault = "", limit = 5, onApply }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState([]);
   const [main, setMain] = useState("");
@@ -14,8 +14,10 @@ export default function VisitImport({ rows, isHeading, headingNote, taken = [], 
   const free = list.filter((row) => !isHeading(row) && !taken.includes(row.code));
 
   const start = () => {
-    setPicked(free.map((row) => row.code));
-    setMain(mainCode || (free.find((row) => row.code === mainDefault) || free[0])?.code || "");
+    const first = mainCode || (free.find((row) => row.code === mainDefault) || free[0])?.code || "";
+    // With `onlyMain` nothing but the main diagnosis is ticked: the doctor adds the others that belong here.
+    setPicked(onlyMain ? (mainCode ? [] : [first]) : free.map((row) => row.code));
+    setMain(first);
     setOpen(true);
   };
   const toggle = (code) => setPicked((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]));
@@ -46,7 +48,7 @@ export default function VisitImport({ rows, isHeading, headingNote, taken = [], 
                   {added && <span className="shrink-0">już dodane</span>}
                   {withMain && !heading && !added && (
                     <label className="flex shrink-0 items-center gap-1">
-                      <input type="radio" name="visit-main" checked={main === row.code} disabled={Boolean(mainCode)} onChange={() => setMain(row.code)} /> główne
+                      <input type="radio" name="visit-main" checked={main === row.code} disabled={Boolean(mainCode)} onChange={() => { setMain(row.code); if (onlyMain) setPicked((prev) => [...prev.filter((c) => c !== main), row.code]); }} /> główne
                     </label>
                   )}
                 </li>

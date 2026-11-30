@@ -6,6 +6,7 @@ import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import { isAttempt, SERVICE_LABELS, accessCodeOf, canCancel, canPrint } from "./ehealthStatus";
 import { formatDateTime, formatPeriod } from "./ezlaFormat";
 import CancelDocumentDialog from "./CancelDocumentDialog";
+import EventNumber from "./EventNumber";
 
 function statusView(status, service) {
   if (service === "referral") {
@@ -150,11 +151,17 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
                 {row.error?.message && (
                   <p className={`text-[11px] mt-1 ${row.status === "draft" ? "text-amber-800" : "text-red-700"}`}>{row.error.message}</p>
                 )}
+                {row.service === "prescription" && <EventNumber value={row.error?.eventId} />}
               </div>
             </div>
             <div className="flex flex-wrap gap-1.5 mt-2">
               {onCopy && !row.printOnly && (
-                <button type="button" className={buttonClass} onClick={() => onCopy(row)}>Kopiuj</button>
+                <button type="button" className={buttonClass} onClick={() => onCopy(row)}>
+                  {row.service !== "prescription" ? "Kopiuj" : row.status === "failed" || row.status === "retry" ? "Popraw" : "Powiel receptę"}
+                </button>
+              )}
+              {row.service === "prescription" && code && !cancelled && (
+                <button type="button" className={buttonClass} onClick={() => navigator.clipboard.writeText(code).then(() => toast.success("Skopiowano kod dostępu"))}>Kopiuj kod</button>
               )}
               {canPrint(row) && (
                 <button
@@ -176,7 +183,8 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
                   Drukuj
                 </button>
               )}
-              {!cancelled && !ezla && <PatientSms documentId={row.id} refreshKey={row.status} iconSize={12} className={`${buttonClass} inline-flex items-center gap-1`} />}
+              {/* A refused document has no code to send. */}
+              {!cancelled && !ezla && !["failed", "retry"].includes(row.status) && <PatientSms documentId={row.id} refreshKey={row.status} iconSize={12} className={`${buttonClass} inline-flex items-center gap-1`} />}
               {canCancel(row) && (
                 <button
                   type="button"

@@ -141,10 +141,16 @@ export default function PrescriptionHistoryModal({ open, patientId, patientName,
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${pack.source === "p1" ? "bg-sky-100 text-sky-800" : "bg-slate-800 text-white"}`}>{pack.source === "p1" ? "P1" : "CM7"}</span>
                       <span className="font-semibold text-slate-900">{pack.date || "—"}</span>
-                      <span>{pack.form}</span>
-                      {pack.code && <span className="font-mono">Kod {pack.code}</span>}
+                      {pack.createdAt && <span>{new Date(pack.createdAt).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" })}</span>}
+                      <span>{pack.form === "recipe" ? "Receptura" : pack.form}</span>
+                      {pack.code && <span className="font-mono">Kod dostępu: {pack.code}</span>}
                       <span>{statusText(pack)}</span>
                     </div>
+                    {(pack.doctorName || pack.cell || pack.diagnoses?.length > 0 || pack.documentNumber) && (
+                      <div className="break-all text-[11px] text-slate-500">
+                        {[pack.doctorName && `Wystawił(a): ${pack.doctorName}`, pack.cell && `Komórka: ${pack.cell}`, pack.diagnoses?.length && `ICD-10: ${pack.diagnoses.join(", ")}`, pack.documentNumber && `Numer / klucz: ${pack.documentNumber}`].filter(Boolean).join(" · ")}
+                      </div>
+                    )}
                   </div>
                   {pack.source === "cm7" && (
                     <span className="ml-auto">
@@ -160,8 +166,8 @@ export default function PrescriptionHistoryModal({ open, patientId, patientName,
                     const key = `${pack.id}-${index}`;
                     const on = Boolean(selected[key]);
                     return (
-                      <div key={key} className={`rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3 ${on ? "border-[#0D5C46] bg-emerald-50/50" : "border-slate-200"}`}>
-                        <div className="min-w-0 text-sm">
+                      <div key={key} className={`rounded-xl border p-3 flex items-center justify-between gap-3 ${on ? "border-[#0D5C46] bg-emerald-50/50" : "border-slate-200"}`}>
+                        <div className="min-w-0 flex-1 text-sm">
                           <div className="font-semibold text-slate-900 break-words">{drug.name}</div>
                           <div className="text-xs text-slate-600 mt-1">
                             {drug.quantity} op.{drug.packaging ? ` · ${drug.packaging}` : ""} · odpłatność {drug.payment}
@@ -169,7 +175,7 @@ export default function PrescriptionHistoryModal({ open, patientId, patientName,
                             {drug.annual ? " · 365 dni" : ""}
                           </div>
                         </div>
-                        <button type="button" onClick={() => toggle(key, drug)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold border inline-flex items-center gap-1 ${on ? "bg-[#0D5C46] text-white border-[#0D5C46]" : "bg-white text-slate-700 border-slate-200"}`}>
+                        <button type="button" onClick={() => toggle(key, drug)} className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border inline-flex items-center gap-1 ${on ? "bg-[#0D5C46] text-white border-[#0D5C46]" : "bg-white text-slate-700 border-slate-200"}`}>
                           {on ? <Check size={14} /> : <RotateCcw size={14} />}
                           {on ? "Wybrano" : "Powtórz lek"}
                         </button>

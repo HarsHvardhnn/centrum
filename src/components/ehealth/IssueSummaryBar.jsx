@@ -34,7 +34,7 @@ function ageOf(birthDate) {
 }
 
 // issued: the document already exists, so the cell is shown as a fact (issuedCellId) and can no longer be changed.
-export default function IssueSummaryBar({ patientName, pesel, birthDate, address, doctorName, pwz, patientId, visitId, issued = false, issuedCellId = "", hideEwus = false, destination = "" }) {
+export default function IssueSummaryBar({ patientName, pesel, birthDate, address, doctorName, pwz, patientId, visitId, issued = false, issuedCellId = "", hideEwus = false, destination = "", onEligibility }) {
   const [doc, setDoc] = useState(null);
   const [runtime, setRuntime] = useState(null);
   useEffect(() => {
@@ -88,6 +88,10 @@ export default function IssueSummaryBar({ patientName, pesel, birthDate, address
   }, [patientId]);
 
   useEffect(() => {
+    onEligibility?.(doc);
+  }, [doc]);
+
+  useEffect(() => {
     if (!open) return undefined;
     const onDown = (e) => { if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false); };
     document.addEventListener("mousedown", onDown);
@@ -113,7 +117,8 @@ export default function IssueSummaryBar({ patientName, pesel, birthDate, address
 
   const status = doc?.status || "none";
   const badge = badgeFor(doc);
-  const tone = status === "confirmed" || status === "not_confirmed" ? status : "default";
+  const expired = badge.label === "Wygasło";
+  const tone = !expired && (status === "confirmed" || status === "not_confirmed") ? status : "default";
   const payload = doc?.payload || {};
   const branch = branchLabel(payload.nfzBranch);
 
@@ -179,6 +184,11 @@ export default function IssueSummaryBar({ patientName, pesel, birthDate, address
           <span>{busy ? "Sprawdzam…" : badge.label}</span>
           <ChevronDown size={12} className={`transition-transform ${open ? "rotate-180" : ""}`} />
         </button>
+        {!issued && doc && tone !== "confirmed" && (
+          <button type="button" disabled={busy || !hasPesel} onClick={check} className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0D5C46] disabled:opacity-50">
+            <RefreshCw size={12} className={busy ? "animate-spin" : ""} /> Sprawdź ponownie
+          </button>
+        )}
         {open && (
           <div style={{ left: pos.left, top: pos.top, maxHeight: `calc(100dvh - ${pos.top + 8}px)` }} className="fixed z-[200] w-[340px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-3.5 text-xs shadow-xl">
             <div className="mb-2.5 flex items-center justify-between border-b border-slate-100 pb-2">
@@ -191,7 +201,7 @@ export default function IssueSummaryBar({ patientName, pesel, birthDate, address
             <div className={`mb-2.5 flex items-center gap-2 rounded-lg border px-3 py-2 font-semibold ${BANNER[tone]}`}>
               <span className={`h-2 w-2 shrink-0 rounded-full ${DOT[tone]}`} />
               <span>
-                {status === "confirmed" ? "Uprawniony do świadczeń zdrowotnych" : status === "not_confirmed" ? "Brak potwierdzenia uprawnień" : doc ? badge.label : "Uprawnienie jeszcze nie sprawdzone"}
+                {expired ? "Potwierdzenie wygasło – sprawdź ponownie" : status === "confirmed" ? "Uprawniony do świadczeń zdrowotnych" : status === "not_confirmed" ? "Brak potwierdzenia uprawnień" : doc ? badge.label : "Uprawnienie jeszcze nie sprawdzone"}
               </span>
             </div>
             {doc && (

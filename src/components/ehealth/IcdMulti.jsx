@@ -12,7 +12,7 @@ export function uniqueExtra(code, extra) {
 }
 
 /** Main ICD-10 diagnosis plus any number of additional ones (P1 takes a list of conditions). */
-export default function IcdMulti({ visitDiagnoses = [], code, name, extra = [], onChange, optional = false, label }) {
+export default function IcdMulti({ visitDiagnoses = [], code, name, extra = [], onChange, optional = false, label, chooseFromVisit = false }) {
   const list = uniqueExtra(code, extra);
   const taken = [code, ...list.map((row) => row.code)].filter(Boolean);
   const ranges = visitDiagnoses.filter((row) => isIcdRange(row.code));
@@ -65,6 +65,7 @@ export default function IcdMulti({ visitDiagnoses = [], code, name, extra = [], 
         headingNote="wybierz konkretny kod"
         taken={taken}
         withMain
+        onlyMain={chooseFromVisit}
         mainCode={code}
         mainDefault={visitDiagnoses.find((row) => row.isPrimary)?.code || ""}
         limit={MAX_DIAGNOSES}
