@@ -2,9 +2,17 @@ import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import P1SignDialog from "./P1SignDialog";
 import PatientSms from "./PatientSms";
+import EZlaIssuedView from "./EZlaIssuedView";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import { accessCodeOf } from "./ehealthStatus";
 import { formatDateTime, formatPeriod } from "./ezlaFormat";
+
+// ZUS gives no explanation on screen for these two; the wording follows its dictionary.
+const REASON_HINTS = {
+  B: "B – błąd systemu: zwolnienie jest błędne z powodu błędu systemu.",
+  E: "E – błędne dane: przy przenoszeniu do systemu błędnie wypełnionego druku ZLA.",
+};
+const dayCount = (from, to) => (from && to ? Math.round((Date.parse(`${String(to).slice(0, 10)}T12:00:00Z`) - Date.parse(`${String(from).slice(0, 10)}T12:00:00Z`)) / 86400000) + 1 : 0);
 
 const NAMES = { ezla: "e-ZLA", prescription: "e-recepty", referral: "e-skierowania" };
 const CANCELLED_TITLE = {
@@ -18,7 +26,7 @@ const CANCELLED_TITLE = {
  * history. It names the document, asks for the reason (for e-ZLA from the ZUS dictionary) and for the doctor's
  * certificate password.
  */
-export default function CancelDocumentDialog({ document: doc, patientName, onClose, onCancelled }) {
+export default function CancelDocumentDialog({ document: doc, patientName, onClose, onCancelled, keepsResult }) {
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [reasons, setReasons] = useState([]);
@@ -32,34 +40,48 @@ export default function CancelDocumentDialog({ document: doc, patientName, onClo
     setNote("");
     if (!ezla) return;
     ehealthHelper.ezlaCancelReasons()
-      .then((res) => setReasons(res?.data || []))
+      .then((res) => setReasons([...(res?.data || [])].sort((a, b) => String(a.code).localeCompare(String(b.code)))))
       .catch((err) => toast.error(unwrapEhealthError(err).message));
   }, [doc?.id]);
 
+  // A cancelled sick note has one result screen, the same wherever the cancellation was started.
+  if (done && done.service === "ezla") {
+    const p = done.payload || {};
+    const failed = (err) => toast.error(unwrapEhealthError(err).message || err.message, { id: "ezla-cancelled" });
+    return (
+      <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-900/60 p-4">
+        <div role="dialog" aria-label="Zaświadczenie anulowane" className="max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
+          <EZlaIssuedView
+            result={done}
+            days={dayCount(p.from, p.to)}
+            onPreview={() => ehealthHelper.previewDocument("ezla", done.id).catch(failed)}
+            onPrint={() => ehealthHelper.printDocument("ezla", done.id).catch(failed)}
+            onClose={() => { setDone(null); onClose?.(); }}
+          />
+        </div>
+      </div>
+    );
+  }
   if (done) {
     const p = done.payload || {};
-    const sickNote = done.service === "ezla" || ezla;
     const kind = done.service || service || "referral";
-    const number = sickNote ? [p.refs?.ezlaSeries, p.refs?.ezlaNumber].filter(Boolean).join(" ") : accessCodeOf(done);
-    const paper = sickNote && (p.doNotSend || (p.payers || []).some((row) => row.hasPue === false));
+    const number = accessCodeOf(done);
     return (
       <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-900/60 p-4">
         <div role="dialog" aria-label="Dokument anulowany" className="w-full max-w-md space-y-3 rounded-2xl border-4 border-rose-600 bg-white p-5 text-center text-sm shadow-2xl">
           <p className="font-bold text-rose-800">{CANCELLED_TITLE[kind]}</p>
           {number && (
             <div>
-              {!sickNote && <p className="text-[11px] uppercase tracking-wider text-slate-500">Kod dostępu</p>}
+              <p className="text-[11px] uppercase tracking-wider text-slate-500">Kod dostępu</p>
               <p className="font-mono text-3xl font-black text-rose-700 line-through">{number}</p>
             </div>
           )}
-          {!sickNote && p.refs?.documentNumber && <p className="font-mono text-xs text-slate-500 line-through">{p.refs.documentNumber}</p>}
-          {sickNote && <p className="text-slate-700">{formatPeriod(p.from, p.to)}</p>}
+          {p.refs?.documentNumber && <p className="font-mono text-xs text-slate-500 line-through">{p.refs.documentNumber}</p>}
           <p className="text-xs text-slate-600">
             Anulowano {formatDateTime(p.cancelledAt || done.updatedAt)}{p.cancelledByName ? ` · ${p.cancelledByName}` : ""}
             {p.cancellationReason ? ` · powód: ${[p.cancellationCode, p.cancellationReason].filter(Boolean).join(" – ")}` : ""}
           </p>
           {kind === "prescription" && done.id && <PatientSms documentId={done.id} refreshKey="cancelled" statusOnly />}
-          {paper && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">Jeśli pacjent dostał już wydruk – poinformuj go o anulowaniu.</p>}
           <button type="button" onClick={() => { setDone(null); onClose?.(); }} className="rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-bold text-white">Zamknij</button>
         </div>
       </div>
@@ -94,8 +116,14 @@ export default function CancelDocumentDialog({ document: doc, patientName, onClo
         if (service === "referral" && reason.trim().length < 5) throw new Error("Powód anulowania musi mieć co najmniej 5 znaków.");
         try {
           const res = await ehealthHelper.cancelDocument(service, doc.id, reason.trim(), ezla ? { note: note.trim() } : {});
-          toast.success(ezla ? "e-ZLA anulowane w ZUS." : "Dokument anulowany w P1.");
           const cancelled = { ...doc, ...(res?.data || {}), service, status: "cancelled" };
+          // The sick note's own result screen says everything: no second message on top of it.
+          if (!ezla) toast.success("Dokument anulowany w P1.");
+          if (ezla && keepsResult?.(cancelled)) {
+            onCancelled?.(cancelled);
+            onClose?.();
+            return;
+          }
           setDone(cancelled);
           onCancelled?.(cancelled);
         } catch (err) {
@@ -124,6 +152,7 @@ export default function CancelDocumentDialog({ document: doc, patientName, onClo
                 <option value="">Wybierz z listy ZUS</option>
                 {reasons.map((r) => <option key={r.code} value={r.code}>{r.code} – {r.title}</option>)}
               </select>
+              {REASON_HINTS[reason] && <span className="mt-1 block font-normal text-slate-500">{REASON_HINTS[reason]}</span>}
             </label>
             <label className="block font-bold text-slate-700">Notatka wewnętrzna (nie jest wysyłana do ZUS)
               <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 p-2.5 font-normal" />

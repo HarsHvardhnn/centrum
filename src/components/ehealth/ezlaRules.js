@@ -7,9 +7,9 @@ export const RELATIONSHIPS = [
   { label: "Dziecko do lat 14", code: "1", ageOk: (age) => age < 14 },
   { label: "Dziecko powyżej 14 lat", code: "1", ageOk: (age) => age >= 14 },
   { label: "Dziecko niepełnosprawne do 18 lat", code: "1", ageOk: (age) => age < 18 },
-  { label: "Małżonek", code: "2" },
-  { label: "Rodzic dziecka", code: "2" },
-  { label: "Rodzic, ojczym, macocha lub teść", code: "2" },
+  { label: "Małżonek", code: "2", ageOk: (age) => age >= 18 },
+  { label: "Rodzic dziecka", code: "2", ageOk: (age) => age >= 18 },
+  { label: "Rodzic, ojczym, macocha lub teść", code: "2", ageOk: (age) => age >= 18 },
   { label: "Dziadkowie, wnuki lub rodzeństwo", code: "2" },
   { label: "Inna osoba", code: "3" },
 ];
@@ -71,9 +71,22 @@ export function careBirthProblem({ relationship, birth, from, today }) {
   const known = RELATIONSHIPS.find((r) => r.label === relationship);
   if (known?.ageOk && from) {
     const age = ageOn(birth, from);
-    if (!known.ageOk(age)) return `Wiek dziecka (${age} lat) nie pasuje do pozycji „${known.label}”.`;
+    if (!known.ageOk(age)) return `Wiek ${/^Dziecko/.test(known.label) ? "dziecka" : "tej osoby"} (${age} lat) nie pasuje do pozycji „${known.label}”.`;
   }
   return "";
+}
+
+/**
+ * The relationship after a person was chosen. ZUS lists name and birth date only, so a child is suggested from
+ * the age; a choice that already fits the age stays, one that cannot fit it is replaced.
+ */
+export function relationshipFor(current, birth, from) {
+  if (!birth) return current;
+  const age = ageOn(birth, from || todayWarsaw());
+  const known = RELATIONSHIPS.find((r) => r.label === current);
+  const suggested = age < 14 ? "Dziecko do lat 14" : age < 18 ? "Dziecko powyżej 14 lat" : "";
+  if (!known) return suggested;
+  return known.ageOk && !known.ageOk(age) ? suggested : current;
 }
 
 /** True for a certificate that ZUS or CM7Med reports as cancelled. */

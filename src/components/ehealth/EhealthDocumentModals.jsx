@@ -46,7 +46,7 @@ export function DocumentPreviewModal({ doc, onClose }) {
           )}
         </div>
         <div className="flex justify-end gap-2 border-t px-4 py-3">
-          <button type="button" onClick={() => ehealthHelper.printDocument(doc.service, doc.id).catch(() => {})} className="rounded-lg border px-3 py-1.5 text-sm">Drukuj</button>
+          {doc.status !== "cancelled" && <button type="button" onClick={() => ehealthHelper.printDocument(doc.service, doc.id).catch(() => {})} className="rounded-lg border px-3 py-1.5 text-sm">Drukuj</button>}
           <button type="button" onClick={onClose} className="rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white">Zamknij</button>
         </div>
       </div>
@@ -78,7 +78,7 @@ export function DocumentDetailsModal({ doc, onClose }) {
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
           <Row label="ID dokumentu (CM7MED)" value={doc.id} />
           <Row label="Numer dokumentu w P1" value={doc.externalId} />
-          <Row label="PIN / kod dostępu" value={accessCodeOf(doc)} />
+          <Row label="Kod dostępu" value={accessCodeOf(doc)} />
           <Row label="Status" value={`${statusLabel(doc)} (${doc.status})`} />
           <Row label="ID wizyty" value={doc.visitId} />
           <Row label="ID pacjenta" value={doc.patientId} />

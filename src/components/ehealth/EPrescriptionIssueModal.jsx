@@ -25,6 +25,7 @@ import { badgeFor } from "./EwusStatusCard";
 import { doseWarning, entitlementProblem, itemProblems, maxDays, quantityProblem, supplyDays } from "./rxRules";
 import { defaultDoseUnit, doseUnitOptions, doseWords, unitLabel } from "./doseUnits";
 import EventNumber from "./EventNumber";
+import useEhealthRuntime from "../../hooks/useEhealthRuntime";
 
 const PAYMENTS = [
   { value: "100%", label: "100%" },
@@ -761,6 +762,7 @@ export default function EPrescriptionIssueModal({
       return { ...tab, items: nextItems };
     }));
   };
+  const { checkOnly } = useEhealthRuntime();
   const nurseProfile = useNurseProfile();
   const nurse = Boolean(nurseProfile?.nurse);
   const [nurseOrder, setNurseOrder] = useState(emptyNurseOrder);
@@ -1398,7 +1400,7 @@ export default function EPrescriptionIssueModal({
               onClick={() => setSignOpen(true)}
               className="px-4 py-2 rounded-lg bg-[#0D5C46] text-white text-sm font-semibold disabled:opacity-40"
             >
-              Podpisz {packages.length > 1 ? `${packages.length} ${polishInflection(packages.length, "receptę", "recepty", "recept")}` : "i wyślij e-receptę"}
+              {checkOnly ? "Sprawdź (bez wysyłki)" : <>Podpisz {packages.length > 1 ? `${packages.length} ${polishInflection(packages.length, "receptę", "recepty", "recept")}` : "i wyślij e-receptę"}</>}
             </button>
           </div>
         )}
@@ -1421,7 +1423,8 @@ export default function EPrescriptionIssueModal({
       <P1SignDialog
         open={signOpen}
         title="Autoryzacja wysyłki do P1"
-        actionText="Podpisz i wyślij"
+        actionText={checkOnly ? "Sprawdź (bez wysyłki)" : "Podpisz i wyślij"}
+        plainText={checkOnly ? "Recepta zostanie tylko sprawdzona – nic nie zostanie wysłane do P1." : undefined}
         pinNote={packages.length > 1 ? `Certyfikat jest już wgrany. Jedno hasło zatwierdza wszystkie recepty z listy (${packages.length}) i nie jest nigdzie zapisywane.` : undefined}
         doctorLine={[patient?.doctorName, patient?.pwz ? `PWZ ${patient.pwz}` : ""].filter(Boolean).join(" · ") || "Bezpieczny podpis P1"}
         onClose={() => setSignOpen(false)}

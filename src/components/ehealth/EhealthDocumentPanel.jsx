@@ -319,7 +319,7 @@ const EhealthDocumentPanel = ({
                     Przekaż do podpisu
                   </button>
                 )}
-                {canPrint(result) && (
+                {canPrint(result) && result.status !== "cancelled" && (
                   <button type="button" disabled={busy} onClick={printDoc} className="px-4 py-2 border rounded-lg text-sm">
                     Drukuj
                   </button>

@@ -7,6 +7,7 @@ import { isAttempt, SERVICE_LABELS, accessCodeOf, canCancel, canPrint } from "./
 import { formatDateTime, formatPeriod } from "./ezlaFormat";
 import CancelDocumentDialog from "./CancelDocumentDialog";
 import EventNumber from "./EventNumber";
+import useEhealthRuntime from "../../hooks/useEhealthRuntime";
 
 function statusView(status, service) {
   if (service === "referral") {
@@ -76,6 +77,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
   const [rows, setRows] = useState([]);
   const [busyId, setBusyId] = useState("");
   const [cancelling, setCancelling] = useState(null);
+  const { production } = useEhealthRuntime();
 
   const load = async () => {
     if (!visitId) {
@@ -120,7 +122,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
     return <p className="text-xs text-gray-400">Brak dokumentów tej wizyty.</p>;
   }
   const documents = rows.filter((row) => !isAttempt(row));
-  const attempts = rows.filter(isAttempt);
+  const attempts = production ? [] : rows.filter(isAttempt);
 
   return (
     <>
@@ -144,7 +146,9 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-semibold text-gray-900">{titleOf(service, index)}</span>
                   <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${badge.className}`}>{badge.label}</span>
-                  {needsPrintout(row) && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Wymagany wydruk</span>}
+                  {needsPrintout(row) && (row.printedAt
+                    ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">Wymagany wydruk · wydrukowano {formatDateTime(row.printedAt)}</span>
+                    : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Wymagany wydruk · jeszcze nie drukowano</span>)}
                   {code && <span className="text-xs text-gray-600">Kod dostępu: <span className="font-mono font-semibold">{code}</span></span>}
                 </div>
                 {summary && <p className="text-xs text-gray-600 mt-1">{summary}</p>}
@@ -157,7 +161,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
             <div className="flex flex-wrap gap-1.5 mt-2">
               {onCopy && !row.printOnly && (
                 <button type="button" className={buttonClass} onClick={() => onCopy(row)}>
-                  {row.service !== "prescription" ? "Kopiuj" : row.status === "failed" || row.status === "retry" ? "Popraw" : "Powiel receptę"}
+                  {row.service !== "prescription" ? "Powiel" : row.status === "failed" || row.status === "retry" ? "Popraw" : "Powiel receptę"}
                 </button>
               )}
               {row.service === "prescription" && code && !cancelled && (
@@ -178,7 +182,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
                   type="button"
                   disabled={busy}
                   className={buttonClass}
-                  onClick={() => run(row.id, () => ehealthHelper.printDocument(row.service, row.id))}
+                  onClick={() => run(row.id, () => ehealthHelper.printDocument(row.service, row.id).then(() => load()))}
                 >
                   Drukuj
                 </button>
@@ -213,7 +217,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
           {attempts.map((row) => (
             <li key={row.id} id={`ehealth-doc-${row.id}`} className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600">
               <span>{summaryOf(row) || formatDateTime(row.createdAt)}</span>
-              {onCopy && <button type="button" className="rounded-md border border-gray-200 bg-white px-2 py-0.5" onClick={() => onCopy(row)}>Kopiuj</button>}
+              {onCopy && <button type="button" className="rounded-md border border-gray-200 bg-white px-2 py-0.5" onClick={() => onCopy(row)}>Powiel</button>}
             </li>
           ))}
         </ul>

@@ -169,11 +169,11 @@ const CertificateModal = ({
         )}
 
         {!busy && (
-          <div className="flex shrink-0 items-center justify-between border-t border-slate-100 bg-slate-50 px-6 py-4">
-            <div className="mr-3 min-w-0 text-xs font-medium leading-tight text-slate-400">{doctorLine || "Bezpieczny podpis P1"}</div>
-            <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex shrink-0 flex-col gap-2 border-t border-slate-100 bg-slate-50 px-6 py-4">
+            <div className="break-words text-xs font-medium leading-tight text-slate-500">{doctorLine || "Bezpieczny podpis P1"}</div>
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2.5">
               <button type="button" onClick={onCancel} className="h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 hover:bg-slate-100">
-                Zamknij
+                {isDestructive ? "Nie anuluj" : "Zamknij"}
               </button>
               <button
                 type="button"

@@ -98,6 +98,12 @@ export function readCertificateFile(file) {
 /** Checks the file and PIN on the server without sending anything anywhere else. */
 export async function verifyCertificate({ certificate, pin }) {
   const res = await apiCaller("POST", "/api/ehealth/signing/verify", { signing: { certificate, pin } });
+  // A wrong or locked password comes back as an answer; it is raised here with the server's words.
+  if (res.data?.success === false) {
+    const refused = new Error(res.data.error?.message || "Hasło nie zostało przyjęte.");
+    refused.response = { data: res.data, status: 400 };
+    throw refused;
+  }
   return res.data.data;
 }
 

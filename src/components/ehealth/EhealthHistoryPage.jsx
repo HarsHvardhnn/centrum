@@ -1,7 +1,7 @@
 import PatientSms from "./PatientSms";
 import React, { useEffect, useRef, useState } from "react";
-import { useSearchParams, Link } from "react-router-dom";
-import EhealthDocumentPanel from "./EhealthDocumentPanel";
+import { useSearchParams, useNavigate, Link } from "react-router-dom";
+import useEhealthRuntime from "../../hooks/useEhealthRuntime";
 import { DocumentPreviewModal, DocumentDetailsModal } from "./EhealthDocumentModals";
 import { DocumentAccessModal, AuditLogModal } from "./EhealthShareAndAuditModals";
 import { useUser } from "../../context/userContext";
@@ -43,7 +43,8 @@ const EhealthHistoryPage = () => {
   });
   const visitId = searchParams.get("visitId") || "";
   const patientId = searchParams.get("patientId") || "";
-  const [copy, setCopy] = useState(null);
+  const navigate = useNavigate();
+  const { production } = useEhealthRuntime();
   const [previewDoc, setPreviewDoc] = useState(null);
   const [detailsDoc, setDetailsDoc] = useState(null);
   const [accessDoc, setAccessDoc] = useState(null);
@@ -121,7 +122,10 @@ const EhealthHistoryPage = () => {
   };
 
   // Check-only attempts are shown on request, or when a status is being searched for.
-  const listed = showAttempts || filters.status ? rows : rows.filter((row) => !isAttempt(row));
+  // Test attempts are never shown to doctors on production.
+  const listed = !production && (showAttempts || filters.status) ? rows : rows.filter((row) => !isAttempt(row));
+  // A copy opens on the patient's visit, with the patient, the doctor and today's data from ZUS.
+  const openCopy = (row) => navigate(`/szczegoly-pacjenta/${row.patientId}?appointmentId=${row.visitId}`, { state: { copy: { service: row.service, payload: row.payload || null, visitId: String(row.visitId) } } });
   const shownRows = printOnly ? listed.filter(needsEmployerPrint) : listed;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" });
   const monday = (() => {
@@ -235,7 +239,7 @@ const EhealthHistoryPage = () => {
               )}
             </div>
             <div><span className={label}>Rozpoznanie ICD-10 dokumentu</span><input value={filters.icd10} onChange={(e) => patch({ icd10: e.target.value })} placeholder="kod, np. K21" className={`${field} w-full`} /></div>
-            <div><span className={label}>PIN / kod dostępu</span><input value={filters.pin} onChange={(e) => patch({ pin: e.target.value })} className={`${field} w-full`} /></div>
+            <div><span className={label}>Kod dostępu</span><input value={filters.pin} onChange={(e) => patch({ pin: e.target.value })} className={`${field} w-full`} /></div>
             <div><span className={label}>Numer dokumentu w P1</span><input value={filters.documentNumber} onChange={(e) => patch({ documentNumber: e.target.value })} className={`${field} w-full`} /></div>
             <div className="md:col-span-2"><span className={label}>Szukaj w treści dokumentu</span><input value={filters.text} onChange={(e) => patch({ text: e.target.value })} className={`${field} w-full`} /></div>
           </div>
@@ -264,7 +268,7 @@ const EhealthHistoryPage = () => {
                 <th className="text-left p-3">Dokument</th>
                 <th className="text-left p-3">Status</th>
                 <th className="text-left p-3">Czas</th>
-                <th className="text-left p-3">PIN / kod dostępu</th>
+                <th className="text-left p-3">Kod dostępu</th>
                 <th className="text-left p-3">Błąd</th>
                 <th className="text-left p-3">Podgląd</th>
                 <th className="text-left p-3">Akcje</th>
@@ -359,8 +363,8 @@ const EhealthHistoryPage = () => {
                     <td className="p-3">
                       <div className="flex flex-wrap gap-1">
                         {row.service !== "eligibility" && !row.printOnly && row.visitId && row.patientId && (
-                          <button type="button" className="px-2 py-1 text-xs border rounded" onClick={() => setCopy(row)}>
-                            Kopiuj jako szkic
+                          <button type="button" className="px-2 py-1 text-xs border rounded" onClick={() => openCopy(row)}>
+                            Powiel
                           </button>
                         )}
                         {canRetry(row) && (
@@ -422,15 +426,6 @@ const EhealthHistoryPage = () => {
       {accessDoc && <DocumentAccessModal doc={accessDoc} onClose={() => setAccessDoc(null)} onChanged={() => load()} />}
       <CancelDocumentDialog document={cancelling} onClose={() => setCancelling(null)} onCancelled={() => load()} />
       {auditOpen && <AuditLogModal onClose={() => setAuditOpen(false)} />}
-      <EhealthDocumentPanel
-        open={Boolean(copy)}
-        onClose={() => setCopy(null)}
-        service={copy?.service || "prescription"}
-        visitId={copy?.visitId}
-        patientId={copy?.patientId}
-        initialPayload={copy?.payload}
-        onDocumentsChanged={load}
-      />
     </div>
   );
 };

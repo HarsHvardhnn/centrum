@@ -2,6 +2,7 @@ import PatientSms from "./PatientSms";
 import useEhealthDraft from "../../hooks/useEhealthDraft";
 import DraftNotice from "./DraftNotice";
 import useNurseProfile from "../../hooks/useNurseProfile";
+import useEhealthRuntime from "../../hooks/useEhealthRuntime";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import VisitImport from "./VisitImport";
@@ -71,6 +72,7 @@ const EReferralIssueModal = ({
   const [form, setForm] = useState(() => fromPayload(initialPayload || {}));
   const { referralType, priority, target: targetSearch, primaryIcd10, extraIcd10, site, procedures, clinicalNotes, previousTests, justification } = form;
   const set = (patch) => setForm((prev) => ({ ...prev, ...patch }));
+  const { checkOnly } = useEhealthRuntime();
   const [hasNfz, setHasNfz] = useState(false);
   const [isNfzFunded, setIsNfzFunded] = useState(false);
   const [targetOpen, setTargetOpen] = useState(false);
@@ -622,11 +624,11 @@ const EReferralIssueModal = ({
 
         {!result && (
           <div className="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-white px-6 py-3">
-            {checkedOk && <span className="mr-auto self-center text-xs font-semibold text-emerald-700">Dokument sprawdzony – gotowy do podpisu</span>}
+            {checkedOk && <span className="mr-auto self-center text-xs font-semibold text-emerald-700">{checkOnly ? "Dokument sprawdzony – nic nie wysłano" : "Dokument sprawdzony – gotowy do podpisu"}</span>}
             {changedSinceCheck && <span className="mr-auto self-center text-xs font-semibold text-amber-700">Zmieniono dane – sprawdź dokument ponownie przed podpisem.</span>}
             <button type="button" onClick={onClose} className="px-4 py-2 border rounded-xl font-bold text-xs">Zamknij</button>
             <button type="button" onClick={checkDocument} disabled={checking} className="px-4 py-2 border border-slate-300 rounded-xl font-bold text-xs disabled:opacity-50">{checking ? "Sprawdzam w P1…" : "Sprawdź dokument"}</button>
-            <button type="button" onClick={startSigning} disabled={!checkedOk} title={checkedOk ? "" : "Najpierw sprawdź dokument"} className="px-5 py-2.5 bg-blue-700 text-white rounded-xl font-bold text-xs disabled:cursor-not-allowed disabled:opacity-40">Zapisz i przejdź do podpisu</button>
+            {!checkOnly && <button type="button" onClick={startSigning} disabled={!checkedOk} title={checkedOk ? "" : "Najpierw sprawdź dokument"} className="px-5 py-2.5 bg-blue-700 text-white rounded-xl font-bold text-xs disabled:cursor-not-allowed disabled:opacity-40">Zapisz i przejdź do podpisu</button>}
           </div>
         )}
       </div>

@@ -136,7 +136,7 @@ export default function VisitDocumentsDrawer({ visit, documents, loading, patien
                       {(!doc.row || canPrint(doc.row)) && (
                         <>
                           <button type="button" onClick={() => preview(doc)} className={`${ACTION} border-slate-200 bg-white text-slate-700 hover:bg-slate-100`}><Eye size={14} className="text-slate-500" /> Podgląd PDF</button>
-                          <button type="button" onClick={() => print(doc)} className={`${ACTION} border-slate-200 bg-white text-slate-700 hover:bg-slate-100`}><Printer size={14} className="text-slate-500" /> Drukuj</button>
+                          {!cancelled && <button type="button" onClick={() => print(doc)} className={`${ACTION} border-slate-200 bg-white text-slate-700 hover:bg-slate-100`}><Printer size={14} className="text-slate-500" /> Drukuj</button>}
                         </>
                       )}
                     </div>

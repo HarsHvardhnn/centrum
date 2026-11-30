@@ -6,6 +6,7 @@ import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import { accessCodeOf, canCancel, canPrint, isAttempt } from "./ehealthStatus";
 import { REFERRAL_TYPES, SITE_LABELS } from "./eReferralCatalog";
 import { formatDateTime } from "./ezlaFormat";
+import useEhealthRuntime from "../../hooks/useEhealthRuntime";
 
 const issuedLike = (status) => ["issued", "submitted", "confirmed"].includes(status);
 
@@ -51,6 +52,7 @@ function Purpose({ text }) {
 }
 
 export default function ReferralHistoryModal({ open, version = 0, patientId, patientName, pesel, onClose, onDuplicate, onCancelDocument }) {
+  const { production } = useEhealthRuntime();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [loading, setLoading] = useState(false);
@@ -125,7 +127,7 @@ export default function ReferralHistoryModal({ open, version = 0, patientId, pat
               className="w-full pl-8 pr-3 py-2 border border-slate-300 rounded-full text-sm"
             />
           </div>
-          {[["all", "Wszystkie"], ["issued", "Wystawione"], ["cancelled", "Anulowane"], ["failed", "Nieudane / nie wysłane"], ["test", "Próby testowe"]].map(([value, label]) => (
+          {[["all", "Wszystkie"], ["issued", "Wystawione"], ["cancelled", "Anulowane"], ["failed", "Nieudane / nie wysłane"], ["test", "Próby testowe"]].filter(([value]) => value !== "test" || !production).map(([value, label]) => (
             <button key={value} type="button" onClick={() => setFilter(value)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${filter === value ? "bg-[#2563eb] text-white" : "bg-slate-100 text-slate-600"}`}>
               {label} ({counts[value]})
             </button>

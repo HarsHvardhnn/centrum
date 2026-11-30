@@ -78,7 +78,16 @@ function dialogProblems(form, country) {
   return Object.fromEntries(Object.entries(found).filter(([, problem]) => problem));
 }
 
-export default function IssuePatientCard({ patient, patientId, onChange, onSavedToRecord, sendsCode = true, documentOnly = false }) {
+/** "" or a warning when the sex written in the number differs from the sex in the patient file. */
+function sexWarning(pesel, patient) {
+  const digits = String(pesel || "").replace(/\D/g, "");
+  const filed = String(patient?.sex || patient?.gender || "").trim().toUpperCase();
+  if (digits.length !== 11 || !/^[MKF]/.test(filed)) return "";
+  const female = Number(digits[9]) % 2 === 0;
+  return female === !filed.startsWith("M") ? "" : `Płeć z numeru PESEL (${female ? "kobieta" : "mężczyzna"}) nie zgadza się z płcią w kartotece pacjenta – sprawdź numer.`;
+}
+
+export default function IssuePatientCard({ patient, patientId, onChange, onSavedToRecord, sendsCode = true, documentOnly = false, peselOnlyWithRecord = false }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const card = normalizePatient(patient);
@@ -157,6 +166,7 @@ export default function IssuePatientCard({ patient, patientId, onChange, onSaved
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Dane pacjenta na dokumencie</div>
           <p className="mt-1 text-sm font-bold text-slate-900 break-words">{card.name || "—"}</p>
           <p className="mt-1 text-xs text-slate-700 break-all">PESEL {card.pesel || "—"} · ur. {polishDay(card.birthDate || birthFromPesel(card.pesel)) || "—"}</p>
+          {sexWarning(card.pesel, card) && <p role="alert" className="mt-1 rounded-lg border border-amber-300 bg-amber-50 p-1.5 text-[11px] text-amber-900">{sexWarning(card.pesel, card)}</p>}
           <p className="mt-1 text-xs text-slate-800 break-words whitespace-pre-wrap">{address}</p>
           <p className="mt-1 text-xs text-slate-600 break-all">{[card.phone, card.email].filter(Boolean).join(" · ") || (sendsCode ? "Brak telefonu i e-maila pacjenta – uzupełnij je w kartotece, aby wysłać kod." : "Brak telefonu i e-maila pacjenta.")}</p>
         </div>
@@ -164,12 +174,12 @@ export default function IssuePatientCard({ patient, patientId, onChange, onSaved
           Popraw dane
         </button>
       </div>
-      {open && <PatientEditDialog patient={card} busy={busy} canSaveRecord={Boolean(patientId) && !documentOnly} onClose={() => !busy && setOpen(false)} onApply={apply} />}
+      {open && <PatientEditDialog patient={card} busy={busy} canSaveRecord={Boolean(patientId) && !documentOnly} peselOnlyWithRecord={peselOnlyWithRecord} onClose={() => !busy && setOpen(false)} onApply={apply} />}
     </section>
   );
 }
 
-function PatientEditDialog({ patient, busy, canSaveRecord, onClose, onApply }) {
+function PatientEditDialog({ patient, busy, canSaveRecord, peselOnlyWithRecord, onClose, onApply }) {
   const parts = String(patient?.name || "").trim().split(/\s+/).filter(Boolean);
   const [form, setForm] = useState({
     first: parts[0] || "",
@@ -193,7 +203,10 @@ function PatientEditDialog({ patient, busy, canSaveRecord, onClose, onApply }) {
   };
   const problems = dialogProblems(form, patient?.country);
   const invalid = Object.keys(problems).length > 0;
-  const peselChanged = Boolean(form.pesel) && form.pesel !== String(patient?.pesel || "");
+  const peselChanged = form.pesel !== String(patient?.pesel || "").replace(/\D/g, "");
+  // Employers and ZUS data belong to the number: on a sick note it changes only together with the record.
+  const documentBlocked = peselOnlyWithRecord && peselChanged;
+  const mismatch = sexWarning(form.pesel, patient);
 
   return (
     <div className="fixed inset-0 z-[80] bg-slate-900/60 flex items-center justify-center p-4">
@@ -234,9 +247,10 @@ function PatientEditDialog({ patient, busy, canSaveRecord, onClose, onApply }) {
           </div>
           <Field label="E-mail" value={form.email} onChange={set("email")} error={problems.email} />
         </div>
-        {peselChanged && <p className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">Zmieniasz PESEL. Zalecamy zapis w karcie pacjenta; płatnicy i dane z ZUS zostaną pobrane ponownie dla nowego numeru.</p>}
+        {peselChanged && <p className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">{peselOnlyWithRecord ? "Zmieniasz PESEL. Można to zrobić tylko przez „Zapisz w karcie pacjenta” – płatnicy i dane z ZUS zostaną wtedy pobrane dla nowego numeru." : "Zmieniasz PESEL. Zalecamy zapis w karcie pacjenta; płatnicy i dane z ZUS zostaną pobrane ponownie dla nowego numeru."}</p>}
+        {mismatch && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">{mismatch}</p>}
         <div className="grid sm:grid-cols-2 gap-2">
-          <button type="button" disabled={busy || invalid} onClick={() => onApply(form, "document")} className="py-2.5 rounded-xl border border-slate-300 text-sm font-semibold disabled:opacity-50">
+          <button type="button" disabled={busy || invalid || documentBlocked} title={documentBlocked ? "PESEL można zmienić tylko przez zapis w karcie pacjenta" : ""} onClick={() => onApply(form, "document")} className="py-2.5 rounded-xl border border-slate-300 text-sm font-semibold disabled:opacity-50">
             Tylko w tym dokumencie
           </button>
           <button type="button" disabled={busy || invalid || !canSaveRecord} onClick={() => onApply(form, "record")} className="py-2.5 rounded-xl bg-[#0D5C46] text-white text-sm font-semibold disabled:opacity-50">

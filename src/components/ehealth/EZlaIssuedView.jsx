@@ -3,6 +3,7 @@ import { FileText, Printer, ShieldCheck, Trash2, AlertTriangle } from "lucide-re
 import { STATUS_LABELS } from "./ehealthStatus";
 import { formatDateTime, formatPeriod } from "./ezlaFormat";
 import { polishDay } from "./ezlaRules";
+import useEhealthRuntime from "../../hooks/useEhealthRuntime";
 
 const INSTITUTIONS = { KRUS: "KRUS", INNE_W_POLSCE: "inny ubezpieczyciel w Polsce", W_INNYM_PANSTWIE: "ubezpieczyciel w innym państwie" };
 
@@ -10,7 +11,8 @@ const INSTITUTIONS = { KRUS: "KRUS", INNE_W_POLSCE: "inny ubezpieczyciel w Polsc
  * The window after an e-ZLA was sent. Everything shown comes from the saved document: a number, a date
  * or a delivery to the payer is stated only when it really exists.
  */
-export default function EZlaIssuedView({ result, days, busy, onPreview, onPrint, onCancel }) {
+export default function EZlaIssuedView({ result, days, busy, onPreview, onPrint, onCancel, onClose }) {
+  const { production } = useEhealthRuntime();
   const payload = result.payload || {};
   const refs = payload.refs || {};
   const number = refs.ezlaNumber ? `${refs.ezlaSeries || ""} ${refs.ezlaNumber}`.trim() : "";
@@ -24,7 +26,7 @@ export default function EZlaIssuedView({ result, days, busy, onPreview, onPrint,
   const badge = cancelled
     ? { tone: "bg-rose-100 text-rose-800 border-rose-300", Icon: AlertTriangle, text: "Zaświadczenie zostało anulowane" }
     : !sent
-      ? { tone: "bg-amber-100 text-amber-900 border-amber-300", Icon: AlertTriangle, text: checkOnly ? "Tryb testowy — tylko sprawdzone" : STATUS_LABELS[result.status] || result.status }
+      ? { tone: "bg-amber-100 text-amber-900 border-amber-300", Icon: AlertTriangle, text: checkOnly ? (production ? "Tylko sprawdzone — nie wysłano" : "Tryb testowy — tylko sprawdzone") : STATUS_LABELS[result.status] || result.status }
       : paper
         ? { tone: "bg-amber-100 text-amber-900 border-amber-300", Icon: Printer, text: noPue ? "Wysłano do ZUS · wymagany wydruk dla pracodawcy (brak profilu PUE)" : "Wysłano do ZUS · bez przekazania płatnikowi, wymagany wydruk" }
         : { tone: "bg-indigo-100 text-indigo-900 border-indigo-200", Icon: ShieldCheck, text: payer ? "Podpisano cyfrowo i przekazano na profil PUE płatnika" : "Podpisano cyfrowo i wysłano do ZUS" };
@@ -47,7 +49,7 @@ export default function EZlaIssuedView({ result, days, busy, onPreview, onPrint,
           </div>
         ) : (
           <p className="my-3 text-sm font-semibold text-amber-800">
-            {sent ? "Numer nie został jeszcze pobrany z ZUS. Pojawi się po ponownym otwarciu dokumentu." : checkOnly ? "Tryb testowy – dokument tylko sprawdzony, NIE wysłany do ZUS. Nie ma numeru." : result.error?.message || "Brak numeru ZUS."}
+            {sent ? "Numer nie został jeszcze pobrany z ZUS. Pojawi się po ponownym otwarciu dokumentu." : checkOnly ? `${production ? "Dokument" : "Tryb testowy – dokument"} tylko sprawdzony, NIE wysłany do ZUS. Nie ma numeru.` : result.error?.message || "Brak numeru ZUS."}
           </p>
         )}
         <p className="text-sm font-semibold text-slate-700">{checkOnly ? "Data sprawdzenia" : "Data i godzina wystawienia"}: {formatDateTime(result.createdAt) || "—"}</p>
@@ -66,18 +68,27 @@ export default function EZlaIssuedView({ result, days, busy, onPreview, onPrint,
             {payload.cancellationReason ? ` · powód: ${[payload.cancellationCode, payload.cancellationReason].filter(Boolean).join(" – ")}` : ""}
           </p>
         )}
+        {cancelled && (
+          <p role="status" className="mx-auto mt-2 max-w-md rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+            Jeśli pacjent ma już wydruk – poinformuj go, że zwolnienie zostało anulowane.
+          </p>
+        )}
       </div>
 
       {!checkOnly && <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <button type="button" onClick={onPreview} className="flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">
           <FileText size={16} /> Otwórz podgląd (PDF)
         </button>
-        <button type="button" onClick={onPrint} disabled={cancelled || !sent} title={cancelled ? "Anulowanego zaświadczenia nie drukuje się dla pacjenta ani płatnika" : ""} className={`disabled:cursor-not-allowed disabled:opacity-40 flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white hover:bg-indigo-700 ${paper ? "ring-2 ring-amber-400 ring-offset-2" : ""}`}>
-          <Printer size={16} /> Wydrukuj zaświadczenie
+        <button type="button" onClick={onPrint} disabled={!cancelled && !sent} className={`disabled:cursor-not-allowed disabled:opacity-40 flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white hover:bg-indigo-700 ${paper ? "ring-2 ring-amber-400 ring-offset-2" : ""}`}>
+          <Printer size={16} /> {cancelled ? "Wydrukuj z napisem ANULOWANE" : "Wydrukuj zaświadczenie"}
         </button>
+        {cancelled && onClose ? (
+          <button type="button" onClick={onClose} className="flex items-center justify-center rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white hover:bg-slate-800">Zamknij</button>
+        ) : (
         <button type="button" disabled={busy || cancelled} onClick={onCancel} className="flex items-center justify-center gap-2 rounded-xl border border-rose-300 bg-white px-4 py-3 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-400">
           <Trash2 size={16} /> {cancelled ? "Zwolnienie anulowane" : "Anuluj e-ZLA (Korekta)"}
         </button>
+        )}
       </div>}
 
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 text-xs">

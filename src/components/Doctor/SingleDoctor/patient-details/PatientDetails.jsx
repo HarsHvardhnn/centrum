@@ -1,6 +1,6 @@
 // PatientDetailsPage.jsx - Redesigned layout: visit header, two columns, footer
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { useParams, useNavigate, useSearchParams, useBlocker } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams, useBlocker, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import PatientProfile from "./PatientProfile";
 import ConsultationForm from "./ConsultationForm";
@@ -495,6 +495,16 @@ const PatientDetailsPage = () => {
   const [ehealthTick, setEhealthTick] = useState(0);
   const [issueService, setIssueService] = useState(null);
   const [issuePayload, setIssuePayload] = useState(null);
+
+  // "Powiel" in Historia e-Zdrowie lands here: the copy opens once the visit's patient is loaded.
+  const location = useLocation();
+  useEffect(() => {
+    const copy = location.state?.copy;
+    if (!copy || isLoading || !(patientData.patient_id || patientData.id) || String(currentAppointmentId) !== copy.visitId) return;
+    setIssuePayload(copy.payload);
+    setIssueService(copy.service);
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [location.state, isLoading, patientData, currentAppointmentId]);
   const [showServiceModal, setShowServiceModal] = useState(false);
   
   // State for delete confirmation modal
@@ -2042,6 +2052,7 @@ const PatientDetailsPage = () => {
         diagnoses={diagnoses}
         visitProcedures={procedures}
         patient={{
+          sex: patientData.sex || patientData.gender || "",
           name: `${patientData.name?.first || ""} ${patientData.name?.last || ""}`.trim(),
           pesel: patientData.govtId || patientData.pesel || patientData.PESEL || "",
           phone: patientData.phone || "",
