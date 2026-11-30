@@ -520,7 +520,8 @@ export function SessionProvider({ children }) {
         jwtRemainingMs={jwtRemainingMs}
         isExtending={isExtending}
         onExtend={extendSession}
-        onLogout={() => handleEndSession("manual")}
+        // After the end has passed, signing out is part of signing in again: the page is remembered.
+        onLogout={() => handleEndSession(jwtRemainingMs <= 0 ? "expired" : "manual")}
       />
       <CookieRequiredModal
         open={phase === "cookieRequired"}
