@@ -1,9 +1,10 @@
+import PatientSms from "./PatientSms";
 import useEhealthDraft from "../../hooks/useEhealthDraft";
 import DraftNotice from "./DraftNotice";
 import useNurseProfile from "../../hooks/useNurseProfile";
 import NurseOrderFields, { emptyNurseOrder, nurseOrderProblem, nursePayload } from "./NurseOrderFields";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Pill, X, Plus, ShieldCheck, Eye, Printer, Mail, Smartphone, Copy, ChevronDown, ChevronUp, AlertTriangle, Info, History, Trash2, FileText } from "lucide-react";
+import { Pill, X, Plus, ShieldCheck, Eye, Printer, Copy, ChevronDown, ChevronUp, AlertTriangle, Info, History, Trash2, FileText } from "lucide-react";
 import { toast } from "sonner";
 import ehealthHelper, { unwrapEhealthError, drugsFromHistory, drugMatches } from "../../helpers/ehealthHelper";
 import appointmentHelper from "../../helpers/appointmentHelper";
@@ -2080,40 +2081,6 @@ function IssuedBatch({ rows, patient, onCancelled, onClose, onAnother, onFix }) 
     };
   }, [selectedId, selectedStatus, selectedRejected]);
 
-  const messageText = () => {
-    const lines = rows.map((row, index) => {
-      const code = accessCodeOf(row.result);
-      const drugs = row.items.map((item) => item.drug?.name).filter(Boolean).join(", ");
-      return `Recepta ${index + 1}${code ? ` — kod ${code}` : ""}${drugs ? `: ${drugs}` : ""}`;
-    });
-    return `e-Recepta\n${lines.join("\n")}\nW aptece podaj kod i PESEL${patient?.pesel ? ` ${patient.pesel}` : ""}.`;
-  };
-
-  const sendSms = () => {
-    if (!rows.some((row) => accessCodeOf(row.result))) {
-      toast.error("Nie ma jeszcze kodu z P1. SMS można wysłać dopiero po przyjęciu recepty.");
-      return;
-    }
-    if (!patient?.phone) {
-      toast.error("Brak numeru telefonu pacjenta.");
-      return;
-    }
-    window.location.href = `sms:${patient.phone}?&body=${encodeURIComponent(messageText())}`;
-  };
-
-  const sendEmail = () => {
-    if (!rows.some((row) => accessCodeOf(row.result))) {
-      toast.error("Nie ma jeszcze kodu z P1. E-mail można wysłać dopiero po przyjęciu recepty.");
-      return;
-    }
-    if (!patient?.email) {
-      toast.error("Brak adresu e-mail pacjenta.");
-      return;
-    }
-    const href = `mailto:${patient.email}?subject=${encodeURIComponent("e-Recepta")}&body=${encodeURIComponent(messageText())}`;
-    window.location.href = href;
-  };
-
   const printOne = (id) => {
     ehealthHelper.printDocument("prescription", id).catch((err) => toast.error(err.message));
   };
@@ -2180,10 +2147,7 @@ function IssuedBatch({ rows, patient, onCancelled, onClose, onAnother, onFix }) 
             {usable.length > 0 && <p className="text-xs text-slate-500 text-center">W aptece wystarczy kod oraz PESEL{patient?.pesel ? ` (${patient.pesel})` : ""}.</p>}
             {selected?.result?.id && !selectedRejected && selected.result.status !== "cancelled" && (
               <div className="space-y-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <button type="button" onClick={sendSms} className="h-14 rounded-xl bg-blue-50 text-blue-800 border border-blue-100 font-semibold text-xs inline-flex flex-col items-center justify-center gap-1"><Smartphone size={16} /> Wyślij SMS</button>
-                  <button type="button" onClick={sendEmail} className="h-14 rounded-xl bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs inline-flex flex-col items-center justify-center gap-1"><Mail size={16} /> Wyślij e-mail</button>
-                </div>
+                <PatientSms documentId={selected.result.id} refreshKey={selected.result.status} iconSize={16} showReason className="h-14 w-full rounded-xl bg-blue-50 text-blue-800 border border-blue-100 font-semibold text-xs inline-flex flex-col items-center justify-center gap-1" />
                 <button type="button" onClick={() => printOne(selected.result.id)} className="w-full h-12 rounded-xl bg-[#0D5C46] text-white font-bold text-sm inline-flex items-center justify-center gap-2"><Printer size={16} /> Wydrukuj informację dla pacjenta</button>
                 <button type="button" onClick={() => ehealthHelper.previewDocument("prescription", selected.result.id).catch((err) => toast.error(err.message))} className="w-full h-10 rounded-xl border border-slate-300 text-sm font-semibold inline-flex items-center justify-center gap-2"><FileText size={16} /> Otwórz PDF w nowym oknie</button>
                 <button type="button" onClick={() => setCancelFor(selected)} className="w-full py-2.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-sm font-semibold inline-flex items-center justify-center gap-2"><Trash2 size={16} /> Anuluj tę receptę</button>

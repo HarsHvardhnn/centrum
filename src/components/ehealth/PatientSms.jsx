@@ -1,0 +1,158 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Smartphone, X } from "lucide-react";
+import { toast } from "sonner";
+import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
+
+const CHANGED = "cm7-patient-sms";
+const RESEND_MS = 61 * 1000;
+
+// Many history cards ask at once: their ids go to the server together.
+const BATCH = 500;
+const UNKNOWN = { available: false, reason: "Nie można sprawdzić stanu SMS", last: null };
+let queue = [];
+function askStatus(id) {
+  return new Promise((resolve) => {
+    queue.push({ id, resolve });
+    if (queue.length > 1) return;
+    setTimeout(() => {
+      const waiting = queue.splice(0);
+      const ids = [...new Set(waiting.map((item) => item.id))];
+      for (let from = 0; from < ids.length; from += BATCH) {
+        const part = new Set(ids.slice(from, from + BATCH));
+        const answer = (data) => waiting.filter((item) => part.has(item.id)).forEach((item) => item.resolve(data?.[item.id] || UNKNOWN));
+        ehealthHelper.patientSmsStatus([...part]).then((res) => answer(res?.data)).catch(() => answer(null));
+      }
+    }, 30);
+  });
+}
+
+const dateTime = (value) =>
+  new Date(value).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+function StatusLine({ last }) {
+  if (!last) return null;
+  const failed = last.status === "error" || last.status === "bounced";
+  const state = { sending: "w trakcie wysyłki", sent: "wysłany", delivered: "doręczony", bounced: "niedoręczony", error: "niewysłany" }[last.status] || last.status;
+  return (
+    <span className={`block text-[11px] font-normal ${failed ? "text-rose-700" : "text-slate-500"}`}>
+      {last.test ? "TEST · " : ""}SMS: {state}{last.simulated ? " (symulacja)" : ""} {dateTime(last.at)}
+      {last.by ? ` · ${last.by}` : ""}{last.recipientMasked ? ` · ${last.recipientMasked}` : ""}
+      {failed && last.error ? ` · ${last.error}` : ""}
+    </span>
+  );
+}
+
+function SendWindow({ documentId, onClose }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    ehealthHelper
+      .patientSmsPreview(documentId)
+      .then((res) => alive && setData(res?.data || null))
+      .catch((err) => alive && setError(unwrapEhealthError(err).message));
+    return () => { alive = false; };
+  }, [documentId]);
+
+  const send = async () => {
+    setSending(true);
+    setError("");
+    try {
+      const res = await ehealthHelper.sendPatientSms(documentId);
+      toast.success(`${res.data.simulated ? "Symulacja – nic nie wysłano. " : `Wysłano ${res.data.test ? "testowy " : ""}SMS na `}${res.data.simulated ? "" : res.data.recipientMasked}`);
+      window.dispatchEvent(new Event(CHANGED));
+      onClose();
+    } catch (err) {
+      setError(unwrapEhealthError(err).message);
+      window.dispatchEvent(new Event(CHANGED));
+      setSending(false);
+    }
+  };
+
+  const problem = error || data?.reason || "";
+  return createPortal(
+    <div className="fixed inset-0 z-[250] flex items-center justify-center bg-slate-900/60 p-3" onClick={(e) => e.stopPropagation()}>
+      <div className="flex w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white text-left shadow-2xl" role="dialog" aria-label="Wyślij SMS do pacjenta">
+        <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
+          <h3 className="mr-auto text-sm font-bold text-slate-900">Wyślij SMS do pacjenta</h3>
+          {data?.test && <span className="rounded-full border border-amber-400 bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">TEST</span>}
+          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Zamknij"><X size={18} /></button>
+        </div>
+        <div className="space-y-2 p-4 text-xs text-slate-700">
+          {!data && !error && <p>Przygotowuję podgląd…</p>}
+          {data && (
+            <>
+              <p><span className="font-semibold">Numer pacjenta:</span> <span className="font-mono">{data.recipient || "—"}</span></p>
+              <p className="text-[11px] text-slate-500">Numer z kartoteki pacjenta – zmienisz go przez „Popraw dane” (zapis w karcie pacjenta) albo w kartotece.</p>
+              {data.test && (
+                <p className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-900">
+                  Tryb testowy: SMS nie trafi do pacjenta, tylko na numer testowy {data.testRecipient || "(nieustawiony)"}.{data.simulated ? " Symulacja: nic nie zostanie wysłane." : ""}
+                </p>
+              )}
+              {data.text && (
+                <>
+                  <p className="font-semibold">Treść (nadawca {data.sender || "CM7"}, {data.length}/160 znaków):</p>
+                  <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-[13px] leading-relaxed text-slate-900">{data.text}</p>
+                </>
+              )}
+            </>
+          )}
+          {problem && <p className="rounded-lg border border-rose-200 bg-rose-50 p-2 font-semibold text-rose-800">{problem}</p>}
+        </div>
+        <div className="flex justify-end gap-2 border-t border-slate-200 px-4 py-3">
+          <button type="button" onClick={onClose} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700">Zamknij</button>
+          <button type="button" onClick={send} disabled={sending || !data?.available} className="rounded-xl bg-[#0D5C46] px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">
+            {sending ? "Wysyłam…" : "Wyślij"}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/**
+ * „Wyślij SMS” with the last status of the document's message. The server sends through the SMS gateway; nothing
+ * opens on the doctor's own phone. `statusOnly` shows just the status, `hideStatus` just the button.
+ */
+export default function PatientSms({ documentId, className = "", iconSize = 14, statusOnly = false, hideStatus = false, showReason = false, refreshKey = "" }) {
+  const [state, setState] = useState(null);
+  const [open, setOpen] = useState(false);
+
+  const load = useCallback(() => {
+    if (!documentId) return;
+    askStatus(String(documentId)).then(setState);
+  }, [documentId]);
+
+  useEffect(() => {
+    load();
+    window.addEventListener(CHANGED, load);
+    return () => window.removeEventListener(CHANGED, load);
+  }, [load, refreshKey]);
+
+  // The button comes back by itself when the one-minute pause is over.
+  useEffect(() => {
+    if (state?.reason !== "Wiadomość została już wysłana") return undefined;
+    const timer = setTimeout(load, RESEND_MS);
+    return () => clearTimeout(timer);
+  }, [state, load]);
+
+  if (!documentId) return null;
+  if (statusOnly) return <StatusLine last={state?.last} />;
+  const reason = state ? state.reason : "Sprawdzam…";
+  return (
+    <span className="inline-flex flex-col items-stretch gap-1">
+      <span title={reason} className="inline-flex flex-col">
+        <button type="button" disabled={!state?.available} onClick={(e) => { e.stopPropagation(); setOpen(true); }} className={`${className} disabled:cursor-not-allowed disabled:opacity-40`}>
+          <Smartphone size={iconSize} /> Wyślij SMS
+        </button>
+      </span>
+      {showReason && state && !state.available && <span className="text-[11px] font-normal text-amber-800">{state.reason}</span>}
+      {!hideStatus && <StatusLine last={state?.last} />}
+      {open && <SendWindow documentId={documentId} onClose={() => { setOpen(false); load(); }} />}
+    </span>
+  );
+}

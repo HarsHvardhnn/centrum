@@ -1,3 +1,4 @@
+import PatientSms from "./PatientSms";
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import EhealthDocumentPanel from "./EhealthDocumentPanel";
@@ -393,6 +394,9 @@ const EhealthHistoryPage = () => {
                           >
                             Drukuj
                           </button>
+                        )}
+                        {["prescription", "referral"].includes(row.service) && (
+                          <PatientSms documentId={row.id} refreshKey={row.status} statusOnly={row.status === "cancelled"} iconSize={12} className="inline-flex items-center gap-1 px-2 py-1 text-xs border rounded" />
                         )}
                         {canCancel(row) && (
                           <button

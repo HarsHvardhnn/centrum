@@ -1,3 +1,4 @@
+import PatientSms from "./PatientSms";
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useSearchParams } from "react-router-dom";
@@ -70,7 +71,7 @@ function titleOf(service, index) {
   return `${name} #${index + 1}`;
 }
 
-const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, patientPhone, onCopy, onChanged }) => {
+const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onCopy, onChanged }) => {
   const [rows, setRows] = useState([]);
   const [busyId, setBusyId] = useState("");
   const [cancelling, setCancelling] = useState(null);
@@ -104,21 +105,6 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, pat
     } finally {
       setBusyId("");
     }
-  };
-
-  const sendSms = (row) => {
-    const code = accessCodeOf(row);
-    if (!code) {
-      toast.error("Kod dostępu pojawi się dopiero po przyjęciu dokumentu przez P1.");
-      return;
-    }
-    const phone = String(patientPhone || "").trim();
-    if (phone.replace(/\D/g, "").length < 9) {
-      toast.error("Brak numeru telefonu pacjenta.");
-      return;
-    }
-    const text = `Kod ${SERVICE_LABELS[row.service] || "dokumentu"}: ${code}`;
-    window.location.href = `sms:${phone}?body=${encodeURIComponent(text)}`;
   };
 
   const [searchParams] = useSearchParams();
@@ -190,9 +176,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, pat
                   Drukuj
                 </button>
               )}
-              {!cancelled && !ezla && (
-                <button type="button" className={buttonClass} onClick={() => sendSms(row)}>Wyślij SMS</button>
-              )}
+              {!cancelled && !ezla && <PatientSms documentId={row.id} refreshKey={row.status} iconSize={12} className={`${buttonClass} inline-flex items-center gap-1`} />}
               {canCancel(row) && (
                 <button
                   type="button"

@@ -1,3 +1,4 @@
+import PatientSms from "./PatientSms";
 import React, { useEffect, useMemo, useState } from "react";
 import { History, X, Search, Check, RotateCcw } from "lucide-react";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
@@ -145,6 +146,11 @@ export default function PrescriptionHistoryModal({ open, patientId, patientName,
                       <span>{statusText(pack)}</span>
                     </div>
                   </div>
+                  {pack.source === "cm7" && (
+                    <span className="ml-auto">
+                      <PatientSms documentId={String(pack.id).replace(/^cm7-/, "")} refreshKey={pack.status} statusOnly={pack.status === "cancelled"} className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 inline-flex items-center gap-1.5" />
+                    </span>
+                  )}
                   <button type="button" onClick={() => togglePackage(pack)} className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-200 text-[#0D5C46] bg-emerald-50">
                     {allOn ? "Odznacz wszystkie" : "Powtórz wszystkie"}
                   </button>

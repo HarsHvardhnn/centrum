@@ -1,3 +1,4 @@
+import PatientSms from "./PatientSms";
 import useEhealthDraft from "../../hooks/useEhealthDraft";
 import DraftNotice from "./DraftNotice";
 import useNurseProfile from "../../hooks/useNurseProfile";
@@ -187,7 +188,6 @@ const EReferralIssueModal = ({
   const accepted = Boolean(code) && (result?.status === "submitted" || result?.status === "issued");
   const doctorLine = [patient?.doctorName, patient?.pwz ? `PWZ ${patient.pwz}` : ""].filter(Boolean).join(" · ");
   const phone = details?.phone || patient?.phone;
-  const email = details?.email || patient?.email;
 
   const changeType = (next) => {
     set({ referralType: next, target: "" });
@@ -348,11 +348,6 @@ const EReferralIssueModal = ({
     onDocumentsChanged?.();
   };
 
-  const sendCode = (kind) => {
-    if (kind === "sms") window.location.href = `sms:${phone}?body=${encodeURIComponent(`Kod e-skierowania: ${code}`)}`;
-    else window.location.href = `mailto:${email}?subject=${encodeURIComponent("e-Skierowanie")}&body=${encodeURIComponent(`Kod dostępu: ${code}`)}`;
-  };
-
   const title = !result ? "Moduł wystawiania e-skierowania"
     : result.status === "failed" ? "E-skierowanie nie zostało wystawione"
       : result.status === "cancelled" ? "E-skierowanie anulowane"
@@ -400,10 +395,10 @@ const EReferralIssueModal = ({
           {!accepted && result.status !== "cancelled" && <p className="text-sm text-amber-900">{result.error?.message || "Kod dostępu pojawi się dopiero po przyjęciu dokumentu przez P1."}</p>}
           {result.error?.eventId && <p className="mt-3 text-[10px] text-slate-500">Numer zdarzenia: {result.error.eventId}</p>}
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-4">
           {accepted && (
             <>
-              <button type="button" disabled={!phone} title={phone ? "" : "Brak telefonu pacjenta"} onClick={() => sendCode("sms")} className="py-2 border rounded-xl font-bold disabled:opacity-40">Wyślij SMS</button>
+              <PatientSms documentId={result.id} refreshKey={result.status} showReason className="w-full py-2 border rounded-xl font-bold inline-flex items-center justify-center gap-1.5" />
             </>
           )}
           {canPrint(result) && (
@@ -413,7 +408,7 @@ const EReferralIssueModal = ({
             <button type="button" onClick={() => askCancel(result)} className="py-2 border border-rose-200 text-rose-700 rounded-xl font-bold">Anuluj e-skierowanie</button>
           )}
         </div>
-        {accepted && !phone && !email && <p className="text-center text-slate-500">Brak telefonu i e-maila pacjenta – uzupełnij je w kartotece, aby wysłać kod.</p>}
+        {accepted && !phone && <p className="text-center text-slate-500">Brak telefonu pacjenta – uzupełnij go przez „Popraw dane”, aby wysłać kod SMS-em.</p>}
         <div className="flex justify-end">
           <button type="button" onClick={onClose} className="px-5 py-2.5 bg-slate-900 text-white rounded-xl font-bold">Wróć do karty wizyty</button>
         </div>
@@ -642,8 +637,6 @@ const EReferralIssueModal = ({
         patientId={patientId}
         patientName={details?.name || patient?.name}
         pesel={details?.pesel || patient?.pesel}
-        phone={phone}
-        email={email}
         onClose={() => setHistoryOpen(false)}
         onDuplicate={duplicate}
         onCancelDocument={askCancel}

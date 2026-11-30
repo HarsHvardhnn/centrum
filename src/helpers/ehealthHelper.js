@@ -100,6 +100,18 @@ const ehealthHelper = {
     return apiCaller("GET", "/api/ehealth/runtime").then(unwrap);
   },
 
+  patientSmsStatus(ids) {
+    return apiCaller("POST", "/api/ehealth/documents/sms-status", { ids }).then(unwrap);
+  },
+
+  patientSmsPreview(id) {
+    return apiCaller("GET", `/api/ehealth/documents/${id}/sms`, null).then(unwrap);
+  },
+
+  sendPatientSms(id) {
+    return apiCaller("POST", `/api/ehealth/documents/${id}/sms`, { confirmed: true }).then(unwrap);
+  },
+
   /** Asks P1 whether the referral would be accepted; nothing is sent. */
   checkReferral(body) {
     return apiCaller("POST", "/api/ehealth/referrals/check", body).then(unwrap);

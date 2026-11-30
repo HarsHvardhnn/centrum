@@ -1,5 +1,6 @@
+import PatientSms from "./PatientSms";
 import React, { useEffect, useMemo, useState } from "react";
-import { History, X, Search, Copy, CheckCircle2, Printer, Smartphone, Ban } from "lucide-react";
+import { History, X, Search, Copy, CheckCircle2, Printer, Ban } from "lucide-react";
 import { toast } from "sonner";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import { accessCodeOf, canCancel, canPrint, isAttempt } from "./ehealthStatus";
@@ -49,7 +50,7 @@ function Purpose({ text }) {
   );
 }
 
-export default function ReferralHistoryModal({ open, version = 0, patientId, patientName, pesel, phone, onClose, onDuplicate, onCancelDocument }) {
+export default function ReferralHistoryModal({ open, version = 0, patientId, patientName, pesel, onClose, onDuplicate, onCancelDocument }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [loading, setLoading] = useState(false);
@@ -174,13 +175,10 @@ export default function ReferralHistoryModal({ open, version = 0, patientId, pat
                 {row.error?.message && group !== "cancelled" && (
                   <p className="mt-1 text-xs text-rose-700">{row.error.message}{row.error.eventId ? <span className="text-slate-400"> (zdarzenie {row.error.eventId})</span> : null}</p>
                 )}
+                {(code || group === "cancelled") && <div className="mt-1"><PatientSms documentId={row.id} refreshKey={row.status} statusOnly /></div>}
                 <div className="mt-3 flex flex-wrap justify-end gap-2">
                   {canPrint(row) && <button type="button" onClick={() => act(ehealthHelper.previewDocument("referral", row.id))} className={button}><Printer size={14} /> Podgląd / wydruk</button>}
-                  {code && (
-                    <>
-                      <button type="button" disabled={!phone} title={phone ? "" : "Brak telefonu pacjenta"} onClick={() => { window.location.href = `sms:${phone}?body=${encodeURIComponent(`Kod e-skierowania: ${code}`)}`; }} className={button}><Smartphone size={14} /> Wyślij SMS</button>
-                    </>
-                  )}
+                  {code && <PatientSms documentId={row.id} refreshKey={row.status} hideStatus className={button} />}
                   {canCancel(row) && <button type="button" onClick={() => onCancelDocument?.(row)} className={`${button} !border-rose-200 !text-rose-700`}><Ban size={14} /> Anuluj</button>}
                   <button type="button" onClick={() => onDuplicate(row)} className={button}><Copy size={14} /> Powiel</button>
                 </div>
