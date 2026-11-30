@@ -31,6 +31,15 @@ export function unitsPerBox(drug, doseUnit) {
   return 0;
 }
 
+/**
+ * The period that goes with "ile razy": "3 x dziennie" is 3 times in 24 h, "co 8 h" once in 8 h. Items saved
+ * earlier carry "3 times, every 8 h" for three times a day, which would read as nine.
+ */
+export function periodOf(item) {
+  const hours = Number(item.periodHours) || 24;
+  return hours < 24 && number(item.frequency) * hours === 24 ? 24 : hours;
+}
+
 /** Days the prescribed boxes last with this dosing, or null when it cannot be computed. */
 export function supplyDays(item) {
   const dose = number(item.doseQuantity);
@@ -38,7 +47,7 @@ export function supplyDays(item) {
   const boxes = number(item.quantity);
   const perBox = unitsPerBox(item.drug, item.doseUnit);
   if (!(dose > 0) || !(times > 0) || !(boxes > 0) || !perBox) return null;
-  const perDay = (dose * times * 24) / (Number(item.periodHours) || 24);
+  const perDay = (dose * times * 24) / periodOf(item);
   return Math.floor((perBox * boxes) / perDay + 1e-9);
 }
 
@@ -105,7 +114,7 @@ export function doseWarning(item) {
   const times = number(item.frequency) || 1;
   const unit = String(item.doseUnit || "").toLowerCase().replace(/\.+$/, "").replace(/\s/g, "");
   if (!PIECES.some((piece) => unit.startsWith(piece))) return "";
-  const perDay = (dose * times * 24) / (Number(item.periodHours) || 24);
+  const perDay = (dose * times * 24) / periodOf(item);
   return perDay > 12 ? `Nietypowo duża dawka: ${String(perDay).replace(".", ",")} ${item.doseUnit} na dobę – sprawdź.` : "";
 }
 

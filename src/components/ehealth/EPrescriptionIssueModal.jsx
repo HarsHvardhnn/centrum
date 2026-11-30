@@ -192,15 +192,15 @@ function blankRecipe(diagnoses) {
 const DOSE_PILLS = [
   { id: "1×1 rano", frequency: "1", periodHours: "24", doseQuantity: "1", timeOfDay: "rano" },
   { id: "1×1 wieczorem", frequency: "1", periodHours: "24", doseQuantity: "1", timeOfDay: "wieczorem" },
-  { id: "2×1", frequency: "2", periodHours: "12", doseQuantity: "1", timeOfDay: "rano i wieczorem" },
-  { id: "3×1", frequency: "3", periodHours: "8", doseQuantity: "1", timeOfDay: "w trakcie posiłku" },
+  { id: "2×1", frequency: "2", periodHours: "24", doseQuantity: "1", timeOfDay: "rano i wieczorem" },
+  { id: "3×1", frequency: "3", periodHours: "24", doseQuantity: "1", timeOfDay: "w trakcie posiłku" },
 ];
 
 const FREQUENCIES = [
   { value: "", label: "— Wybierz —", hours: "24" },
   { value: "1", label: "1 x dziennie", hours: "24" },
-  { value: "2", label: "2 x dziennie", hours: "12" },
-  { value: "3", label: "3 x dziennie", hours: "8" },
+  { value: "2", label: "2 x dziennie", hours: "24" },
+  { value: "3", label: "3 x dziennie", hours: "24" },
   { value: "48", label: "co 2 dni", hours: "48", frequency: "1" },
 ];
 
@@ -2331,7 +2331,7 @@ function IssuedBatch({ rows, patient, onCancelled, onClose, onAnother, onFix }) 
             {usable.length > 0 && <p className="text-xs text-slate-500 text-center">W aptece wystarczy kod oraz PESEL{patient?.pesel ? ` (${patient.pesel})` : ""}.</p>}
             {selected?.result?.id && !selectedRejected && selected.result.status !== "cancelled" && (
               <div className="space-y-2">
-                <PatientSms documentId={selected.result.id} refreshKey={selected.result.status} iconSize={16} showReason className="h-14 w-full rounded-xl bg-blue-50 text-blue-800 border border-blue-100 font-semibold text-xs inline-flex flex-col items-center justify-center gap-1" />
+                <PatientSms block documentId={selected.result.id} refreshKey={selected.result.status} iconSize={16} showReason className="h-14 w-full rounded-xl bg-blue-50 text-blue-800 border border-blue-100 font-semibold text-xs inline-flex flex-col items-center justify-center gap-1" />
                 <button type="button" onClick={() => printOne(selected.result.id)} className="w-full h-12 rounded-xl bg-[#0D5C46] text-white font-bold text-sm inline-flex items-center justify-center gap-2"><Printer size={16} /> Wydrukuj informację dla pacjenta</button>
                 <button type="button" onClick={() => ehealthHelper.previewDocument("prescription", selected.result.id).catch((err) => toast.error(err.message))} className="w-full h-10 rounded-xl border border-slate-300 text-sm font-semibold inline-flex items-center justify-center gap-2"><FileText size={16} /> Otwórz PDF w nowym oknie</button>
                 <button type="button" onClick={() => setCancelFor(selected)} className="w-full py-2.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-sm font-semibold inline-flex items-center justify-center gap-2"><Trash2 size={16} /> Anuluj tę receptę</button>

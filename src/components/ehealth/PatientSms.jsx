@@ -118,7 +118,7 @@ function SendWindow({ documentId, onClose }) {
  * „Wyślij SMS” with the last status of the document's message. The server sends through the SMS gateway; nothing
  * opens on the doctor's own phone. `statusOnly` shows just the status, `hideStatus` just the button.
  */
-export default function PatientSms({ documentId, className = "", iconSize = 14, statusOnly = false, hideStatus = false, showReason = false, refreshKey = "" }) {
+export default function PatientSms({ documentId, className = "", iconSize = 14, statusOnly = false, hideStatus = false, showReason = false, refreshKey = "", block = false }) {
   const [state, setState] = useState(null);
   const [open, setOpen] = useState(false);
 
@@ -144,7 +144,7 @@ export default function PatientSms({ documentId, className = "", iconSize = 14, 
   if (statusOnly) return <StatusLine last={state?.last} />;
   const reason = state ? state.reason : "Sprawdzam…";
   return (
-    <span className="inline-flex flex-col items-stretch gap-1">
+    <span className={`${block ? "flex w-full" : "inline-flex"} flex-col items-stretch gap-1`}>
       <span title={reason} className="inline-flex flex-col">
         <button type="button" disabled={!state?.available} onClick={(e) => { e.stopPropagation(); setOpen(true); }} className={`${className} disabled:cursor-not-allowed disabled:opacity-40`}>
           <Smartphone size={iconSize} /> Wyślij SMS
