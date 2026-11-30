@@ -168,7 +168,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, pat
               </div>
             </div>
             <div className="flex flex-wrap gap-1.5 mt-2">
-              {onCopy && (
+              {onCopy && !row.printOnly && (
                 <button type="button" className={buttonClass} onClick={() => onCopy(row)}>Kopiuj</button>
               )}
               {canPrint(row) && (

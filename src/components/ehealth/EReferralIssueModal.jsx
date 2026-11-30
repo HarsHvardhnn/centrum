@@ -1,3 +1,6 @@
+import useEhealthDraft from "../../hooks/useEhealthDraft";
+import DraftNotice from "./DraftNotice";
+import useNurseProfile from "../../hooks/useNurseProfile";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import VisitImport from "./VisitImport";
@@ -52,7 +55,7 @@ const newKey = () => (window.crypto?.randomUUID ? window.crypto.randomUUID() : `
 
 const EReferralIssueModal = ({
   open,
-  onClose,
+  onClose: closeWindow,
   visitId,
   patientId,
   patient,
@@ -87,6 +90,38 @@ const EReferralIssueModal = ({
   const visitIcd = useMemo(() => visitDiagnosisRows(diagnoses), [diagnoses]);
   const visitIcd9 = useMemo(() => visitDiagnosisRows(visitProcedures), [visitProcedures]);
 
+  // The unsent referral is kept on the server; a copy made on purpose ("Powiel") is not overwritten by it.
+  const draft = useEhealthDraft({
+    service: "referral",
+    visitId,
+    enabled: Boolean(open) && !initialPayload && !result,
+    dirty: Boolean(targetSearch || primaryIcd10 || justification.trim() || clinicalNotes.trim() || previousTests.trim() || procedures.some((value) => value.trim())),
+    data: { form, details },
+    restore: (saved) => {
+      if (saved.form) setForm(saved.form);
+      if (saved.details) setDetails(saved.details);
+    },
+  });
+  const onClose = () => {
+    draft.discard();
+    closeWindow?.();
+  };
+  const startOver = () => {
+    draft.discard();
+    setForm(fromPayload({}));
+    setDetails(normalizePatient(patient));
+    setErrors([]);
+    setMissing({});
+    setChecked("");
+  };
+
+  // A nurse or midwife refers only for the diagnostic tests on the ministry's list.
+  const nurseProfile = useNurseProfile();
+  const nurse = Boolean(nurseProfile?.nurse);
+  const mayOrder = (code) => !nurse || (nurseProfile.testCodes || []).includes(code);
+  useEffect(() => {
+    if (nurse && referralType !== "diagnostic_exam") set({ referralType: "diagnostic_exam", target: "" });
+  }, [nurse, referralType]);
   const [visitGroups, setVisitGroups] = useState([]);
   useEffect(() => {
     let alive = true;
@@ -244,6 +279,7 @@ const EReferralIssueModal = ({
       // The server answered: another attempt is a new request.
       sendKey.current = { snapshot: "", key: "" };
       setSignOpen(false);
+      if (res.data?.status !== "failed") draft.discard();
       setResult(res.data);
       setHistoryVersion((v) => v + 1);
       onDocumentsChanged?.();
@@ -386,6 +422,7 @@ const EReferralIssueModal = ({
         </div>
 
         <IssueSummaryBar destination="P1" patientName={details?.name || patient?.name} pesel={details?.pesel || patient?.pesel} birthDate={details?.birthDate || patient?.birthDate} doctorName={patient?.doctorName} pwz={patient?.pwz} patientId={patientId} visitId={visitId} issued={Boolean(result?.id)} issuedCellId={result?.payload?.cellId} />
+        {!result && <DraftNotice at={draft.restoredAt} onStartOver={startOver} />}
 
         <div className="p-6 overflow-y-auto text-xs text-slate-700 space-y-4">
           {result ? renderResult() : (
@@ -420,7 +457,7 @@ const EReferralIssueModal = ({
 
               <label className="block font-bold text-slate-800">Typ skierowania *</label>
               <select value={referralType} onChange={(e) => changeType(e.target.value)} className={`${inputClass} h-10`}>
-                {REFERRAL_TYPES.map((row) => <option key={row.value} value={row.value}>{row.label}</option>)}
+                {REFERRAL_TYPES.filter((row) => !nurse || row.value === "diagnostic_exam").map((row) => <option key={row.value} value={row.value}>{row.label}</option>)}
               </select>
 
               <div className="relative">
@@ -520,9 +557,10 @@ const EReferralIssueModal = ({
                       </div>
                       {procIndex === index && (procHits.length > 0 || value.trim().length >= 2) && (
                         <div className="mt-1 bg-white border rounded-xl max-h-40 overflow-y-auto">
-                          {procHits.map((row) => (row.group ? (
+                          {nurse && <p className="px-3 py-1 text-[10px] text-amber-800">Tylko badania z wykazu dla pielęgniarek i położnych.</p>}
+                          {[...procHits].sort((a, b) => Number(mayOrder(b.code)) - Number(mayOrder(a.code))).map((row) => (row.group || !mayOrder(row.code) ? (
                             <p key={`${row.code}-${row.name}`} className="flex gap-2 bg-slate-50 px-3 py-1.5 text-slate-400" title="Grupa procedur – wybierz kod szczegółowy">
-                              <span className="font-mono">{row.code}</span><span className="flex-1 font-semibold">{row.name}</span><span className="shrink-0 text-[10px]">grupa</span>
+                              <span className="font-mono">{row.code}</span><span className="flex-1 font-semibold">{row.name}</span><span className="shrink-0 text-[10px]">{row.group ? "grupa" : "poza wykazem"}</span>
                             </p>
                           ) : (
                             <button key={`${row.code}-${row.name}`} type="button" onMouseDown={() => { set({ procedures: procedures.map((v, i) => (i === index ? `${row.code} - ${row.name || row.display || ""}` : v)) }); setProcIndex(-1); }} className="w-full text-left px-3 py-2 hover:bg-blue-50">
@@ -537,8 +575,8 @@ const EReferralIssueModal = ({
                   ))}
                   <VisitImport
                     rows={visitIcd9}
-                    isHeading={(row) => visitGroups.includes(row.code)}
-                    headingNote="grupa – wybierz kod szczegółowy"
+                    isHeading={(row) => visitGroups.includes(row.code) || !mayOrder(row.code)}
+                    headingNote={nurse ? "grupa lub poza wykazem" : "grupa – wybierz kod szczegółowy"}
                     taken={procedures.map((value) => parseCoded(value).code).filter(Boolean)}
                     limit={10}
                     onApply={(chosen) => set({ procedures: [...procedures.filter((value) => value.trim()), ...chosen.map((row) => formatCoded(row.code, row.name || row.code))] })}

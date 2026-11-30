@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import VisitIssuedDocuments from "../../../../ehealth/VisitIssuedDocuments";
+import useEhealthAccess from "../../../../../hooks/useEhealthAccess";
 
 const SECTION_BG = "bg-white";
 
@@ -14,6 +15,7 @@ export const EzlaSection = ({
   className = "",
 }) => {
   const [collapsed, setCollapsed] = useState(false);
+  const allowed = useEhealthAccess().can("ezla");
 
   return (
     <div className={`${SECTION_BG} rounded border border-gray-200 overflow-hidden ${className}`}>
@@ -32,10 +34,12 @@ export const EzlaSection = ({
           <button
             type="button"
             onClick={onOpenIssue}
-            className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-indigo-700 text-white text-sm font-semibold hover:bg-indigo-800"
+            disabled={!allowed}
+            className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-indigo-700 text-white text-sm font-semibold hover:bg-indigo-800 disabled:cursor-not-allowed disabled:bg-slate-300"
           >
             + Nowe e-ZLA
           </button>
+          {!allowed && <p className="text-xs text-slate-500">e-ZLA wystawia lekarz, lekarz dentysta albo felczer z włączoną usługą. Wydruk wystawionego zwolnienia można pobrać poniżej.</p>}
           <div>
             <p className="text-[11px] font-medium tracking-wide text-gray-400 uppercase mb-2">Wystawione podczas tej wizyty</p>
             <VisitIssuedDocuments

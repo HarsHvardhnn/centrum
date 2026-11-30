@@ -36,13 +36,16 @@ export const peselProblem = (value) => {
   return validPesel(text) ? "" : "Nieprawidłowy PESEL (zła suma kontrolna).";
 };
 
-/** Nine digits for a Polish number (with or without +48); other countries start with "+" and their code. */
-export const phoneProblem = (value) => {
-  const text = String(value || "").replace(/[\s()-]/g, "");
+/**
+ * A number typed next to a chosen country code: exactly nine digits for +48. An empty code means
+ * "another country": the number then starts with "+" and its own code.
+ */
+export const phonePartsProblem = (code, number) => {
+  const text = String(number || "").replace(/[\s()-]/g, "");
   if (!text) return "";
-  if (/^(\+48|0048)?\d{9}$/.test(text)) return "";
-  if (/^(\+|00)(?!48)\d{7,15}$/.test(text)) return "";
-  return "Numer polski ma 9 cyfr; zagraniczny wpisz z „+” i numerem kierunkowym.";
+  if (code === "+48") return /^\d{9}$/.test(text) ? "" : "Numer polski (+48) ma dokładnie 9 cyfr.";
+  if (!code) return /^\+\d{7,15}$/.test(text) ? "" : "Wpisz „+”, numer kierunkowy kraju i numer.";
+  return /^\d{6,15}$/.test(text) ? "" : "Numer telefonu ma od 6 do 15 cyfr.";
 };
 
 export const emailProblem = (value) => {

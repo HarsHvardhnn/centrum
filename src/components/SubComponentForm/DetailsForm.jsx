@@ -1,3 +1,7 @@
+import { formatPostcode, isPoland } from "../../utils/patientRules";
+import { phonePartsProblem } from "../../utils/contactRules";
+import { cardPeselProblem, cardPostcodeProblem, optionalName } from "../../utils/patientCardRules";
+import FieldProblem from "./FieldProblem";
 import { useFormContext } from "../../context/SubStepFormContext";
 import { useState, useEffect } from "react";
 import { normalizePesel } from "../../utils/peselUtils";
@@ -12,7 +16,7 @@ import {
   pickIdentityDocument,
 } from "../../utils/identityDocument";
 
-function AuthorizedPersonFields({ person, index, onChange, onRemove, canRemove }) {
+function AuthorizedPersonFields({ person, index, onChange, onRemove, canRemove, country }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const phoneCode = person.phoneCode || "+48";
   const currentCountry = PHONE_COUNTRY_CODES.find((c) => c.code === phoneCode) || PHONE_COUNTRY_CODES[0];
@@ -55,6 +59,7 @@ function AuthorizedPersonFields({ person, index, onChange, onRemove, canRemove }
             placeholder="Imię"
             className="w-full px-3 py-2 border border-gray-300 rounded-md"
           />
+          <FieldProblem text={optionalName(person.firstName)} />
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Nazwisko</label>
@@ -65,6 +70,7 @@ function AuthorizedPersonFields({ person, index, onChange, onRemove, canRemove }
             placeholder="Nazwisko"
             className="w-full px-3 py-2 border border-gray-300 rounded-md"
           />
+          <FieldProblem text={optionalName(person.lastName)} />
         </div>
         <div className="md:col-span-2">
           <label className="block text-sm font-medium text-gray-700 mb-1">PESEL</label>
@@ -80,6 +86,7 @@ function AuthorizedPersonFields({ person, index, onChange, onRemove, canRemove }
               person.noPesel ? "bg-gray-100 text-gray-400" : ""
             }`}
           />
+          <FieldProblem text={!person.noPesel && person.pesel ? cardPeselProblem(person.pesel) : ""} />
           <label className="mt-2 flex items-start gap-2 cursor-pointer">
             <input
               type="checkbox"
@@ -153,6 +160,7 @@ function AuthorizedPersonFields({ person, index, onChange, onRemove, canRemove }
               className="flex-1 h-[42px] px-3 border border-gray-300 rounded-r-md"
             />
           </div>
+          <FieldProblem text={phonePartsProblem(phoneCode, person.phone)} />
         </div>
         <div className="md:col-span-2">
           <label className="block text-sm font-medium text-gray-700 mb-1">Adres (ulica i numer)</label>
@@ -169,10 +177,11 @@ function AuthorizedPersonFields({ person, index, onChange, onRemove, canRemove }
           <input
             type="text"
             value={person.zipCode || ""}
-            onChange={(e) => update("zipCode", e.target.value)}
+            onChange={(e) => update("zipCode", isPoland(country) ? formatPostcode(e.target.value) : e.target.value)}
             placeholder="00-000"
             className="w-full px-3 py-2 border border-gray-300 rounded-md"
           />
+          <FieldProblem text={cardPostcodeProblem(person.zipCode, country)} />
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Miasto</label>
@@ -299,7 +308,7 @@ const DetailsForm = () => {
       {formData.authorizationChoice === "authorize" && (
         <div className="space-y-4">
           {authorizedPersons.map((person, index) => (
-            <AuthorizedPersonFields
+            <AuthorizedPersonFields country={formData.country}
               key={index}
               person={person}
               index={index}

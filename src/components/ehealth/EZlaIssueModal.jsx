@@ -1,3 +1,5 @@
+import useEhealthDraft from "../../hooks/useEhealthDraft";
+import DraftNotice from "./DraftNotice";
 import React, { useEffect, useRef, useState } from "react";
 import IssueSummaryBar from "./IssueSummaryBar";
 import IssuePatientCard, { normalizePatient, patientForDocument } from "./IssuePatientCard";
@@ -44,10 +46,12 @@ function dayCount(from, to) {
   return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000) + 1;
 }
 
-const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagnoses, initialPayload, onDocumentsChanged, onPatientSaved, zusMissing, requestZus, stored }) => {
+const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, patient, diagnoses, initialPayload, onDocumentsChanged, onPatientSaved, zusMissing, requestZus, stored }) => {
   const today = todayWarsaw();
   const [details, setDetails] = useState(() => normalizePatient(patient));
   const [facts, setFacts] = useState({ examDate: today, psychiatrist: null });
+  // The saved form is put back only after the day of examination has set the first date.
+  const [factsLoaded, setFactsLoaded] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [checked, setChecked] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -78,6 +82,30 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
   const zusCache = useRef({});
   const payerStore = useRef({});
   const sendKey = useRef({ snapshot: "", key: "" });
+
+  // The unsent sick note is kept on the server; a copy made on purpose ("Powiel") is not overwritten by it.
+  const draft = useEhealthDraft({
+    service: "ezla",
+    visitId,
+    enabled: Boolean(open) && !initialPayload && !results.length,
+    ready: factsLoaded,
+    dirty: Boolean(form.endDate || form.icd10),
+    data: { form, details },
+    restore: (saved) => {
+      if (saved.form) setForm({ ...emptyForm, ...saved.form });
+      if (saved.details) setDetails(saved.details);
+    },
+  });
+  const onClose = () => {
+    draft.discard();
+    closeWindow?.();
+  };
+  const startOver = () => {
+    draft.discard();
+    reset();
+    setDetails(normalizePatient(patient));
+    setForm({ ...emptyForm, ...parseAddress(patient), startDate: facts.examDate, endDate: "" });
+  };
 
   const pesel = String(details?.pesel || "").replace(/\D/g, "");
   const male = malePatient(details);
@@ -122,6 +150,7 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
     ehealthHelper.ezlaRules(visitId).then((res) => {
       if (!alive || !res?.data?.examDate) return;
       setFacts(res.data);
+      setFactsLoaded(true);
       // "Od" starts on the day of examination (the visit date).
       const start = initialPayload ? continuationStart(initialPayload.to, res.data.examDate, false) : res.data.examDate;
       setForm((prev) => ({ ...prev, startDate: start }));
@@ -372,6 +401,7 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
       const all = doc.batch?.documents || [doc];
       if (doc.status !== "failed" || all.length > 1) {
         setFailure(null);
+        draft.discard();
         setResults(all);
         setUnsent(doc.batch?.failed || []);
         if (res.licenseWarning) toast.warning(res.licenseWarning);
@@ -488,12 +518,13 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
         <IssueSummaryBar hideEwus destination="ZUS" patientName={details?.name} pesel={pesel} birthDate={details?.birthDate} doctorName={patient?.doctorName} pwz={patient?.pwz} patientId={patientId} visitId={visitId} issued={Boolean(result)} issuedCellId={result?.payload?.cellId} />
         {zusMissing && (
           <div className="flex flex-wrap items-center gap-3 border-b border-amber-200 bg-amber-50 px-6 py-2 text-xs text-amber-900">
-            <span>e-ZLA wysyła się do ZUS, który potwierdza lekarza jego certyfikatem. Wypełnij formularz – o plik certyfikatu i hasło poprosimy przy pobieraniu danych z ZUS albo przy wysyłce.</span>
+            <span><strong>Nie masz wgranego certyfikatu ZUS.</strong> Bez pliku certyfikatu (z pendrive’a) i hasła nie wyślesz e-ZLA – wczytaj go teraz albo wgraj na stałe w „Moje ustawienia e-Zdrowie”, zanim wypełnisz formularz.</span>
             <button type="button" onClick={() => requestZus().catch(() => {})} className="rounded-lg border border-amber-700 px-2.5 py-1 font-semibold text-amber-900">Wczytaj certyfikat teraz</button>
           </div>
         )}
         {banner && !result && !failure && <div role="alert" className="border-b border-rose-200 bg-rose-50 px-6 py-2 text-sm font-semibold text-rose-800">{banner}</div>}
 
+        {!result && !failure && <DraftNotice at={draft.restoredAt} onStartOver={startOver} />}
         <div ref={body} className="min-h-0 flex-1 overflow-y-auto p-5">
           {failure ? (
             <div className="mx-auto max-w-2xl space-y-4">

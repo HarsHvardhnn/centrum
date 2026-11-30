@@ -1,9 +1,11 @@
+import { mapPatientPhoneToFormFields } from "../../utils/mapPatientToEditForm";
+import { PHONE_COUNTRY_CODES } from "../../constants/phoneCountryCodes";
 import React, { useState } from "react";
 import { X } from "lucide-react";
 import { toast } from "sonner";
 import patientService from "../../helpers/patientHelper";
 import { formatPostcode, isPoland, postcodeProblem, splitStreet } from "../../utils/patientRules";
-import { birthFromPesel, emailProblem, nameProblem, peselProblem, phoneProblem } from "../../utils/contactRules";
+import { birthFromPesel, emailProblem, nameProblem, peselProblem, phonePartsProblem } from "../../utils/contactRules";
 
 export function normalizePatient(patient) {
   const street = String(patient?.street || "").trim();
@@ -46,6 +48,21 @@ export function patientForDocument(patient) {
   };
 }
 
+/** The stored number split into country code and the rest; an unlisted country keeps the whole number. */
+function splitPhone(raw, code) {
+  const text = String(raw || "").replace(/[\s()-]/g, "");
+  if (!text) return { phoneCode: "+48", number: "" };
+  if (/^\d{9}$/.test(text)) return { phoneCode: code || "+48", number: text };
+  if (text.startsWith("+") && !PHONE_COUNTRY_CODES.some((row) => text.startsWith(row.code))) return { phoneCode: "", number: text };
+  const parts = mapPatientPhoneToFormFields(text, code);
+  return { phoneCode: parts.phoneCode, number: parts.mobileNumber };
+}
+
+const joinPhone = (form) => {
+  const number = String(form.phone || "").replace(/[\s()-]/g, "");
+  return number ? `${form.phoneCode}${number}` : "";
+};
+
 const polishDay = (iso) => String(iso || "").replace(/^(\d{4})-(\d{2})-(\d{2}).*$/, "$3.$2.$1");
 
 /** What is wrong with each field of the dialog; empty object when all is well. */
@@ -54,7 +71,7 @@ function dialogProblems(form, country) {
     first: nameProblem(form.first),
     last: nameProblem(form.last),
     pesel: peselProblem(form.pesel),
-    phone: phoneProblem(form.phone),
+    phone: phonePartsProblem(form.phoneCode, form.phone),
     email: emailProblem(form.email),
     postalCode: form.postalCode ? postcodeProblem(form.postalCode, country) : "",
   };
@@ -99,7 +116,8 @@ export default function IssuePatientCard({ patient, patientId, onChange, onSaved
       apartmentNumber: form.unitId.trim(),
       postalCode: form.postalCode.trim(),
       city: form.city.trim(),
-      phone: form.phone.trim(),
+      phone: joinPhone(form),
+      phoneCode: form.phoneCode || "+48",
       email: form.email.trim(),
     });
     try {
@@ -115,6 +133,7 @@ export default function IssuePatientCard({ patient, patientId, onChange, onSaved
           pinCode: next.postalCode,
           city: next.city,
           phone: next.phone,
+          ...(next.phone && form.phoneCode ? { phoneCode: form.phoneCode, mobileNumber: form.phone.replace(/\D/g, "") } : {}),
           email: next.email,
         });
         onSavedToRecord?.(next);
@@ -162,7 +181,8 @@ function PatientEditDialog({ patient, busy, canSaveRecord, onClose, onApply }) {
     unitId: patient?.unitId || "",
     postalCode: patient?.postalCode || "",
     city: patient?.city || "",
-    phone: patient?.phone || "",
+    phone: splitPhone(patient?.phone, patient?.phoneCode).number,
+    phoneCode: splitPhone(patient?.phone, patient?.phoneCode).phoneCode,
     email: patient?.email || "",
   });
   const set = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
@@ -202,7 +222,16 @@ function PatientEditDialog({ patient, busy, canSaveRecord, onClose, onApply }) {
             {form.postalCode && postcodeProblem(form.postalCode, patient?.country) ? <span className="mt-1 block text-rose-700">{postcodeProblem(form.postalCode, patient?.country)}</span> : null}
           </label>
           <Field label="Miasto" value={form.city} onChange={set("city")} />
-          <Field label="Telefon" value={form.phone} onChange={set("phone")} error={problems.phone} />
+          <div className="text-xs">Telefon
+            <div className="mt-1 flex">
+              <select aria-label="Numer kierunkowy kraju" value={form.phoneCode} onChange={(e) => setForm((prev) => ({ ...prev, phoneCode: e.target.value }))} className="w-24 shrink-0 rounded-l-lg border border-r-0 bg-slate-50 p-2">
+                {PHONE_COUNTRY_CODES.map((row) => <option key={row.code} value={row.code}>{row.flag} {row.code}</option>)}
+                <option value="">inny</option>
+              </select>
+              <input aria-label="Telefon" type="tel" value={form.phone} onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value.replace(form.phoneCode ? /\D/g : /[^\d+]/g, "").slice(0, form.phoneCode === "+48" ? 9 : 16) }))} className={`w-full min-w-0 rounded-r-lg border p-2 ${problems.phone ? "border-rose-400" : ""}`} />
+            </div>
+            {problems.phone ? <span className="mt-1 block text-rose-700">{problems.phone}</span> : null}
+          </div>
           <Field label="E-mail" value={form.email} onChange={set("email")} error={problems.email} />
         </div>
         {peselChanged && <p className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">Zmieniasz PESEL. Zalecamy zapis w karcie pacjenta; płatnicy i dane z ZUS zostaną pobrane ponownie dla nowego numeru.</p>}

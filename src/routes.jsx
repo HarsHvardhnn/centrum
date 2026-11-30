@@ -216,6 +216,8 @@ const routes = createBrowserRouter([
           { path: "/administracja/bezpieczenstwo/2fa", element: <TwoFactorSettings /> },
           { path: "/ustawienia", element: <SystemSettingsPage /> },
           { path: "/administracja/zlecenia-wewnetrzne", element: <InternalOrdersHistory /> },
+          // Reception sees only issued sick notes there, to print them.
+          { path: "/e-zdrowie", element: <EhealthHistoryPage /> },
 
           // ---- administrator only
           {
@@ -250,7 +252,6 @@ const routes = createBrowserRouter([
           {
             element: <ProtectedRoute allowedRoles={["admin", "doctor"]} />,
             children: [
-              { path: "/e-zdrowie", element: <EhealthHistoryPage /> },
               { path: "/konto/:id", element: <StaffAccountPage /> },
               { path: "/administracja/szablony-dokumentow", element: <DocumentTemplatesPlaceholder /> },
             ],

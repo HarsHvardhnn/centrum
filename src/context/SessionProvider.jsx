@@ -39,7 +39,11 @@ import InactivityPopup from "../components/UtilComponents/InactivityPopup";
 import CookieRequiredModal from "../components/UtilComponents/CookieRequiredModal";
 import { toast } from "sonner";
 
-const IDLE_PROMPT_MS = 30 * 1000;
+// The warning appears two minutes before the end.
+const IDLE_PROMPT_MS = 2 * 60 * 1000;
+// Someone who typed this recently is working: the session is extended without asking.
+const TYPING_MS = 60 * 1000;
+const TYPING_EXTEND_AGAIN_MS = 60 * 1000;
 const DEFAULT_IDLE_MS = 30 * 60 * 1000;
 
 const SIGN_IN_PATHS = ["/logowanie", "/zapomniane-haslo", "/login"];
@@ -181,7 +185,7 @@ export function SessionProvider({ children }) {
     return undefined;
   }, [sessionLive, isAuthenticated, openCookiePrompt]);
 
-  const idleTimeout = Math.max(idleTimeoutMs || DEFAULT_IDLE_MS, IDLE_PROMPT_MS + 5_000);
+  const idleTimeout = Math.max(idleTimeoutMs || DEFAULT_IDLE_MS, 35_000);
   const promptBeforeIdleMs = Math.min(
     IDLE_PROMPT_MS,
     Math.max(5_000, Math.floor(idleTimeout / 2) - 1_000)
@@ -248,6 +252,18 @@ export function SessionProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stable idle timer controls
   }, [idlePaused, idleTimeout, isAuthenticated]);
 
+  const typedAtRef = useRef(0);
+  const extendedAtRef = useRef(0);
+  useEffect(() => {
+    const typed = () => { typedAtRef.current = Date.now(); };
+    document.addEventListener("input", typed, true);
+    document.addEventListener("keydown", typed, true);
+    return () => {
+      document.removeEventListener("input", typed, true);
+      document.removeEventListener("keydown", typed, true);
+    };
+  }, []);
+
   // JWT remaining poll (1s) — runs whenever a client session exists.
   useEffect(() => {
     if (!sessionLive) {
@@ -291,6 +307,12 @@ export function SessionProvider({ children }) {
       }
 
       const warningMs = getJwtWarningThresholdMs(token);
+      // While the person is typing, the sign-in is renewed shortly before the warning would appear.
+      const now = Date.now();
+      if (remaining > 0 && remaining <= warningMs + TYPING_MS && now - typedAtRef.current < TYPING_MS && now - extendedAtRef.current > TYPING_EXTEND_AGAIN_MS) {
+        extendedAtRef.current = now;
+        refreshAccessToken().catch((error) => console.warn("Session renewal while typing failed:", error?.message || error));
+      }
       const expired = remaining <= 0;
       const inWarning = remaining <= warningMs;
 

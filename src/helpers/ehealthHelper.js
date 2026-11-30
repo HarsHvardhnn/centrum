@@ -100,8 +100,25 @@ const ehealthHelper = {
     return apiCaller("GET", "/api/ehealth/runtime").then(unwrap);
   },
 
-  searchDrugs(q, kind, rx) {
+  getDraft(service, visitId) {
+    return apiCaller("GET", `/api/ehealth/drafts/${service}/${visitId}`, null).then(unwrap);
+  },
+
+  saveDraft(service, visitId, data) {
+    return apiCaller("PUT", `/api/ehealth/drafts/${service}/${visitId}`, { data }).then(unwrap);
+  },
+
+  deleteDraft(service, visitId) {
+    return apiCaller("DELETE", `/api/ehealth/drafts/${service}/${visitId}`, null).then(unwrap);
+  },
+
+  nurseProfile() {
+    return apiCaller("GET", "/api/ehealth/nurse/profile", null).then(unwrap);
+  },
+
+  searchDrugs(q, kind, rx, nurseMode) {
     const params = new URLSearchParams({ q: q || "" });
+    if (nurseMode) params.set("nurseMode", nurseMode);
     if (kind) params.set("kind", kind);
     if (rx) params.set("rx", rx);
     return apiCaller("GET", `/api/ehealth/drugs?${params}`, null).then(unwrap);

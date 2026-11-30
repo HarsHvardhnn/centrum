@@ -1,3 +1,7 @@
+import { formatPostcode, isPoland } from "../../utils/patientRules";
+import { emailProblem, phonePartsProblem } from "../../utils/contactRules";
+import { cardPeselProblem, cardPostcodeProblem, optionalName } from "../../utils/patientCardRules";
+import FieldProblem from "./FieldProblem";
 import { useState, useEffect } from "react";
 import { useFormContext } from "../../context/SubStepFormContext";
 import { normalizePesel } from "../../utils/peselUtils";
@@ -105,6 +109,7 @@ const GuardianForm = () => {
               placeholder="Imię"
               className="w-full px-3 py-2 border border-gray-300 rounded-md"
             />
+            <FieldProblem text={optionalName(formData.guardianFirstName)} />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Nazwisko</label>
@@ -115,6 +120,7 @@ const GuardianForm = () => {
               placeholder="Nazwisko"
               className="w-full px-3 py-2 border border-gray-300 rounded-md"
             />
+            <FieldProblem text={optionalName(formData.guardianLastName)} />
           </div>
           <div className="md:col-span-2">
             <label className="block text-sm font-medium text-gray-700 mb-1">PESEL</label>
@@ -130,6 +136,7 @@ const GuardianForm = () => {
                 formData.guardianNoPesel ? "bg-gray-100 text-gray-400" : ""
               }`}
             />
+            <FieldProblem text={!formData.guardianNoPesel && formData.guardianPesel ? cardPeselProblem(formData.guardianPesel) : ""} />
             <label className="mt-2 flex items-start gap-2 cursor-pointer">
               <input
                 type="checkbox"
@@ -279,6 +286,7 @@ const GuardianForm = () => {
                 className="flex-1 h-[42px] px-3 border border-gray-300 rounded-r-md"
               />
             </div>
+            <FieldProblem text={phonePartsProblem(phoneCode, formData.guardianPhone)} />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Adres e-mail</label>
@@ -289,6 +297,7 @@ const GuardianForm = () => {
               placeholder="email@example.com"
               className="w-full px-3 py-2 border border-gray-300 rounded-md"
             />
+            <FieldProblem text={emailProblem(formData.guardianEmail)} />
           </div>
           <div className="md:col-span-2">
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -307,10 +316,11 @@ const GuardianForm = () => {
             <input
               type="text"
               value={formData.guardianZipCode || ""}
-              onChange={(e) => update("guardianZipCode", e.target.value)}
+              onChange={(e) => update("guardianZipCode", isPoland(formData.country) ? formatPostcode(e.target.value) : e.target.value)}
               placeholder="00-000"
               className="w-full px-3 py-2 border border-gray-300 rounded-md"
             />
+            <FieldProblem text={cardPostcodeProblem(formData.guardianZipCode, formData.country)} />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Miasto</label>

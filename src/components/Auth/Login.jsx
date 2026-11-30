@@ -1,3 +1,4 @@
+import { placeAfterLogin } from "../../utils/returnAfterLogin";
 import React, { useState, useEffect } from "react";
 import { Formik, Form, Field, ErrorMessage } from "formik";
 import * as Yup from "yup";
@@ -123,7 +124,7 @@ const AuthForm = ({ isLogin = false }) => {
         if (response.data.user.role === "patient") {
           navigate("/user");
         } else {
-          navigate("/administracja");
+          navigate(placeAfterLogin(response.data.user, "/administracja"));
         }
 
         return { success: true, user: response.data.user };
@@ -207,7 +208,7 @@ const AuthForm = ({ isLogin = false }) => {
         navigate("/user");
         return;
       }
-      navigate("/administracja");
+      navigate(placeAfterLogin(response.data.user, "/administracja"));
     } catch (error) {
       toast.error(
         "Logowanie przez Google nie powiodło się: " + 
@@ -256,7 +257,7 @@ const AuthForm = ({ isLogin = false }) => {
         if (response.data.user.role === "patient") {
           navigate("/user");
         } else {
-          navigate("/administracja");
+          navigate(placeAfterLogin(response.data.user, "/administracja"));
         }
       }
     } catch (error) {
@@ -391,7 +392,7 @@ const AuthForm = ({ isLogin = false }) => {
       });
 
       localStorage.setItem("authToken", response.data.token);
-      navigate("/administracja");
+      navigate(placeAfterLogin(response.data.user, "/administracja"));
     } catch (error) {
       console.error(
         "OTP verification failed:",

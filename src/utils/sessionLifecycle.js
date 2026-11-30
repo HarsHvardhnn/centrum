@@ -1,3 +1,4 @@
+import { rememberPlace } from "./returnAfterLogin";
 import axios from "axios";
 import { clearAllListState } from "../hooks/usePersistedListState";
 import {
@@ -62,6 +63,8 @@ export async function endSession(_reason = "unknown", options = {}) {
     }
   }
 
+  // A session that ended by itself: the same person returns to this page after signing in again.
+  if (redirect && !["manual", "idle-manual", "cross-tab-logout"].includes(_reason)) rememberPlace();
   runAuthClearer();
   clearClientSession();
   if (broadcast) broadcastLogout();

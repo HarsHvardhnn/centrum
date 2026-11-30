@@ -1,7 +1,10 @@
 // components/AppointmentForm/DemographicForm.jsx
+import { emailProblem, phonePartsProblem } from "../../utils/contactRules";
+import { cardPeselProblem, factsFromPesel, optionalName } from "../../utils/patientCardRules";
+import FieldProblem from "./FieldProblem";
 import { useFormContext } from "../../context/SubStepFormContext";
 import { useState, useEffect } from "react";
-import { normalizePesel, getPeselChecksumWarning } from "../../utils/peselUtils";
+import { normalizePesel } from "../../utils/peselUtils";
 import patientService from "../../helpers/patientHelper";
 import { apiCaller } from "../../utils/axiosInstance";
 import { toast } from "sonner";
@@ -26,7 +29,7 @@ const DemographicsForm = ({
   isEditMode = false,
   currentPatientId = null,
 }) => {
-  const { formData, updateFormData } = useFormContext();
+  const { formData, updateFormData, updateMultipleFields } = useFormContext();
   const [touched, setTouched] = useState({
     fullName: false,
     govtId: false,
@@ -259,6 +262,11 @@ const DemographicsForm = ({
     } else if (name === "govtId") {
       const digitsOnly = normalizePesel(value);
       updateFormData(name, digitsOnly);
+      const facts = factsFromPesel(digitsOnly);
+      if (facts) {
+        updateMultipleFields(facts);
+        setErrors((prev) => ({ ...prev, sex: "" }));
+      }
       if (touched[name]) {
         setErrors(prev => ({
           ...prev,
@@ -310,6 +318,15 @@ const DemographicsForm = ({
     }
   };
 
+  const phoneProblemText = phonePartsProblem(currentPhoneCode, formData.mobileNumber);
+  const peselText = formData.isInternationalPatient || !formData.govtId ? "" : cardPeselProblem(formData.govtId);
+  // An older record may disagree with its own PESEL: say so and offer the correction.
+  const fromPesel = formData.isInternationalPatient ? null : factsFromPesel(formData.govtId);
+  const disagrees = fromPesel && (
+    (formData.dateOfBirth && !String(formData.dateOfBirth).startsWith(fromPesel.dateOfBirth)) ||
+    (formData.sex && formData.sex !== fromPesel.sex)
+  );
+
   // Format the date to YYYY-MM-DD for date input
   const formatDateForInput = (dateString) => {
     if (!dateString) return "";
@@ -343,9 +360,7 @@ const DemographicsForm = ({
           className={`w-full px-3 py-2 border ${touched.fullName && errors.fullName ? 'border-red-500' : 'border-gray-300'} rounded-md`}
           required
         />
-        {touched.fullName && errors.fullName && (
-          <p className="mt-1 text-sm text-red-500">{errors.fullName}</p>
-        )}
+        <FieldProblem text={optionalName(formData.fullName) || (touched.fullName ? errors.fullName : "")} />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -375,6 +390,7 @@ const DemographicsForm = ({
               </button>
             )}
           </div>
+          <FieldProblem text={emailProblem(formData.email)} />
         </div>
 
         <div>
@@ -434,11 +450,7 @@ const DemographicsForm = ({
               className={`flex-1 h-[42px] px-3 border ${touched.mobileNumber && errors.mobileNumber ? 'border-red-500' : 'border-gray-300'} rounded-r-md focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
             />
           </div>
-          {(touched.mobileNumber && errors.mobileNumber) || phoneValidationError ? (
-            <p className="mt-1 text-sm text-red-500">
-              {phoneValidationError || errors.mobileNumber}
-            </p>
-          ) : null}
+          <FieldProblem text={phoneValidationError || phoneProblemText} />
           <p className="mt-1 text-xs text-gray-500">
             <span className="inline-block mr-1 align-middle">{currentCountry.flag}</span>
             <span className="font-medium text-gray-700">{currentCountry.country}</span> - {currentCountry.maxLength} cyfr
@@ -492,15 +504,14 @@ const DemographicsForm = ({
             className={`w-full px-3 py-2 border rounded-md ${formData.isInternationalPatient ? "bg-gray-100 text-gray-500 cursor-not-allowed border-gray-300" : touched.govtId && errors.govtId ? "border-red-500" : "border-gray-300"}`}
             required={!formData.isInternationalPatient}
           />
-          {touched.govtId && errors.govtId && (
-            <p className="mt-1 text-sm text-red-500">{errors.govtId}</p>
-          )}
-          {peselCheckLoading && <p className="mt-1 text-xs text-gray-500">Sprawdzam PESEL...</p>}
-          {!formData.isInternationalPatient && formData.govtId && formData.govtId.length === 11 && getPeselChecksumWarning(formData.govtId) && (
-            <p className="mt-1 text-sm text-amber-600" role="alert">
-              {getPeselChecksumWarning(formData.govtId)}
+          <FieldProblem text={peselText || (touched.govtId ? errors.govtId : "")} />
+          {disagrees && (
+            <p className="mt-1 text-sm text-amber-700" role="alert">
+              Data urodzenia lub płeć nie zgadza się z numerem PESEL.{" "}
+              <button type="button" className="font-semibold underline" onClick={() => updateMultipleFields(fromPesel)}>Popraw według PESEL</button>
             </p>
           )}
+          {peselCheckLoading && <p className="mt-1 text-xs text-gray-500">Sprawdzam PESEL...</p>}
           {!isEditMode && !formData.isInternationalPatient && peselExists && (
             <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
               <p className="text-sm text-blue-800">Pacjent o podanym numerze PESEL już istnieje w systemie.</p>

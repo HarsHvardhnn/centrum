@@ -1451,7 +1451,7 @@ const PatientDetailsPage = () => {
             </div>
             <div className="flex items-center gap-2 mb-2">
               <User size={16} className="text-teal-500" />
-              <span className="text-sm text-gray-600">Lekarz:</span>
+              <span className="text-sm text-gray-600">{["PIEL", "POL", "FIZJO", "DIAG"].includes(appointment.doctor?.medfileRole) ? "Prowadzący:" : "Lekarz:"}</span>
               <span className="text-sm font-medium">
                 {stripDoctorTitle([appointment.doctor?.name?.first, appointment.doctor?.name?.last].filter(Boolean).join(" ") || (typeof appointment.doctor?.name === "string" ? appointment.doctor.name : "")) || "—"}
               </span>

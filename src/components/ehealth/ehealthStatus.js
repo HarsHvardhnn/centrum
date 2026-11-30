@@ -60,11 +60,13 @@ export function statusClass(status) {
 }
 
 export function canRetry(doc) {
+  if (doc?.printOnly) return false;
   return doc?.status === "failed" || doc?.status === "retry";
 }
 
 export function canCancel(doc) {
-  if (!doc?.id || doc.service === "eligibility") return false;
+  // Reception and nurses see another person's sick note only to print it.
+  if (!doc?.id || doc.service === "eligibility" || doc.printOnly) return false;
   // An e-prescription or e-referral can be cancelled only if P1 accepted it.
   if (doc.service === "prescription" || doc.service === "referral") return doc.status === "submitted" || doc.status === "issued";
   // A sick note that was only checked, or never reached ZUS, has nothing to cancel there.

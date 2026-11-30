@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { patientStepProblems } from "../../utils/patientCardRules";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useFormContext } from "../../context/SubStepFormContext";
 import { isIdentityDocumentExpired } from "../../utils/identityDocument";
 
@@ -24,7 +25,12 @@ const SubStepForm = ({
   footerCenter = null,
 }) => {
   const { formData } = useFormContext();
-  const [hasValidationErrors, setHasValidationErrors] = useState(false);
+  const [missingRequired, setHasValidationErrors] = useState(false);
+  // The record as it was opened, so that only values changed now are held back.
+  const original = useRef(null);
+  if (isEditMode && !original.current && formData.fullName) original.current = formData;
+  const problems = patientStepProblems(formData, currentSubStep, isEditMode ? original.current : null);
+  const hasValidationErrors = missingRequired || problems.length > 0;
   const subSteps = useMemo(() => Array.isArray(children) ? children : [children], [children]);
     // Extract sub-step titles from children if not provided
   useEffect(() => {
@@ -83,6 +89,13 @@ const SubStepForm = ({
         <div className="sub-step-content">
           {subSteps[currentSubStep]}
         </div>
+
+        {problems.length > 0 && (
+          <div role="alert" className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            Popraw dane, aby przejść dalej:
+            <ul className="mt-1 list-disc pl-5">{problems.map((row) => <li key={row}>{row}</li>)}</ul>
+          </div>
+        )}
 
         {/* Show navigation buttons only if hideButtons is false */}
         {!hideButtons && (

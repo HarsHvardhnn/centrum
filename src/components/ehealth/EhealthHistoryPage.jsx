@@ -135,7 +135,7 @@ const EhealthHistoryPage = () => {
         <div>
           <h1 className="text-2xl font-bold text-teal-700 mb-1">Historia e-Zdrowie</h1>
           <p className="text-sm text-gray-500">
-            {isAdmin ? "Dokumenty P1 wszystkich lekarzy." : "Twoje dokumenty P1 oraz dokumenty udostępnione Ci przez innych lekarzy."}
+            {user?.role === "receptionist" ? "Wystawione e-ZLA – do wydruku dla pacjenta i pracodawcy." : isAdmin ? "Dokumenty P1 wszystkich lekarzy." : "Twoje dokumenty P1 oraz dokumenty udostępnione Ci przez innych lekarzy."}
           </p>
         </div>
         {isAdmin && (
@@ -329,10 +329,12 @@ const EhealthHistoryPage = () => {
                             Podgląd PDF
                           </button>
                         )}
-                        <button type="button" className="text-teal-700 hover:underline" onClick={() => { ehealthHelper.logDocumentAction(row.id, "details"); setDetailsDoc(row); }}>
-                          Szczegóły techniczne
-                        </button>
-                        {row.visitId ? (
+                        {!row.printOnly && (
+                          <button type="button" className="text-teal-700 hover:underline" onClick={() => { ehealthHelper.logDocumentAction(row.id, "details"); setDetailsDoc(row); }}>
+                            Szczegóły techniczne
+                          </button>
+                        )}
+                        {row.visitId && !row.printOnly ? (
                           <Link
                             onClick={() => ehealthHelper.logDocumentAction(row.id, "open_visit")}
                             className="text-teal-700 hover:underline"
@@ -347,7 +349,7 @@ const EhealthHistoryPage = () => {
                     </td>
                     <td className="p-3">
                       <div className="flex flex-wrap gap-1">
-                        {row.service !== "eligibility" && row.visitId && row.patientId && (
+                        {row.service !== "eligibility" && !row.printOnly && row.visitId && row.patientId && (
                           <button type="button" className="px-2 py-1 text-xs border rounded" onClick={() => setCopy(row)}>
                             Kopiuj jako szkic
                           </button>

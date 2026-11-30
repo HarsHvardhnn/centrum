@@ -1,3 +1,7 @@
+import useEhealthDraft from "../../hooks/useEhealthDraft";
+import DraftNotice from "./DraftNotice";
+import useNurseProfile from "../../hooks/useNurseProfile";
+import NurseOrderFields, { emptyNurseOrder, nurseOrderProblem, nursePayload } from "./NurseOrderFields";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pill, X, Plus, ShieldCheck, Eye, Printer, Mail, Smartphone, Copy, ChevronDown, ChevronUp, AlertTriangle, Info, History, Trash2, FileText } from "lucide-react";
 import { toast } from "sonner";
@@ -681,7 +685,7 @@ function reviewTabs(header, tabs, patient) {
 
 export default function EPrescriptionIssueModal({
   open,
-  onClose,
+  onClose: closeWindow,
   visitId,
   patientId,
   patient,
@@ -715,6 +719,9 @@ export default function EPrescriptionIssueModal({
       return { ...tab, items: nextItems };
     }));
   };
+  const nurseProfile = useNurseProfile();
+  const nurse = Boolean(nurseProfile?.nurse);
+  const [nurseOrder, setNurseOrder] = useState(emptyNurseOrder);
   const [query, setQuery] = useState("");
   const [catalog, setCatalog] = useState([]);
   const [historyDrugs, setHistoryDrugs] = useState([]);
@@ -753,7 +760,7 @@ export default function EPrescriptionIssueModal({
     const timer = setTimeout(async () => {
       try {
         setSearching(true);
-        const res = await ehealthHelper.searchDrugs(term, "", header.form === "Rpw" ? "Rpw" : "");
+        const res = await ehealthHelper.searchDrugs(term, "", header.form === "Rpw" ? "Rpw" : "", nurse ? nurseOrder.mode : "");
         if (!cancelled) setCatalog(res?.data || []);
       } catch (err) {
         if (!cancelled) {
@@ -768,9 +775,41 @@ export default function EPrescriptionIssueModal({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, open, header.form]);
+  }, [query, open, header.form, nurse, nurseOrder.mode]);
 
-  const checks = useMemo(() => reviewTabs(header, tabs, details), [header, tabs, details]);
+  // The unsent prescription is kept on the server; a copy made on purpose ("Powiel") is not overwritten by it.
+  const draft = useEhealthDraft({
+    service: "prescription",
+    visitId,
+    enabled: Boolean(open) && !initialPayload && !issued.length,
+    dirty: tabs.some((tab) => tab.items.length) || Boolean(header.entitlement),
+    data: { header, tabs, activeTabId, details, nurseOrder },
+    restore: (saved) => {
+      if (saved.header) setHeader(saved.header);
+      if (saved.tabs?.length) setTabs(saved.tabs);
+      if (saved.activeTabId) setActiveTabId(saved.activeTabId);
+      if (saved.details) setDetails(saved.details);
+      if (saved.nurseOrder) setNurseOrder(saved.nurseOrder);
+    },
+  });
+  const onClose = () => {
+    draft.discard();
+    closeWindow?.();
+  };
+  const startOver = () => {
+    draft.discard();
+    setHeader({ form: "", kind: "ZW", examMode: "", entitlement: "", entitlementDocument: "" });
+    setTabs([{ id: "rx-1", title: "e-Recepta #1", form: "", kind: "ZW", examMode: "", items: [] }]);
+    setActiveTabId("rx-1");
+    setDetails(normalizePatient(patient));
+    setNurseOrder(emptyNurseOrder);
+  };
+
+  const checks = useMemo(() => {
+    const result = reviewTabs(header, tabs, details);
+    const missing = nurse ? nurseOrderProblem(nurseOrder) : "";
+    return missing ? { ...result, blocking: [...result.blocking, missing] } : result;
+  }, [header, tabs, details, nurse, nurseOrder]);
   const packages = useMemo(
     () => tabs.flatMap((tab) => buildPackages(tab.items, tab.form).map((pack) => ({ ...pack, title: tab.title }))),
     [tabs],
@@ -828,6 +867,10 @@ export default function EPrescriptionIssueModal({
   const patchItem = (key, patch) => setItems((prev) => prev.map((item) => (item.key === key ? { ...item, ...patch } : item)));
 
   const addDrug = (drug) => {
+    if (drug.nurseProblem) {
+      toast.error(drug.nurseProblem);
+      return;
+    }
     if (!header.form) {
       toast.error("Najpierw wybierz typ recepty. Dopiero wtedy można dodać lek.");
       return;
@@ -1007,6 +1050,7 @@ export default function EPrescriptionIssueModal({
         signConfirmed: true,
         patientForDocument: patientForDocument(details),
         items: pack.items.map((item) => mapPayloadItem(item, pack.form)),
+        ...(nurse ? nursePayload(nurseOrder) : {}),
       };
       try {
         const res = await ehealthHelper.submitPrescription({ visitId, patientId, payload });
@@ -1020,6 +1064,8 @@ export default function EPrescriptionIssueModal({
     if (!rows.some((row) => row.result?.id)) {
       throw new Error(rows.find((row) => row.error)?.error || "Wystawianie nieudane");
     }
+    // Sent: nothing is left to restore.
+    draft.discard();
     onDocumentsChanged?.();
     setIssued(rows);
     const failed = rows.filter((row) => row.error || row.result?.status === "failed");
@@ -1066,6 +1112,7 @@ export default function EPrescriptionIssueModal({
         </div>
 
         <IssueSummaryBar destination="P1" patientName={details?.name} pesel={details?.pesel} birthDate={details?.birthDate} address={details?.address || "brak adresu"} doctorName={patient?.doctorName} pwz={patient?.pwz} patientId={patientId} visitId={visitId} issued={issued.length > 0} issuedCellId={issued.find((row) => row.result)?.result.payload?.cellId} />
+        {!issued.length && <DraftNotice at={draft.restoredAt} onStartOver={startOver} />}
 
         {issued.length ? (
           <IssuedBatch
@@ -1085,6 +1132,7 @@ export default function EPrescriptionIssueModal({
         ) : (
           <div className="flex-1 flex flex-col lg:flex-row overflow-hidden bg-slate-100/70">
             <aside className="w-full lg:w-[340px] shrink-0 border-r border-slate-200 bg-white p-3.5 overflow-y-auto space-y-3 text-xs">
+              {nurse && <NurseOrderFields profile={nurseProfile} value={nurseOrder} onChange={setNurseOrder} />}
               <IssuePatientCard patient={details} patientId={patientId} onChange={setDetails} onSavedToRecord={onPatientSaved} />
               <section className="border border-slate-200 rounded-xl p-4 space-y-2">
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Ubezpieczenie i uprawnienia</div>
@@ -1145,9 +1193,9 @@ export default function EPrescriptionIssueModal({
                   <select value={header.form} onChange={(e) => setActiveForm(e.target.value)} aria-label="Typ recepty" className="p-2 border border-slate-300 rounded-lg text-sm bg-white">
                     <option value="">Wybierz typ recepty</option>
                     <option value="Rp">Rp — do 5 leków</option>
-                    <option value="Rpw">Rpw — 1 lek odurzający / psychotropowy</option>
-                    <option value="Rpz">Rpz — 1 pozycja</option>
-                    <option value="recipe">Receptura — opis słowny</option>
+                    {!nurse && <option value="Rpw">Rpw — 1 lek odurzający / psychotropowy</option>}
+                    {!nurse && <option value="Rpz">Rpz — 1 pozycja</option>}
+                    {!nurse && <option value="recipe">Receptura — opis słowny</option>}
                   </select>
                   <select value={header.kind} onChange={(e) => setActiveKind(e.target.value)} aria-label="Kontekst recepty" className="p-2 border border-slate-300 rounded-lg text-sm bg-white">
                     <option value="ZW">Zwykła</option>
@@ -1962,7 +2010,8 @@ function DrugList({ title, drugs, onAdd }) {
     <div className="space-y-1">
       <p className="text-[11px] font-semibold text-slate-500">{title}</p>
       {drugs.map((drug) => (
-        <button key={`${title}-${drug.ean || drug.name}`} type="button" onClick={() => onAdd(drug)} className="w-full text-left bg-white border border-slate-200 rounded-lg px-3 py-2 hover:border-[#0D5C46]">
+        <button key={`${title}-${drug.ean || drug.name}`} type="button" onClick={() => onAdd(drug)} title={drug.nurseProblem || ""} className={`w-full text-left border rounded-lg px-3 py-2 ${drug.nurseProblem ? "bg-slate-50 border-slate-200 opacity-60" : "bg-white border-slate-200 hover:border-[#0D5C46]"}`}>
+          {drug.nurseProblem ? <span className="block text-[11px] font-semibold text-amber-800">Niedostępny dla pielęgniarki w tym trybie</span> : null}
           <div className="text-sm font-medium flex items-center gap-2">
             <span>{drug.name}</span>
             {drug.strength && <span className="text-xs font-bold text-[#0D5C46]">{drug.strength}</span>}

@@ -279,6 +279,8 @@ export default function AddDoctorForm({ isOpen, onClose, onAddDoctor, initialDat
             cellIds: initialData?.cellIds || [],
             defaultCellId: initialData?.defaultCellId || "",
             prescribingRights: initialData?.prescribingRights || (isDoctorRole(defaultRole || "LEK") ? "independent" : "none"),
+            nurseEducation: initialData?.nurseEducation || "",
+            nurseCourse: !!initialData?.nurseCourse,
             homeStreet: initialData?.residentialAddress?.street || "",
             homeHouseNumber: initialData?.residentialAddress?.houseNumber || "",
             homeUnitId: initialData?.residentialAddress?.unitId || "",
@@ -303,7 +305,11 @@ export default function AddDoctorForm({ isOpen, onClose, onAddDoctor, initialDat
               };
               
               submitValues.medfileQualifications = values.medfileQualifications || [];
-              if (!isDoctorRole(values.medfileRole) && values.prescribingRights === "none") { submitValues.issuesEDocuments = false; submitValues.paAllowed = false; }
+              if (!isDoctorRole(values.medfileRole) && values.prescribingRights === "none") {
+                submitValues.paAllowed = false;
+                // A nurse with recorded education may still refer for tests.
+                if (!(values.medfileRole === "PIEL" && values.nurseEducation)) submitValues.issuesEDocuments = false;
+              }
               submitValues.residentialAddress = {
                 street: values.homeStreet, houseNumber: values.homeHouseNumber, unitId: values.homeUnitId,
                 city: values.homeCity, postalCode: values.homePostalCode,
@@ -321,7 +327,7 @@ export default function AddDoctorForm({ isOpen, onClose, onAddDoctor, initialDat
               }
               // Edit mode: never overwrite P1 data with blanks if it could not be loaded first
               if (isEditMode && !practitionerLoadedRef.current) {
-                ["pesel", "secondName", "medfileRole", "medfileQualifications", "practitionerAddress", "residentialAddress", "noSpecialization", "issuesEDocuments", "prescribingRights", "cellIds", "defaultCellId", "paAllowed"].forEach((k) => delete submitValues[k]);
+                ["pesel", "secondName", "medfileRole", "medfileQualifications", "practitionerAddress", "residentialAddress", "noSpecialization", "issuesEDocuments", "prescribingRights", "nurseEducation", "nurseCourse", "cellIds", "defaultCellId", "paAllowed"].forEach((k) => delete submitValues[k]);
               }
               ["homeStreet", "homeHouseNumber", "homeUnitId", "homeCity", "homePostalCode"].forEach((k) => delete submitValues[k]);
               ["addrStreet", "addrHouseNumber", "addrUnitId", "addrCity", "addrPostalCode"].forEach((k) => delete submitValues[k]);
@@ -368,6 +374,8 @@ export default function AddDoctorForm({ isOpen, onClose, onAddDoctor, initialDat
                 setFieldValue("noSpecialization", !!row.noSpecialization);
                 setFieldValue("issuesEDocuments", !!row.issuesEDocuments);
                 setFieldValue("prescribingRights", row.prescribingRights || "independent");
+                setFieldValue("nurseEducation", row.nurseEducation || "");
+                setFieldValue("nurseCourse", !!row.nurseCourse);
                 setFieldValue("paAllowed", !!row.paAllowed);
                 setFieldValue("cellIds", row.cellIds || []);
                 setFieldValue("defaultCellId", row.defaultCellId || "");
@@ -410,10 +418,11 @@ export default function AddDoctorForm({ isOpen, onClose, onAddDoctor, initialDat
               {(() => {
                 const doctorLike = isDoctorRole(values.medfileRole);
                 const rights = doctorLike ? "independent" : values.prescribingRights;
-                const issues = !!values.issuesEDocuments && (doctorLike || rights !== "none");
+                const isNurse = values.medfileRole === "PIEL";
+                const issues = !!values.issuesEDocuments && (doctorLike || rights !== "none" || (isNurse && !!values.nurseEducation));
                 const parts = [];
-                if (issues && rights !== "none") parts.push(rights === "on-order" ? "e-recepty (na zlecenie lekarza)" : "e-recepty");
-                if (issues) parts.push("e-skierowania");
+                if (issues && rights !== "none") parts.push(rights === "on-order" ? "e-recepty (na zlecenie lekarza)" : isNurse ? "e-recepty (leki z wykazu i na zlecenie lekarza)" : "e-recepty");
+                if (issues && (!isNurse || values.nurseEducation)) parts.push(isNurse ? "e-skierowania na badania diagnostyczne z wykazu" : "e-skierowania");
                 if (issues && doctorLike) parts.push("e-ZLA");
                 if (values.paAllowed && rights !== "none") parts.push("recepty dla siebie i rodziny");
                 return (
@@ -635,12 +644,28 @@ export default function AddDoctorForm({ isOpen, onClose, onAddDoctor, initialDat
                       <p className="text-xs text-gray-500 mt-1">Wymagane m.in. dla e-skierowań. Nazwa uzupełnia się z listy.</p>
                     </div>
                     <div>
+                      {values.medfileRole === "PIEL" && (
+                        <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <label className="block text-xs font-medium text-gray-700">Wykształcenie pielęgniarskie / położnicze
+                            <Field as="select" name="nurseEducation" className="mt-1 w-full p-2 border border-gray-300 rounded-md text-sm" onChange={(e) => { setFieldValue("nurseEducation", e.target.value); setFieldValue("prescribingRights", "none"); }}>
+                              <option value="">Brak studiów (bez uprawnień do e-dokumentów)</option>
+                              <option value="bachelor">Studia I stopnia (licencjat)</option>
+                              <option value="master">Studia II stopnia (magister)</option>
+                              <option value="specialist">Tytuł specjalisty</option>
+                            </Field>
+                          </label>
+                          <label className="flex items-start gap-2 pt-5 text-xs text-gray-700">
+                            <input type="checkbox" className="mt-0.5" checked={!!values.nurseCourse} onChange={(e) => { setFieldValue("nurseCourse", e.target.checked); if (!e.target.checked) setFieldValue("prescribingRights", "none"); }} />
+                            Kurs specjalistyczny „ordynowanie leków i wypisywanie recept” (lub wiedza z tego zakresu ze studiów / specjalizacji)
+                          </label>
+                        </div>
+                      )}
                       <p className="block text-xs font-medium text-gray-700 mb-1">Uprawnienia do wystawiania recept</p>
                       {values.medfileRole === "PIEL" ? (
                         <Field as="select" name="prescribingRights" className="w-full p-2 border border-gray-300 rounded-md" onChange={(e) => { setFieldValue("prescribingRights", e.target.value); if (e.target.value === "none") { setFieldValue("issuesEDocuments", false); setFieldValue("paAllowed", false); } }}>
                           <option value="none">Brak</option>
-                          <option value="on-order">Tylko na zlecenie lekarza (kontynuacja leczenia)</option>
-                          <option value="independent">Samodzielnie i na zlecenie lekarza</option>
+                          <option value="on-order" disabled={!(values.nurseEducation && values.nurseCourse)}>Tylko na zlecenie lekarza (kontynuacja leczenia) – licencjat lub wyżej + kurs</option>
+                          <option value="independent" disabled={!(["master", "specialist"].includes(values.nurseEducation) && values.nurseCourse)}>Samodzielnie (leki z wykazu) i na zlecenie lekarza – magister lub specjalista + kurs</option>
                         </Field>
                       ) : (
                         <p className="text-sm text-gray-700">
@@ -651,10 +676,10 @@ export default function AddDoctorForm({ isOpen, onClose, onAddDoctor, initialDat
                     {values.medfileRole !== "FIZJO" && (
                     <>
                     <label className="flex items-start gap-2 text-sm text-gray-800">
-                      <input type="checkbox" className="mt-1" checked={values.issuesEDocuments && !(!isDoctorRole(values.medfileRole) && values.prescribingRights === "none")} disabled={!isDoctorRole(values.medfileRole) && values.prescribingRights === "none"} onChange={(e) => setFieldValue("issuesEDocuments", e.target.checked)} />
+                      <input type="checkbox" className="mt-1" checked={values.issuesEDocuments && !(!isDoctorRole(values.medfileRole) && values.prescribingRights === "none" && !(values.medfileRole === "PIEL" && values.nurseEducation))} disabled={!isDoctorRole(values.medfileRole) && values.prescribingRights === "none" && !(values.medfileRole === "PIEL" && values.nurseEducation)} onChange={(e) => setFieldValue("issuesEDocuments", e.target.checked)} />
                       <span>
                         <span className="font-medium">Wystawia e-dokumenty</span>
-                        {!isDoctorRole(values.medfileRole) && values.prescribingRights === "none" && (
+                        {!isDoctorRole(values.medfileRole) && values.prescribingRights === "none" && !(values.medfileRole === "PIEL" && values.nurseEducation) && (
                           <span className="block text-xs text-amber-700">Niedostępne: przy uprawnieniach do recept „Brak” ta osoba nie wystawia e-dokumentów. Zmień uprawnienia powyżej.</span>
                         )}
                         <span className="block text-xs text-gray-500">Włącz, gdy lekarz wystawia e-recepty, e-skierowania lub e-ZLA. Wtedy PESEL, PWZ i specjalizacja są wymagane. Certyfikat ZUS lekarz dodaje w swoich ustawieniach.</span>
