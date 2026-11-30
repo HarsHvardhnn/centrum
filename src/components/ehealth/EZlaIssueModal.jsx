@@ -112,6 +112,8 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
     reset();
     setDetails(normalizePatient(patient));
     setForm({ ...emptyForm, ...parseAddress(patient), startDate: facts.examDate, endDate: "" });
+    // The employers already read from ZUS go back onto the empty form.
+    if (zusCache.current[emptyForm.institution]) applyZus(zusCache.current[emptyForm.institution], emptyForm.institution);
   };
 
   const pesel = String(details?.pesel || "").replace(/\D/g, "");
