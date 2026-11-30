@@ -116,6 +116,7 @@ const EhealthIntegrationsPage = () => {
   const [facilityWssStatus, setFacilityWssStatus] = useState("missing");
   const [ewusMfaConfigured, setEwusMfaConfigured] = useState(false);
   const [liveSendEnabled, setLiveSendEnabled] = useState(false);
+  const [smsTestNumber, setSmsTestNumber] = useState("");
   const [lastConnectionTest, setLastConnectionTest] = useState(null);
   const [runtimeProvider, setRuntimeProvider] = useState(""); // empty until the settings have loaded
   const [licenseCaps, setLicenseCaps] = useState({
@@ -191,6 +192,7 @@ const EhealthIntegrationsPage = () => {
       setCertInfo({ tls: d.facilityCertInfo?.tls || null, wss: d.facilityCertInfo?.wss || null });
       setEwusMfaConfigured(Boolean(d.ewusMfaConfigured));
       setLiveSendEnabled(Boolean(d.liveSendEnabled));
+      setSmsTestNumber(d.smsTestNumber || "");
       setLastConnectionTest(d.lastConnectionTest || null);
       setRuntimeProvider(d.runtimeProvider || "");
       setLicenseCaps({
@@ -244,6 +246,7 @@ const EhealthIntegrationsPage = () => {
         facilityWssStatus,
         ewusMfaConfigured,
         liveSendEnabled,
+        smsTestNumber,
         test: {
           integratorUuid: test.integratorUuid,
           organizationUuid: test.organizationUuid,
@@ -265,6 +268,7 @@ const EhealthIntegrationsPage = () => {
         throw new Error(res?.error?.message || "Save failed");
       }
       toast.success("Ustawienia zapisane");
+      setSmsTestNumber(res.data.smsTestNumber || "");
       setTest((prev) => ({ ...prev, secret: "", hasSecret: res.data.test?.hasSecret, secretMasked: res.data.test?.secretMasked }));
       setProduction((prev) => ({
         ...prev,
@@ -281,7 +285,7 @@ const EhealthIntegrationsPage = () => {
         .catch(() => {});
     } catch (err) {
       console.error(err);
-      toast.error("Nie udało się zapisać ustawień");
+      toast.error(err?.response?.data?.error?.message || "Nie udało się zapisać ustawień");
     } finally {
       hideLoader();
     }
@@ -552,6 +556,21 @@ const EhealthIntegrationsPage = () => {
             </div>
             <p className="mt-1 text-xs text-gray-500">
               Domyślnie „Tylko sprawdzanie”: dokument jest weryfikowany, ale nic nie trafia do pacjenta. Zmiana zapisuje się przyciskiem „Zapisz”.
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor="sms-test-number" className="block text-sm font-medium text-gray-700 mb-1">Numer testowy SMS</label>
+            <input
+              id="sms-test-number"
+              type="tel"
+              value={smsTestNumber}
+              onChange={(e) => setSmsTestNumber(e.target.value.replace(/[^\d+ ]/g, ""))}
+              placeholder="np. +48600123456"
+              className="w-full max-w-xs rounded-lg border border-gray-300 px-3 py-2 text-sm"
+            />
+            <p className="mt-1 text-xs text-gray-500">
+              W środowisku testowym i w trybie „Tylko sprawdzanie” każdy SMS o e-dokumencie trafia <strong>tylko na ten numer</strong>, nigdy do pacjenta. Bez niego SMS nie jest wysyłany. Na produkcji („Wystawianie na żywo”) SMS idzie na numer z kartoteki pacjenta. Zmiana zapisuje się przyciskiem „Zapisz”.
             </p>
           </div>
 

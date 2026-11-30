@@ -397,17 +397,17 @@ const EReferralIssueModal = ({
           {!accepted && result.status !== "cancelled" && <p className="text-sm text-amber-900">{result.error?.message || "Kod dostępu pojawi się dopiero po przyjęciu dokumentu przez P1."}</p>}
           {result.error?.eventId && <p className="mt-3 text-[10px] text-slate-500">Numer zdarzenia: {result.error.eventId}</p>}
         </div>
-        <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-4">
+        <div className="mx-auto grid w-full max-w-2xl grid-flow-row items-start justify-center gap-2 sm:auto-cols-fr sm:grid-flow-col">
           {accepted && (
             <>
-              <PatientSms documentId={result.id} refreshKey={result.status} showReason className="w-full py-2 border rounded-xl font-bold inline-flex items-center justify-center gap-1.5" />
+              <PatientSms block documentId={result.id} refreshKey={result.status} showReason className="h-11 w-full border rounded-xl font-bold inline-flex items-center justify-center gap-1.5" />
             </>
           )}
           {canPrint(result) && (
-            <button type="button" onClick={() => ehealthHelper.previewDocument("referral", result.id).catch((err) => toast.error(err.message))} className="py-2 border rounded-xl font-bold">Podgląd / wydruk</button>
+            <button type="button" onClick={() => ehealthHelper.previewDocument("referral", result.id).catch((err) => toast.error(err.message))} className="h-11 w-full border rounded-xl font-bold">Podgląd / wydruk</button>
           )}
           {canCancel(result) && (
-            <button type="button" onClick={() => askCancel(result)} className="py-2 border border-rose-200 text-rose-700 rounded-xl font-bold">Anuluj e-skierowanie</button>
+            <button type="button" onClick={() => askCancel(result)} className="h-11 w-full border border-rose-200 text-rose-700 rounded-xl font-bold">Anuluj e-skierowanie</button>
           )}
         </div>
         {accepted && !phone && <p className="text-center text-slate-500">Brak telefonu pacjenta – uzupełnij go przez „Popraw dane”, aby wysłać kod SMS-em.</p>}

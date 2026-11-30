@@ -147,7 +147,7 @@ export default function PatientSms({ documentId, className = "", iconSize = 14, 
     <span className={`${block ? "flex w-full" : "inline-flex"} flex-col items-stretch gap-1`}>
       <span title={reason} className="inline-flex flex-col">
         <button type="button" disabled={!state?.available} onClick={(e) => { e.stopPropagation(); setOpen(true); }} className={`${className} disabled:cursor-not-allowed disabled:opacity-40`}>
-          <Smartphone size={iconSize} /> Wyślij SMS
+          <Smartphone size={iconSize} /> {state?.last ? "Wyślij SMS ponownie" : "Wyślij SMS"}
         </button>
       </span>
       {showReason && state && !state.available && <span className="text-[11px] font-normal text-amber-800">{state.reason}</span>}

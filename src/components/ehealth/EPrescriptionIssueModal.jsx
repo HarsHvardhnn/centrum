@@ -2335,10 +2335,10 @@ function IssuedBatch({ rows, patient, onCancelled, onClose, onAnother, onFix }) 
             {usable.length > 0 && <p className="text-xs text-slate-500 text-center">W aptece wystarczy kod oraz PESEL{patient?.pesel ? ` (${patient.pesel})` : ""}.</p>}
             {selected?.result?.id && !selectedRejected && selected.result.status !== "cancelled" && (
               <div className="space-y-2">
-                <PatientSms block documentId={selected.result.id} refreshKey={selected.result.status} iconSize={16} showReason className="h-14 w-full rounded-xl bg-blue-50 text-blue-800 border border-blue-100 font-semibold text-xs inline-flex flex-col items-center justify-center gap-1" />
-                <button type="button" onClick={() => printOne(selected.result.id)} className="w-full h-12 rounded-xl bg-[#0D5C46] text-white font-bold text-sm inline-flex items-center justify-center gap-2"><Printer size={16} /> Wydrukuj informację dla pacjenta</button>
-                <button type="button" onClick={() => ehealthHelper.previewDocument("prescription", selected.result.id).catch((err) => toast.error(err.message))} className="w-full h-10 rounded-xl border border-slate-300 text-sm font-semibold inline-flex items-center justify-center gap-2"><FileText size={16} /> Otwórz PDF w nowym oknie</button>
-                <button type="button" onClick={() => setCancelFor(selected)} className="w-full py-2.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-sm font-semibold inline-flex items-center justify-center gap-2"><Trash2 size={16} /> Anuluj tę receptę</button>
+                <PatientSms block documentId={selected.result.id} refreshKey={selected.result.status} iconSize={16} showReason className="h-11 w-full rounded-xl bg-blue-50 text-blue-800 border border-blue-100 font-semibold text-sm inline-flex items-center justify-center gap-2" />
+                <button type="button" onClick={() => printOne(selected.result.id)} className="w-full h-11 rounded-xl bg-[#0D5C46] text-white font-bold text-sm inline-flex items-center justify-center gap-2"><Printer size={16} /> Wydrukuj informację dla pacjenta</button>
+                <button type="button" onClick={() => ehealthHelper.previewDocument("prescription", selected.result.id).catch((err) => toast.error(err.message))} className="w-full h-11 rounded-xl border border-slate-300 text-sm font-semibold inline-flex items-center justify-center gap-2"><FileText size={16} /> Otwórz PDF w nowym oknie</button>
+                <button type="button" onClick={() => setCancelFor(selected)} className="w-full h-11 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-sm font-semibold inline-flex items-center justify-center gap-2"><Trash2 size={16} /> Anuluj tę receptę</button>
               </div>
             )}
           </section>
