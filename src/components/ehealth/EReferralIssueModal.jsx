@@ -77,6 +77,8 @@ const EReferralIssueModal = ({
   const [procHits, setProcHits] = useState([]);
   const [procIndex, setProcIndex] = useState(-1);
   const [procQuery, setProcQuery] = useState("");
+  // Answers arrive out of order: only the one for the latest keystroke is shown.
+  const latestSearch = useRef(0);
   const [errors, setErrors] = useState([]);
   const [missing, setMissing] = useState({});
   const [checked, setChecked] = useState("");
@@ -193,6 +195,7 @@ const EReferralIssueModal = ({
   };
 
   const searchProcedure = async (index, value) => {
+    const mine = (latestSearch.current += 1);
     const next = procedures.slice();
     next[index] = value;
     set({ procedures: next });
@@ -202,7 +205,10 @@ const EReferralIssueModal = ({
       return;
     }
     setProcIndex(index);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    if (latestSearch.current !== mine) return;
     const rows = await appointmentHelper.searchIcd9(value.trim()).catch(() => []);
+    if (latestSearch.current !== mine) return;
     setProcHits(Array.isArray(rows) ? rows : []);
     setProcQuery(value.trim());
   };
