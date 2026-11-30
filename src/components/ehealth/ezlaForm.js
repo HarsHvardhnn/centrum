@@ -1,4 +1,5 @@
 import { icdRoot } from "./visitIcd";
+import { validNip, validPesel } from "../../utils/contactRules";
 import {
   OLD_RELATIONSHIPS, RELATIONSHIPS, addDays, careBirthProblem, hospitalProblem, periodProblem, polishDay, relationshipProblem, startProblem,
 } from "./ezlaRules";
@@ -78,6 +79,13 @@ export const payerRow = (p, i) => ({
 
 export const selectedPayers = (form) => form.payers.filter((p) => form.selectedPayerIds.includes(p.id));
 
+/** What is wrong with a payer's identifier, or "". The server checks the same. */
+export function payerProblem(payer) {
+  if (payer.type === "1" && !validNip(payer.identifier)) return `NIP płatnika „${payer.company || payer.name}” jest nieprawidłowy (zła suma kontrolna).`;
+  if (payer.type === "2" && !validPesel(payer.identifier)) return `PESEL płatnika „${payer.company || payer.name}” jest nieprawidłowy (zła suma kontrolna).`;
+  return "";
+}
+
 /** The form filled from an earlier certificate ("Powiel"): never its series, number or end date. */
 export function formFromPayload(payload, fallback) {
   const p = payload || {};
@@ -155,7 +163,10 @@ export function validate(form, { patient, examDate, today, psychiatrist }) {
   if (!form.city.trim()) add("city", "Wpisz miejscowość pobytu.");
   if (!form.street.trim()) add("street", "Wpisz ulicę pobytu.");
   if (!form.houseNumber.trim()) add("houseNumber", "Wpisz numer domu.");
-  if (payersAllowed(form.institution) && !selectedPayers(form).length) add("payers", "Wybierz płatnika składek.");
+  if (payersAllowed(form.institution)) {
+    if (!selectedPayers(form).length) add("payers", "Wybierz płatnika składek.");
+    add("payers", selectedPayers(form).map(payerProblem).find(Boolean));
+  }
   if (form.isCare) {
     add("relationship", relationshipProblem(form.relationship));
     add("familyBirth", careBirthProblem({ relationship: form.relationship, birth: form.familyBirth, from: form.startDate, today }));
@@ -163,10 +174,10 @@ export function validate(form, { patient, examDate, today, psychiatrist }) {
   const period = periodProblem({ from: form.startDate, to: form.endDate });
   if (period) add(form.startDate && form.endDate ? "endDate" : "startDate", period);
   const start = startProblem({
-    from: form.startDate, icd: root, examDate, today, reasonInPast: form.reasonInPast,
+    from: form.startDate, icd: root, examDate,
     psychiatrist, psychiatristConfirmed: form.psychiatristConfirmed,
   });
-  if (start) add(/uzasadnienie/.test(start) ? "reasonInPast" : /Potwierdź/.test(start) ? "psychiatrist" : "startDate", start);
+  if (start) add(/Potwierdź/.test(start) ? "psychiatrist" : "startDate", start);
   if (form.isHospital) add("hospital", hospitalProblem({ from: form.startDate, to: form.endDate, hospitalFrom: form.hospitalStart, hospitalTo: form.hospitalEnd }));
   if (!/^[A-Z][0-9]{2}$/.test(root)) add("icd10", "Wybierz kod ICD-10. Do ZUS trafia człon główny, bez części po kropce.");
   if (form.letters.includes("B") && malePatient(patient)) add("letters", "Kod B dotyczy ciąży i nie może być zaznaczony u mężczyzny.");

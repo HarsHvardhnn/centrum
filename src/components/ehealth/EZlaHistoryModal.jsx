@@ -117,7 +117,7 @@ export default function EZlaHistoryModal({ patientName, pesel, clinic, zus, erro
         </div>
         <div className="flex flex-wrap items-center gap-1.5 border-b bg-slate-50 px-4 py-2">
           {FILTERS.map(([id, label, test]) => (
-            <button key={id} type="button" onClick={() => setFilter(id)} className={chip(filter === id)}>{label} ({byOrigin.filter(test).length})</button>
+            <button key={id} type="button" onClick={() => setFilter(id)} className={chip(filter === id)}>{label} ({busy ? "…" : byOrigin.filter(test).length})</button>
           ))}
           <select value={origin} onChange={(e) => setOrigin(e.target.value)} className="ml-auto rounded-lg border border-slate-300 px-2 py-1 text-xs">
             <option value="all">Wszystkie placówki</option>

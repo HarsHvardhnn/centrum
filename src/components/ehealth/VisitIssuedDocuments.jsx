@@ -27,6 +27,13 @@ function statusView(status, service) {
   return { label: status || "—", className: "bg-gray-100 text-gray-600" };
 }
 
+/** Only checked, never sent: not a document of the patient. */
+const isAttempt = (row) => row.status === "draft" || Boolean(row.payload?.sandboxOnly);
+
+const needsPrintout = (row) =>
+  row.service === "ezla" && ["submitted", "issued"].includes(row.status) && !isAttempt(row)
+  && (row.payload?.doNotSend || (row.payload?.payers || []).some((p) => p.hasPue === false));
+
 function summaryOf(row) {
   const payload = row.payload || {};
   if (row.service === "prescription") {
@@ -52,8 +59,8 @@ function summaryOf(row) {
       number && `Nr ${number}`,
       period && `niezdolność do pracy ${period}`,
       payload.icd10 && `ICD-10 ${payload.icd10}`,
-      payload.payers?.[0]?.name,
-      issued && `wystawiono ${issued}`,
+      payload.payers?.map((p) => p.name).filter(Boolean).join(", "),
+      issued && `${isAttempt(row) ? "sprawdzono" : row.status === "failed" ? "próba" : "wystawiono"} ${issued}`,
     ].filter(Boolean).join(" · ");
   }
   return "";
@@ -126,10 +133,13 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, pat
   if (!rows.length) {
     return <p className="text-xs text-gray-400">Brak dokumentów tej wizyty.</p>;
   }
+  const documents = rows.filter((row) => !isAttempt(row));
+  const attempts = rows.filter(isAttempt);
 
   return (
+    <>
     <ul className="space-y-2">
-      {rows.map((row, index) => {
+      {documents.map((row, index) => {
         const badge = statusView(row.status, row.service);
         const code = accessCodeOf(row);
         const summary = summaryOf(row);
@@ -148,6 +158,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, pat
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-semibold text-gray-900">{titleOf(service, index)}</span>
                   <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${badge.className}`}>{badge.label}</span>
+                  {needsPrintout(row) && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Wymagany wydruk</span>}
                   {code && <span className="text-xs text-gray-600">PIN: <span className="font-mono font-semibold">{code}</span></span>}
                 </div>
                 {summary && <p className="text-xs text-gray-600 mt-1">{summary}</p>}
@@ -196,14 +207,28 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, pat
             </div>
             {cancelled && row.payload?.cancelledAt && (
               <p className="mt-1 text-[11px] text-red-700">
-                Anulowano {formatDateTime(row.payload.cancelledAt)}{row.payload.cancelledByName ? ` · ${row.payload.cancelledByName}` : ""}{row.payload.cancellationReason ? ` · powód: ${row.payload.cancellationReason}` : ""}
+                Anulowano {formatDateTime(row.payload.cancelledAt)}{row.payload.cancelledByName ? ` · ${row.payload.cancelledByName}` : ""}{row.payload.cancellationReason ? ` · powód: ${[row.payload.cancellationCode, row.payload.cancellationReason].filter(Boolean).join(" – ")}` : ""}
               </p>
             )}
           </li>
         );
       })}
-      <CancelDocumentDialog document={cancelling} onClose={() => setCancelling(null)} onCancelled={() => { load(); onChanged?.(); }} />
     </ul>
+    {attempts.length > 0 && (
+      <details className="mt-2 rounded-lg border border-dashed border-gray-300 px-3 py-2">
+        <summary className="cursor-pointer text-xs font-semibold text-gray-500">Próby testowe ({attempts.length}) – tylko sprawdzone, niewysłane</summary>
+        <ul className="mt-2 space-y-1">
+          {attempts.map((row) => (
+            <li key={row.id} id={`ehealth-doc-${row.id}`} className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600">
+              <span>{summaryOf(row) || formatDateTime(row.createdAt)}</span>
+              {onCopy && <button type="button" className="rounded-md border border-gray-200 bg-white px-2 py-0.5" onClick={() => onCopy(row)}>Kopiuj</button>}
+            </li>
+          ))}
+        </ul>
+      </details>
+    )}
+    <CancelDocumentDialog document={cancelling} onClose={() => setCancelling(null)} onCancelled={() => { load(); onChanged?.(); }} />
+    </>
   );
 };
 

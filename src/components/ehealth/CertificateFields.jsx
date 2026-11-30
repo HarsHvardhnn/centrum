@@ -1,5 +1,6 @@
+import SecretInput from "./SecretInput";
 import React, { useRef, useState } from "react";
-import { FileKey2, Eye, EyeOff, CheckCircle2 } from "lucide-react";
+import { FileKey2, CheckCircle2 } from "lucide-react";
 import { readCertificateFile } from "./ehealthSigning";
 
 /**
@@ -11,7 +12,6 @@ const CertificateFields = ({ onChange, onSubmit, info, error, disabled, destruct
   const [fileName, setFileName] = useState("");
   const [certificate, setCertificate] = useState("");
   const [pin, setPin] = useState("");
-  const [show, setShow] = useState(false);
   const [localError, setLocalError] = useState("");
 
   const emit = (nextCert, nextPin) => onChange?.({ certificate: nextCert, pin: nextPin });
@@ -56,27 +56,19 @@ const CertificateFields = ({ onChange, onSubmit, info, error, disabled, destruct
 
       <div>
         <label className="mb-1.5 block text-xs font-semibold text-slate-700">Hasło do certyfikatu</label>
-        <div className="relative">
-          <input
-            type={show ? "text" : "password"}
-            value={pin}
-            autoComplete="off"
-            disabled={disabled}
-            onChange={(e) => {
-              setPin(e.target.value);
-              setLocalError("");
-              emit(certificate, e.target.value);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") onSubmit?.();
-            }}
-            className={`h-11 w-full rounded-xl border border-slate-300 px-3 pr-11 text-sm tracking-widest outline-none focus:ring-2 ${ring}`}
-            placeholder="Wpisz hasło"
-          />
-          <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Ukryj hasło" : "Pokaż hasło"} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-500">
-            {show ? <EyeOff size={18} /> : <Eye size={18} />}
-          </button>
-        </div>
+        <SecretInput
+          value={pin}
+          disabled={disabled}
+          onChange={(next) => {
+            setPin(next);
+            setLocalError("");
+            emit(certificate, next);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") onSubmit?.();
+          }}
+          className={`h-11 w-full rounded-xl border border-slate-300 px-3 text-sm tracking-widest outline-none focus:ring-2 ${ring}`}
+        />
         <p className="mt-1.5 text-[11px] text-slate-500">Hasło i plik nie są nigdzie zapisywane. Podajesz je przy każdym podpisie.</p>
       </div>
 

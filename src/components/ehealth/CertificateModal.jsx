@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Shield, X } from "lucide-react";
 import CertificateFields from "./CertificateFields";
+import SecretInput from "./SecretInput";
 import { signingStatus, signingStored, verifyCertificate } from "./ehealthSigning";
 
 /**
@@ -121,20 +122,18 @@ const CertificateModal = ({
             {pinOnly ? (
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-slate-700">Hasło do certyfikatu</label>
-                <input
-                  type="text" autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" spellCheck={false} style={{ WebkitTextSecurity: "disc" }}
+                <SecretInput
+                  reveal
                   autoFocus
-                 
                   value={signing.pin}
-                  onChange={(e) => {
-                    setSigning({ certificate: "", pin: e.target.value });
+                  onChange={(pin) => {
+                    setSigning({ certificate: "", pin });
                     setError("");
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") submit();
                   }}
                   className="h-11 w-full rounded-xl border border-slate-300 px-3 text-sm tracking-widest outline-none focus:ring-2 focus:border-slate-800 focus:ring-slate-800/15"
-                  placeholder="Wpisz hasło"
                 />
                 <p className="mt-1.5 text-xs text-slate-500">Certyfikat jest już wgrany. Hasło zatwierdza ten jeden dokument i nie jest nigdzie zapisywane.</p>
                 {error && (
@@ -170,10 +169,10 @@ const CertificateModal = ({
 
         {!busy && (
           <div className="flex shrink-0 items-center justify-between border-t border-slate-100 bg-slate-50 px-6 py-4">
-            <div className="mr-3 truncate text-xs font-medium text-slate-400">{doctorLine || "Bezpieczny podpis P1"}</div>
+            <div className="mr-3 min-w-0 text-xs font-medium leading-tight text-slate-400">{doctorLine || "Bezpieczny podpis P1"}</div>
             <div className="flex shrink-0 items-center gap-2.5">
               <button type="button" onClick={onCancel} className="h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 hover:bg-slate-100">
-                Anuluj
+                Zamknij
               </button>
               <button
                 type="button"

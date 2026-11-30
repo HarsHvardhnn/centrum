@@ -112,8 +112,8 @@ export const useAutoSave = ({
     } catch (error) {
       console.error('Auto-save error:', error);
       
-      // Save to localStorage as fallback
-      try {
+      // Direct saves (the visit card) have no draft to fall back on: nothing of the patient stays in the browser.
+      if (!directSave) try {
         const fallbackData = {
           formData: dataToSave,
           metadata: { ...metadata, ...meta, draftId: currentDraftId },
@@ -240,7 +240,7 @@ export const useAutoSave = ({
 
   // Sync localStorage data when network returns
   const syncLocalStorageData = useCallback(async () => {
-    if (!user || !formType) return;
+    if (!user || !formType || directSave) return;
 
     try {
       const key = `draft_${formType}_${user._id}`;
@@ -261,7 +261,7 @@ export const useAutoSave = ({
     } catch (error) {
       console.error('Error syncing localStorage data:', error);
     }
-  }, [user, formType]);
+  }, [user, formType, directSave]);
 
   // Check network status and sync
   useEffect(() => {

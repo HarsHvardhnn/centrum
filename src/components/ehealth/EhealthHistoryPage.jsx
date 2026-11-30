@@ -8,7 +8,7 @@ import clinicFlowHelper from "../../helpers/clinicFlowHelper";
 import { toast } from "sonner";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import CancelDocumentDialog from "./CancelDocumentDialog";
-import { formatPeriod } from "./ezlaFormat";
+import { formatDateTime, formatPeriod } from "./ezlaFormat";
 import {
   SERVICE_LABELS,
   statusLabel,
@@ -299,8 +299,13 @@ const EhealthHistoryPage = () => {
                         {statusLabel(row)}
                       </span>
                     </td>
-                    <td className="p-3 whitespace-nowrap">
-                      {row.updatedAt ? new Date(row.updatedAt).toLocaleString("pl-PL") : "—"}
+                    <td className="p-3">
+                      <div className="whitespace-nowrap" title="Data wystawienia">{formatDateTime(row.createdAt) || "—"}</div>
+                      {row.status === "cancelled" && row.payload?.cancelledAt ? (
+                        <div className="mt-1 max-w-[220px] text-[11px] text-red-700">
+                          Anulowano: {[formatDateTime(row.payload.cancelledAt), row.payload.cancelledByName, row.payload.cancellationReason && [row.payload.cancellationCode, row.payload.cancellationReason].filter(Boolean).join(" – ")].filter(Boolean).join(" · ")}
+                        </div>
+                      ) : null}
                     </td>
                     <td className="p-3 font-mono text-xs">
                       {accessCodeOf(row) ? (
@@ -309,14 +314,14 @@ const EhealthHistoryPage = () => {
                         <span className="text-slate-400">—</span>
                       )}
                     </td>
-                    <td className="p-3 text-xs text-red-700 max-w-xs">
-                      {row.status === "draft" ? "" : row.error?.message || "—"}
+                    <td className="p-3 text-xs max-w-xs">
+                      {row.status !== "draft" && row.error?.message ? <span className="text-red-700">{row.error.message}</span> : <span className="text-slate-400">—</span>}
                     </td>
                     <td className="p-3">
                       <div className="flex flex-col items-start gap-1 text-xs">
-                        {(row.ownedByMe || isAdmin) && row.service !== "eligibility" && (
-                          <button type="button" className="text-teal-700 hover:underline" onClick={() => setAccessDoc(row)}>
-                            Dostęp{row.sharedWith?.length ? ` (${row.sharedWith.length})` : ""}
+                        {(row.ownedByMe || isAdmin) && !["eligibility", "ezla"].includes(row.service) && (
+                          <button type="button" title="Udostępnij dokument innemu lekarzowi" className="text-teal-700 hover:underline" onClick={() => setAccessDoc(row)}>
+                            Udostępnij{row.sharedWith?.length ? ` (${row.sharedWith.length})` : ""}
                           </button>
                         )}
                         {canPrint(row) && (

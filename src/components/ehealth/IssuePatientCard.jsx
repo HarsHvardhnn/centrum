@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { toast } from "sonner";
 import patientService from "../../helpers/patientHelper";
 import { formatPostcode, isPoland, postcodeProblem, splitStreet } from "../../utils/patientRules";
+import { birthFromPesel, emailProblem, nameProblem, peselProblem, phoneProblem } from "../../utils/contactRules";
 
 export function normalizePatient(patient) {
   const street = String(patient?.street || "").trim();
@@ -45,21 +46,22 @@ export function patientForDocument(patient) {
   };
 }
 
-function birthFromPesel(pesel) {
-  const digits = String(pesel || "").replace(/\D/g, "");
-  if (digits.length !== 11) return "";
-  let year = Number(digits.slice(0, 2));
-  let month = Number(digits.slice(2, 4));
-  const day = digits.slice(4, 6);
-  if (month > 80) { year += 1800; month -= 80; }
-  else if (month > 60) { year += 2200; month -= 60; }
-  else if (month > 40) { year += 2100; month -= 40; }
-  else if (month > 20) { year += 2000; month -= 20; }
-  else year += 1900;
-  return `${year}-${String(month).padStart(2, "0")}-${day}`;
+const polishDay = (iso) => String(iso || "").replace(/^(\d{4})-(\d{2})-(\d{2}).*$/, "$3.$2.$1");
+
+/** What is wrong with each field of the dialog; empty object when all is well. */
+function dialogProblems(form, country) {
+  const found = {
+    first: nameProblem(form.first),
+    last: nameProblem(form.last),
+    pesel: peselProblem(form.pesel),
+    phone: phoneProblem(form.phone),
+    email: emailProblem(form.email),
+    postalCode: form.postalCode ? postcodeProblem(form.postalCode, country) : "",
+  };
+  return Object.fromEntries(Object.entries(found).filter(([, problem]) => problem));
 }
 
-export default function IssuePatientCard({ patient, patientId, onChange, onSavedToRecord }) {
+export default function IssuePatientCard({ patient, patientId, onChange, onSavedToRecord, sendsCode = true }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const card = normalizePatient(patient);
@@ -68,8 +70,9 @@ export default function IssuePatientCard({ patient, patientId, onChange, onSaved
   const apply = async (form, mode) => {
     const pesel = String(form.pesel || "").replace(/\D/g, "");
     // A foreigner may have no PESEL: P1 then takes the identity document from the patient's record.
-    if (pesel.length !== 11 && pesel.length !== 0) {
-      toast.error("PESEL musi mieć 11 cyfr.");
+    const wrong = Object.values(dialogProblems(form, card.country))[0];
+    if (wrong) {
+      toast.error(wrong);
       return;
     }
     if (!form.street.trim() || !form.postalCode.trim() || !form.city.trim()) {
@@ -134,9 +137,9 @@ export default function IssuePatientCard({ patient, patientId, onChange, onSaved
         <div className="min-w-0 flex-1">
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Dane pacjenta na dokumencie</div>
           <p className="mt-1 text-sm font-bold text-slate-900 break-words">{card.name || "—"}</p>
-          <p className="mt-1 text-xs text-slate-700 break-all">PESEL {card.pesel || "—"} · ur. {card.birthDate ? String(card.birthDate).slice(0, 10) : birthFromPesel(card.pesel) || "—"}</p>
+          <p className="mt-1 text-xs text-slate-700 break-all">PESEL {card.pesel || "—"} · ur. {polishDay(card.birthDate || birthFromPesel(card.pesel)) || "—"}</p>
           <p className="mt-1 text-xs text-slate-800 break-words whitespace-pre-wrap">{address}</p>
-          <p className="mt-1 text-xs text-slate-600 break-all">{[card.phone, card.email].filter(Boolean).join(" · ") || "Brak telefonu i e-maila pacjenta – uzupełnij je w kartotece, aby wysłać kod."}</p>
+          <p className="mt-1 text-xs text-slate-600 break-all">{[card.phone, card.email].filter(Boolean).join(" · ") || (sendsCode ? "Brak telefonu i e-maila pacjenta – uzupełnij je w kartotece, aby wysłać kod." : "Brak telefonu i e-maila pacjenta.")}</p>
         </div>
         <button type="button" onClick={() => setOpen(true)} className="shrink-0 text-xs font-semibold text-[#0D5C46]">
           Popraw dane
@@ -163,6 +166,14 @@ function PatientEditDialog({ patient, busy, canSaveRecord, onClose, onApply }) {
     email: patient?.email || "",
   });
   const set = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
+  // A complete PESEL also gives the date of birth.
+  const setPesel = (event) => {
+    const pesel = event.target.value.replace(/\D/g, "").slice(0, 11);
+    setForm((prev) => ({ ...prev, pesel, ...(!peselProblem(pesel) && pesel ? { birthDate: birthFromPesel(pesel) } : {}) }));
+  };
+  const problems = dialogProblems(form, patient?.country);
+  const invalid = Object.keys(problems).length > 0;
+  const peselChanged = Boolean(form.pesel) && form.pesel !== String(patient?.pesel || "");
 
   return (
     <div className="fixed inset-0 z-[80] bg-slate-900/60 flex items-center justify-center p-4">
@@ -173,11 +184,11 @@ function PatientEditDialog({ patient, busy, canSaveRecord, onClose, onApply }) {
         </div>
         <p className="text-xs text-slate-500 break-words">Zapis w karcie pacjenta zmienia dane na stałe. Druga opcja poprawia tylko ten dokument.</p>
         <div className="grid grid-cols-2 gap-2">
-          <Field label="Imię" value={form.first} onChange={set("first")} />
-          <Field label="Nazwisko" value={form.last} onChange={set("last")} />
-          <Field label="PESEL" value={form.pesel} onChange={set("pesel")} />
+          <Field label="Imię" value={form.first} onChange={set("first")} error={problems.first} />
+          <Field label="Nazwisko" value={form.last} onChange={set("last")} error={problems.last} />
+          <Field label="PESEL" value={form.pesel} onChange={setPesel} error={problems.pesel} />
           <label className="text-xs block">Data urodzenia
-            <input type="date" value={form.birthDate} onChange={set("birthDate")} className="mt-1 w-full p-2 border rounded-lg" />
+            <input type="date" value={form.birthDate} disabled={Boolean(form.pesel) && !problems.pesel} title={form.pesel ? "Data urodzenia wynika z numeru PESEL" : ""} onChange={set("birthDate")} className="mt-1 w-full p-2 border rounded-lg disabled:bg-slate-100" />
           </label>
           <div className="col-span-2 grid grid-cols-4 gap-2">
             <label className="col-span-2 text-xs block">Ulica *
@@ -191,14 +202,15 @@ function PatientEditDialog({ patient, busy, canSaveRecord, onClose, onApply }) {
             {form.postalCode && postcodeProblem(form.postalCode, patient?.country) ? <span className="mt-1 block text-rose-700">{postcodeProblem(form.postalCode, patient?.country)}</span> : null}
           </label>
           <Field label="Miasto" value={form.city} onChange={set("city")} />
-          <Field label="Telefon" value={form.phone} onChange={set("phone")} />
-          <Field label="E-mail" value={form.email} onChange={set("email")} />
+          <Field label="Telefon" value={form.phone} onChange={set("phone")} error={problems.phone} />
+          <Field label="E-mail" value={form.email} onChange={set("email")} error={problems.email} />
         </div>
+        {peselChanged && <p className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">Zmieniasz PESEL. Zalecamy zapis w karcie pacjenta; płatnicy i dane z ZUS zostaną pobrane ponownie dla nowego numeru.</p>}
         <div className="grid sm:grid-cols-2 gap-2">
-          <button type="button" disabled={busy} onClick={() => onApply(form, "document")} className="py-2.5 rounded-xl border border-slate-300 text-sm font-semibold">
+          <button type="button" disabled={busy || invalid} onClick={() => onApply(form, "document")} className="py-2.5 rounded-xl border border-slate-300 text-sm font-semibold disabled:opacity-50">
             Tylko w tym dokumencie
           </button>
-          <button type="button" disabled={busy || !canSaveRecord} onClick={() => onApply(form, "record")} className="py-2.5 rounded-xl bg-[#0D5C46] text-white text-sm font-semibold disabled:opacity-50">
+          <button type="button" disabled={busy || invalid || !canSaveRecord} onClick={() => onApply(form, "record")} className="py-2.5 rounded-xl bg-[#0D5C46] text-white text-sm font-semibold disabled:opacity-50">
             {busy ? "Zapisuję…" : "Zapisz w karcie pacjenta"}
           </button>
         </div>
@@ -207,10 +219,11 @@ function PatientEditDialog({ patient, busy, canSaveRecord, onClose, onApply }) {
   );
 }
 
-function Field({ label, value, onChange }) {
+function Field({ label, value, onChange, error = "" }) {
   return (
     <label className="text-xs block">{label}
-      <input value={value} onChange={onChange} className="mt-1 w-full p-2 border rounded-lg" />
+      <input value={value} onChange={onChange} className={`mt-1 w-full p-2 border rounded-lg ${error ? "border-rose-400" : ""}`} />
+      {error ? <span className="mt-1 block text-rose-700">{error}</span> : null}
     </label>
   );
 }

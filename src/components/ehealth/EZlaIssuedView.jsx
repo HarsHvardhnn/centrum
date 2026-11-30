@@ -17,13 +17,14 @@ export default function EZlaIssuedView({ result, days, busy, onPreview, onPrint,
   const payer = Array.isArray(payload.payers) ? payload.payers[0] : null;
   const cancelled = result.status === "cancelled";
   const sent = (result.status === "submitted" || result.status === "issued") && !payload.sandboxOnly;
+  const checkOnly = Boolean(payload.sandboxOnly) || result.status === "draft";
   const noPue = payer?.hasPue === false;
   const paper = sent && Boolean(payer) && (noPue || payload.doNotSend);
 
   const badge = cancelled
     ? { tone: "bg-rose-100 text-rose-800 border-rose-300", Icon: AlertTriangle, text: "Zaświadczenie zostało anulowane" }
     : !sent
-      ? { tone: "bg-amber-100 text-amber-900 border-amber-300", Icon: AlertTriangle, text: payload.sandboxOnly ? "Dokument sprawdzony — nie wysłano do ZUS" : STATUS_LABELS[result.status] || result.status }
+      ? { tone: "bg-amber-100 text-amber-900 border-amber-300", Icon: AlertTriangle, text: checkOnly ? "Tryb testowy — tylko sprawdzone" : STATUS_LABELS[result.status] || result.status }
       : paper
         ? { tone: "bg-amber-100 text-amber-900 border-amber-300", Icon: Printer, text: noPue ? "Wysłano do ZUS · wymagany wydruk dla pracodawcy (brak profilu PUE)" : "Wysłano do ZUS · bez przekazania płatnikowi, wymagany wydruk" }
         : { tone: "bg-indigo-100 text-indigo-900 border-indigo-200", Icon: ShieldCheck, text: payer ? "Podpisano cyfrowo i przekazano na profil PUE płatnika" : "Podpisano cyfrowo i wysłano do ZUS" };
@@ -46,10 +47,10 @@ export default function EZlaIssuedView({ result, days, busy, onPreview, onPrint,
           </div>
         ) : (
           <p className="my-3 text-sm font-semibold text-amber-800">
-            {sent ? "Numer nie został jeszcze pobrany z ZUS. Pojawi się po ponownym otwarciu dokumentu." : result.error?.message || "Brak numeru ZUS."}
+            {sent ? "Numer nie został jeszcze pobrany z ZUS. Pojawi się po ponownym otwarciu dokumentu." : checkOnly ? "Tryb testowy – dokument tylko sprawdzony, NIE wysłany do ZUS. Nie ma numeru." : result.error?.message || "Brak numeru ZUS."}
           </p>
         )}
-        <p className="text-sm font-semibold text-slate-700">Data i godzina wystawienia: {formatDateTime(result.createdAt) || "—"}</p>
+        <p className="text-sm font-semibold text-slate-700">{checkOnly ? "Data sprawdzenia" : "Data i godzina wystawienia"}: {formatDateTime(result.createdAt) || "—"}</p>
         <p className="mx-auto mt-2 max-w-lg text-xs font-medium leading-relaxed text-slate-600">
           {!payer ? (
             <>Ubezpieczenie: {INSTITUTIONS[payload.institution] || "ZUS"}. Płatnik składek nie jest wskazany.</>
@@ -62,12 +63,12 @@ export default function EZlaIssuedView({ result, days, busy, onPreview, onPrint,
         {cancelled && (
           <p className="mx-auto mt-3 max-w-md rounded-xl border border-rose-200 bg-white p-3 text-xs text-rose-800">
             Anulowano {formatDateTime(payload.cancelledAt) || ""}{payload.cancelledByName ? ` · ${payload.cancelledByName}` : ""}
-            {payload.cancellationReason ? ` · powód: ${payload.cancellationReason}` : ""}
+            {payload.cancellationReason ? ` · powód: ${[payload.cancellationCode, payload.cancellationReason].filter(Boolean).join(" – ")}` : ""}
           </p>
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {!checkOnly && <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <button type="button" onClick={onPreview} className="flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">
           <FileText size={16} /> Otwórz podgląd (PDF)
         </button>
@@ -77,7 +78,7 @@ export default function EZlaIssuedView({ result, days, busy, onPreview, onPrint,
         <button type="button" disabled={busy || cancelled} onClick={onCancel} className="flex items-center justify-center gap-2 rounded-xl border border-rose-300 bg-white px-4 py-3 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-400">
           <Trash2 size={16} /> {cancelled ? "Zwolnienie anulowane" : "Anuluj e-ZLA (Korekta)"}
         </button>
-      </div>
+      </div>}
 
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 text-xs">
         <h3 className="border-b border-slate-100 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-800">Podsumowanie parametrów formalnych e-ZLA</h3>

@@ -1,3 +1,4 @@
+import SecretInput from "./SecretInput";
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import ehealthAdminHelper from "../../helpers/ehealthAdminHelper";
@@ -163,13 +164,12 @@ export default function EwusAccountForm({ scope = "facility", doctorId, onSaved 
             </label>
             <label className="text-xs text-gray-600">
               Hasło NFZ {stored.hasPassword ? "(zapisane — wpisz, aby zmienić)" : "*"}
-              <input
-                type="text" autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" spellCheck={false} style={{ WebkitTextSecurity: "disc" }}
+              <SecretInput
                 className={input}
                
                 placeholder={stored.hasPassword ? "••••••••••••" : ""}
                 value={secrets.password}
-                onChange={(e) => setSecrets({ ...secrets, password: e.target.value })}
+                onChange={(secret) => setSecrets({ ...secrets, password: secret })}
               />
             </label>
           </>
@@ -196,13 +196,12 @@ export default function EwusAccountForm({ scope = "facility", doctorId, onSaved 
           {form.mode === "auto" ? (
             <label className="block text-xs text-gray-600">
               Klucz MFA (base32) {stored.hasTotp ? "(zapisany — wpisz, aby zmienić)" : "*"}
-              <input
-                type="text" autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" spellCheck={false} style={{ WebkitTextSecurity: "disc" }}
+              <SecretInput
                 className={input}
                
                 placeholder={stored.hasTotp ? "••••••••••••" : "klucz z konfiguracji aplikacji uwierzytelniającej NFZ"}
                 value={secrets.totpSecret}
-                onChange={(e) => setSecrets({ ...secrets, totpSecret: e.target.value })}
+                onChange={(secret) => setSecrets({ ...secrets, totpSecret: secret })}
               />
               <span className="text-gray-500">Serwer wylicza z niego 6-cyfrowy kod (30 s) przy każdym logowaniu. Nie jest pokazywany ponownie.</span>
             </label>

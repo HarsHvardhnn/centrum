@@ -14,8 +14,9 @@ import { endZusSession, signingRequired, signingStored } from "./ehealthSigning"
 import IcdField from "./IcdField";
 import { icdRoot, visitDiagnosisRows } from "./visitIcd";
 import { RELATIONSHIPS, addDays, polishDay, todayWarsaw } from "./ezlaRules";
+import { COUNTRY_NAMES } from "./countries";
 import {
-  continuationStart, emptyForm, formFromPayload, letterHints, malePatient, parseAddress, payerRow, payersAllowed, selectedPayers, validate,
+  continuationStart, emptyForm, formFromPayload, letterHints, malePatient, parseAddress, payerProblem, payerRow, payersAllowed, selectedPayers, validate,
 } from "./ezlaForm";
 
 const INSTITUTIONS = [
@@ -24,8 +25,6 @@ const INSTITUTIONS = [
   { id: "INNE_W_POLSCE", label: "Inne w Polsce", hint: "Płatnik w Polsce inny niż ZUS i KRUS", code: "3" },
   { id: "W_INNYM_PANSTWIE", label: "Poza Polską", hint: "Ubezpieczony w innym państwie", code: "4" },
 ];
-
-const COUNTRIES = ["Niemcy", "Czechy", "Słowacja", "Wielka Brytania", "Holandia", "Norwegia", "Francja", "Irlandia", "Szwecja", "Inny kraj UE/EFTA", "Inny kraj poza UE"];
 
 const LETTERS = [
   { id: "A", label: "A — niezdolność po przerwie krótszej niż 60 dni" },
@@ -57,7 +56,14 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
   const [overlapOk, setOverlapOk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [signOpen, setSignOpen] = useState(false);
-  const [result, setResult] = useState(null);
+  // One certificate per payer: `results` holds all of them, `unsent` the payers ZUS did not accept.
+  const [results, setResults] = useState([]);
+  const [unsent, setUnsent] = useState([]);
+  const [family, setFamily] = useState([]);
+  const [familyManual, setFamilyManual] = useState(false);
+  const body = useRef(null);
+  const [countryText, setCountryText] = useState("");
+  const result = results[0] || null;
   const [failure, setFailure] = useState(null);
   const [history, setHistory] = useState({ open: false, busy: false, clinic: [], zus: [], error: "" });
   const [cancelling, setCancelling] = useState(null);
@@ -65,7 +71,7 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
   const [past, setPast] = useState(null);
   const pastAsked = useRef(false);
   const [addOpen, setAddOpen] = useState(false);
-  const [newPayer, setNewPayer] = useState({ name: "", nip: "", type: "1", hasPue: true });
+  const [newPayer, setNewPayer] = useState({ name: "", nip: "", type: "1", hasPue: false });
   const [zus, setZus] = useState({ state: "loading", message: "", blocked: "", placeMissing: false, place: null });
   const [zusAddr, setZusAddr] = useState({ open: false, loading: false, list: [], message: "" });
   // ZUS limits how often patient data may be read: one download per insurance type while the window is open.
@@ -80,7 +86,8 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
   const root = icdRoot(form.icd10);
   const psychiatric = root.startsWith("F");
   const backdated = Boolean(form.startDate) && form.startDate < facts.examDate;
-  const needsReason = !psychiatric && Boolean(form.startDate) && (form.startDate < facts.examDate || form.startDate < today);
+  // Up to 3 days back a justification may be written; it is not required.
+  const mayExplain = !psychiatric && Boolean(form.startDate) && (form.startDate < facts.examDate || form.startDate < today);
   const asksPsychiatrist = psychiatric && facts.psychiatrist === null && Boolean(form.startDate) && form.startDate < addDays(facts.examDate, -3);
   const days = dayCount(form.startDate, form.endDate);
 
@@ -102,7 +109,10 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
     setDetails(normalizePatient(patient));
     setForm({ ...seeded, startDate: today, endDate: "" });
     reset();
-    setResult(null);
+    setResults([]);
+    setUnsent([]);
+    setFamily([]);
+    setFamilyManual(false);
     setFailure(null);
     zusCache.current = {};
     payerStore.current = {};
@@ -128,7 +138,7 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
       placeMissing: Boolean(data.placeMissing),
       place: data.place || null,
     });
-    const family = Array.isArray(data.family) ? data.family[0] : null;
+    setFamily(Array.isArray(data.family) ? data.family : []);
     setForm((prev) => {
       if (prev.institution !== institution) return prev;
       const next = { ...prev };
@@ -136,16 +146,20 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
         next.payers = remote;
         next.selectedPayerIds = [remote[0].id];
       }
-      if (!prev.familyBirth && family) {
-        next.familyName = family.name || prev.familyName;
-        next.familyBirth = String(family.date || "").slice(0, 10);
-      }
       return next;
     });
   };
 
+  const loadedFor = useRef("");
   useEffect(() => {
     if (!open || !patientId || pesel.length !== 11) return undefined;
+    if (loadedFor.current && loadedFor.current !== pesel) {
+      zusCache.current = {};
+      payerStore.current = {};
+      setFamily([]);
+      setForm((prev) => ({ ...prev, payers: [], selectedPayerIds: [], familyName: "", familyBirth: "" }));
+    }
+    loadedFor.current = pesel;
     if (zusMissing) {
       setZus((prev) => ({ ...prev, state: "needs-cert" }));
       return undefined;
@@ -174,6 +188,14 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
       setPast(buildLeaveCards(data.clinic, data.zus));
     }).catch(() => { pastAsked.current = false; });
   }, [open, root, zusMissing, pesel]);
+
+  useEffect(() => {
+    body.current?.scrollTo({ top: 0 });
+  }, [results.length, results.map((r) => r.status).join(), failure]);
+  useEffect(() => {
+    // The overlap warning sits under the form: scroll the form itself, never the window around it.
+    if (overlaps.length) body.current?.scrollTo({ top: body.current.scrollHeight, behavior: "smooth" });
+  }, [overlaps]);
 
   if (!open) return null;
   const hints = letterHints({ icd: root, from: form.startDate, cards: past, letters: form.letters });
@@ -324,10 +346,11 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
       disease2: form.letters[1] || "",
       disease3: form.letters[2] || "",
       disease4: form.letters[3] || "",
-      reasonInPast: needsReason ? form.reasonInPast.trim() : "",
+      reasonInPast: mayExplain ? form.reasonInPast.trim() : "",
       psychiatristConfirmed: asksPsychiatrist && form.psychiatristConfirmed,
       overlapConfirmed: overlaps.length > 0 && overlapOk,
-      doNotSend: Boolean(form.doNotSend || withoutPue.length),
+      // With several payers the server decides per payer: only one without a PUE profile is not sent to.
+      doNotSend: Boolean(form.doNotSend || (chosen.length === 1 && withoutPue.length)),
       zoz: Boolean(form.zoz),
       payers: payersAllowed(form.institution) ? chosen.map((p) => ({ type: p.type, id: p.identifier, name: p.company || p.name, hasPue: p.hasPue })) : [],
       cellId: getIssueCellId() || undefined,
@@ -342,12 +365,19 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
       const doc = res.data;
       sendKey.current = { snapshot: "", key: "" };
       setSignOpen(false);
-      if (doc.status === "failed") {
+      if (doc.status === "failed" && !(doc.batch?.documents.length > 1)) {
         setFailure({ message: doc.error?.message || "ZUS nie podał przyczyny.", eventId: doc.error?.eventId || doc.payload?.correlationId || "" });
       } else {
-        setResult(doc);
+      }
+      const all = doc.batch?.documents || [doc];
+      if (doc.status !== "failed" || all.length > 1) {
+        setFailure(null);
+        setResults(all);
+        setUnsent(doc.batch?.failed || []);
         if (res.licenseWarning) toast.warning(res.licenseWarning);
-        toast.success("e-ZLA wysłane do ZUS.", { id: "ezla" });
+        const sent = all.filter((d) => ["submitted", "issued"].includes(d.status) && !d.payload?.sandboxOnly).length;
+        if (sent) toast.success(sent > 1 ? `Wysłano do ZUS ${sent} e-ZLA.` : "e-ZLA wysłane do ZUS.", { id: "ezla" });
+        else toast.info("Tryb testowy – dokument tylko sprawdzony, nie wysłano do ZUS.", { id: "ezla" });
       }
       onDocumentsChanged?.(doc);
     } catch (err) {
@@ -376,9 +406,13 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
     const base = { ...emptyForm, ...parseAddress(details) };
     const next = formFromPayload(doc.payload, base);
     payerStore.current = {};
-    setForm({ ...next, startDate: continuationStart(doc.payload?.to, facts.examDate, cancelled), endDate: "" });
+    const current = (zusCache.current[next.institution]?.payers || []).map(payerRow);
+    const payers = current.length ? current : next.payers;
+    const ticked = payers.filter((p) => next.payers.some((old) => old.identifier === p.identifier)).map((p) => p.id);
+    setForm({ ...next, payers, selectedPayerIds: ticked, startDate: continuationStart(doc.payload?.to, facts.examDate, cancelled), endDate: "" });
     reset();
-    setResult(null);
+    setResults([]);
+    setUnsent([]);
     setFailure(null);
     setHistory((prev) => ({ ...prev, open: false }));
     toast.success("Dane zwolnienia wstawiono do formularza. Wpisz datę „Do” i sprawdź dokument.", { id: "ezla" });
@@ -397,7 +431,7 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
     const problem = !newPayer.name.trim() ? "Wpisz nazwę płatnika."
       : type === "1" && identifier.length !== 10 ? "NIP musi mieć 10 cyfr."
         : type === "2" && identifier.length !== 11 ? "PESEL płatnika musi mieć 11 cyfr."
-          : !identifier ? "Wpisz serię i numer paszportu płatnika." : "";
+          : !identifier ? "Wpisz serię i numer paszportu płatnika." : payerProblem({ type, identifier, name: newPayer.name.trim() });
     if (problem) {
       toast.error(problem, { id: "ezla-payer" });
       return;
@@ -405,7 +439,7 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
     const row = payerRow({ type, identifier, name: newPayer.name.trim(), hasPue: newPayer.hasPue }, form.payers.length);
     patch({ payers: [...form.payers.filter((p) => p.id !== row.id), row], selectedPayerIds: [...new Set([...form.selectedPayerIds, row.id])] });
     setAddOpen(false);
-    setNewPayer({ name: "", nip: "", type: "1", hasPue: true });
+    setNewPayer({ name: "", nip: "", type: "1", hasPue: false });
   };
 
   const togglePayer = (id) => patch({
@@ -416,13 +450,19 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
     || (pesel.length !== 11 ? "Nie można wystawić e-ZLA pacjentowi bez numeru PESEL. Czekamy na odpowiedź Medfile, czy ZUS przyjmuje paszport lub kartę pobytu." : "");
   const blockedSend = Boolean(zus.blocked || zus.placeMissing || pesel.length !== 11) || (overlaps.length > 0 && !overlapOk);
   const messages = [...new Set(Object.values(errors))];
-  const err = (field) => (errors[field] ? <p className="mt-1 text-xs font-normal text-rose-700">{errors[field]}</p> : null);
+  // Date mistakes show while typing, not only after „Sprawdź dokument”.
+  const typed = form.startDate && form.endDate ? currentErrors() : {};
+  const shownError = (field) => errors[field] || (["startDate", "endDate", "hospital", "familyBirth"].includes(field) && (field !== "familyBirth" || form.familyBirth) && (field !== "hospital" || (form.hospitalStart && form.hospitalEnd)) ? typed[field] : "");
+  const err = (field) => (shownError(field) ? <p className="mt-1 text-xs font-normal text-rose-700">{shownError(field)}</p> : null);
+  const nameOfPayer = (p) => p.company || p.name;
+  const nextDay = overlaps.length ? addDays(overlaps.map((c) => c.to).sort().pop(), 1) : "";
+  const live = result && !result.payload?.sandboxOnly;
   const choice = (on) => `rounded-lg border px-3 py-2 text-sm ${on ? "border-indigo-600 bg-indigo-50 font-semibold" : "border-slate-200"}`;
   const quick = "rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50";
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/50 p-4">
-      <div className="flex max-h-[92dvh] w-full max-w-[1360px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div className="flex max-h-[92dvh] w-full max-w-[1360px] flex-col overflow-clip rounded-2xl bg-white shadow-2xl">
         <div className="flex items-center justify-between gap-3 bg-indigo-800 px-5 py-4 text-white">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10"><FileCheck size={22} /></span>
@@ -433,7 +473,7 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {result && (
+            {live && results.length === 1 && (
               <button type="button" onClick={() => ehealthHelper.previewDocument("ezla", result.id).catch((e) => toast.error(unwrapEhealthError(e).message, { id: "ezla" }))} className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-slate-900/40 px-3 py-1.5 text-xs font-semibold hover:bg-slate-900/60">
                 <Printer size={14} /> Podgląd PDF ZUS ZLA
               </button>
@@ -445,7 +485,7 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
           </div>
         </div>
 
-        <IssueSummaryBar hideEwus patientName={details?.name} pesel={pesel} birthDate={details?.birthDate} doctorName={patient?.doctorName} pwz={patient?.pwz} patientId={patientId} visitId={visitId} issued={Boolean(result)} issuedCellId={result?.payload?.cellId} />
+        <IssueSummaryBar hideEwus destination="ZUS" patientName={details?.name} pesel={pesel} birthDate={details?.birthDate} doctorName={patient?.doctorName} pwz={patient?.pwz} patientId={patientId} visitId={visitId} issued={Boolean(result)} issuedCellId={result?.payload?.cellId} />
         {zusMissing && (
           <div className="flex flex-wrap items-center gap-3 border-b border-amber-200 bg-amber-50 px-6 py-2 text-xs text-amber-900">
             <span>e-ZLA wysyła się do ZUS, który potwierdza lekarza jego certyfikatem. Wypełnij formularz – o plik certyfikatu i hasło poprosimy przy pobieraniu danych z ZUS albo przy wysyłce.</span>
@@ -454,7 +494,7 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
         )}
         {banner && !result && !failure && <div role="alert" className="border-b border-rose-200 bg-rose-50 px-6 py-2 text-sm font-semibold text-rose-800">{banner}</div>}
 
-        <div className="flex-1 overflow-y-auto p-5">
+        <div ref={body} className="min-h-0 flex-1 overflow-y-auto p-5">
           {failure ? (
             <div className="mx-auto max-w-2xl space-y-4">
               <div className="rounded-2xl border-2 border-rose-200 bg-rose-50 p-6 text-center">
@@ -468,18 +508,49 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
               </div>
             </div>
           ) : result ? (
-            <EZlaIssuedView
-              result={result}
-              days={dayCount(String(result.payload?.from || "").slice(0, 10), String(result.payload?.to || "").slice(0, 10))}
-              busy={busy}
-              onPreview={() => ehealthHelper.previewDocument("ezla", result.id).catch((e) => toast.error(unwrapEhealthError(e).message, { id: "ezla" }))}
-              onPrint={() => ehealthHelper.printDocument("ezla", result.id).catch((e) => toast.error(unwrapEhealthError(e).message, { id: "ezla" }))}
-              onCancel={() => setCancelling({ ...result, service: "ezla", patientName: details?.name })}
-            />
+            <div className="space-y-6">
+              {unsent.length > 0 && (
+                <div role="alert" className="mx-auto max-w-4xl rounded-xl border-2 border-rose-300 bg-rose-50 p-4 text-sm text-rose-800">
+                  <p className="font-bold">Nie dla wszystkich płatników wystawiono e-ZLA:</p>
+                  {unsent.map((row) => <p key={row.payer.id}>{row.payer.name || row.payer.id}: {row.message}</p>)}
+                </div>
+              )}
+              {results.map((doc, index) => {
+                const payer = doc.payload?.payers?.[0];
+                return (
+                  <section key={doc.id} className="space-y-2">
+                    {results.length > 1 && <h4 className="mx-auto max-w-4xl text-sm font-bold text-slate-800">e-ZLA {index + 1} z {results.length} · płatnik: {payer?.name || payer?.id}</h4>}
+                    {doc.status === "failed" ? (
+                      <p role="alert" className="mx-auto max-w-4xl rounded-xl border-2 border-rose-300 bg-rose-50 p-4 text-sm text-rose-800">Nie wysłano: {doc.error?.message || "ZUS nie podał przyczyny."}</p>
+                    ) : (
+                      <EZlaIssuedView
+                        result={doc}
+                        days={dayCount(String(doc.payload?.from || "").slice(0, 10), String(doc.payload?.to || "").slice(0, 10))}
+                        busy={busy}
+                        onPreview={() => ehealthHelper.previewDocument("ezla", doc.id).catch((e) => toast.error(unwrapEhealthError(e).message, { id: "ezla" }))}
+                        onPrint={() => ehealthHelper.printDocument("ezla", doc.id).catch((e) => toast.error(unwrapEhealthError(e).message, { id: "ezla" }))}
+                        onCancel={() => setCancelling({ ...doc, service: "ezla", patientName: details?.name })}
+                      />
+                    )}
+                  </section>
+                );
+              })}
+              {(unsent.length > 0 || results.some((d) => d.status === "failed")) && (
+                <div className="flex justify-center">
+                  <button type="button" onClick={() => {
+                    const failedIds = [...unsent.map((u) => u.payer.id), ...results.filter((d) => d.status === "failed").map((d) => d.payload?.payers?.[0]?.id)];
+                    setForm((prev) => ({ ...prev, selectedPayerIds: prev.payers.filter((p) => failedIds.includes(p.identifier)).map((p) => p.id) }));
+                    reset();
+                    setResults([]);
+                    setUnsent([]);
+                  }} className="rounded-xl bg-indigo-700 px-5 py-2.5 text-xs font-bold text-white">Popraw i wyślij dla tych płatników</button>
+                </div>
+              )}
+            </div>
           ) : (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
               <div className="space-y-4">
-                <IssuePatientCard patient={details} patientId={patientId} onChange={(next) => { reset(); setDetails(next); }} onSavedToRecord={onPatientSaved} />
+                <IssuePatientCard sendsCode={false} patient={details} patientId={patientId} onChange={(next) => { reset(); setDetails(next); }} onSavedToRecord={onPatientSaved} />
                 <section className="rounded-xl border border-slate-200 p-4">
                   <h4 className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">Miejsce ubezpieczenia *</h4>
                   <div className="grid grid-cols-2 gap-2">
@@ -527,10 +598,12 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
                   )}
                   {form.stayAbroad && (
                     <label className="mb-2 block text-xs font-semibold text-slate-600">Państwo pobytu w czasie choroby *
-                      <select value={form.stayCountry} onChange={(e) => patch({ stayCountry: e.target.value })} className="mt-1 w-full rounded-lg border px-2 py-2 text-sm font-normal">
-                        <option value="">Wybierz państwo</option>
-                        {COUNTRIES.map((c) => <option key={c}>{c}</option>)}
-                      </select>
+                      <input list="ezla-countries" value={countryText} placeholder="Zacznij pisać nazwę państwa" onChange={(e) => {
+                        setCountryText(e.target.value);
+                        const found = COUNTRY_NAMES.find((c) => c.toLowerCase() === e.target.value.trim().toLowerCase());
+                        patch({ stayCountry: found || "" });
+                      }} className="mt-1 w-full rounded-lg border px-2 py-2 text-sm font-normal" />
+                      <datalist id="ezla-countries">{COUNTRY_NAMES.map((c) => <option key={c} value={c} />)}</datalist>
                       {err("stayCountry")}
                     </label>
                   )}
@@ -574,11 +647,19 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
                     </div>
                     {err("payers")}
                     <label className="mt-3 flex items-center gap-2 text-xs text-slate-700">
-                      <input type="checkbox" checked={form.doNotSend || withoutPue.length > 0} disabled={withoutPue.length > 0} onChange={(e) => patch({ doNotSend: e.target.checked })} />
+                      <input type="checkbox" checked={form.doNotSend || (chosen.length === 1 && withoutPue.length > 0)} disabled={chosen.length === 1 && withoutPue.length > 0} onChange={(e) => patch({ doNotSend: e.target.checked })} />
                       Nie przesyłaj informacji płatnikowi
                     </label>
                     {withoutPue.length > 0 && (
-                      <p className="mt-2 text-xs text-amber-800">Zaznaczone na stałe, bo płatnik {withoutPue.map((p) => p.company || p.name).join(", ")} nie ma profilu PUE – ZUS nie ma gdzie przesłać zwolnienia. Po wystawieniu potrzebny jest wydruk papierowy.</p>
+                      <p className="mt-2 text-xs text-amber-800">
+                        {withoutPue.length === 1 ? `Płatnik ${nameOfPayer(withoutPue[0])} nie ma profilu PUE` : `Płatnicy ${withoutPue.map(nameOfPayer).join(", ")} nie mają profilu PUE`} – ZUS nie ma gdzie przesłać zwolnienia. Po wystawieniu potrzebny jest wydruk papierowy.
+                      </p>
+                    )}
+                    {chosen.length > 1 && (
+                      <div role="status" className="mt-2 rounded-lg border border-indigo-200 bg-indigo-50 p-2 text-xs text-indigo-900">
+                        <p className="font-semibold">Zostanie wystawionych {chosen.length} e-ZLA – osobne dla każdego płatnika, każde z własnym numerem:</p>
+                        {chosen.map((p) => <p key={p.id}>• {nameOfPayer(p)} – {p.hasPue && !form.doNotSend ? "elektronicznie (profil PUE)" : "wydruk dla pacjenta"}</p>)}
+                      </div>
                     )}
                   </section>
                 )}
@@ -600,8 +681,28 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
                         </select>
                         {err("relationship")}
                       </label>
-                      <Field label="Imię i nazwisko członka rodziny (opcjonalnie, tylko do dokumentacji)" value={form.familyName} onChange={(v) => patch({ familyName: v })} />
-                      <Field label="Data urodzenia *" type="date" value={form.familyBirth} onChange={(v) => patch({ familyBirth: v })} error={errors.familyBirth} />
+                      {family.length > 0 && (
+                        <label className="block text-xs font-semibold text-slate-600">Członek rodziny z ZUS *
+                          <select value={familyManual ? "manual" : String(family.findIndex((m) => m.name === form.familyName && m.date === form.familyBirth))} onChange={(e) => {
+                            const manual = e.target.value === "manual";
+                            setFamilyManual(manual);
+                            const member = family[Number(e.target.value)];
+                            patch({ familyName: member?.name || "", familyBirth: member?.date || "" });
+                          }} className="mt-1 w-full rounded-lg border px-2 py-2 text-sm font-normal">
+                            <option value="-1">Wybierz osobę</option>
+                            {family.map((member, index) => <option key={`${member.name}-${member.date}`} value={index}>{member.name || "(bez nazwiska)"}, ur. {polishDay(member.date)}</option>)}
+                            <option value="manual">Osoby nie ma na liście ZUS – wpisz ręcznie</option>
+                          </select>
+                        </label>
+                      )}
+                      {family.length === 0 && <p className="text-[11px] text-slate-500">ZUS nie zwrócił członków rodziny pacjenta – wpisz dane ręcznie.</p>}
+                      {(family.length === 0 || familyManual) && (
+                        <>
+                          <Field label="Imię i nazwisko członka rodziny (opcjonalnie, tylko do dokumentacji)" value={form.familyName} onChange={(v) => patch({ familyName: v })} />
+                          <Field label="Data urodzenia *" type="date" value={form.familyBirth} onChange={(v) => patch({ familyBirth: v })} error={shownError("familyBirth")} />
+                        </>
+                      )}
+                      {family.length > 0 && !familyManual && err("familyBirth")}
                     </div>
                   )}
                 </section>
@@ -611,23 +712,22 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
                   <p className="mb-2 text-[11px] text-slate-500">Dzień badania (data wizyty): {polishDay(facts.examDate)}</p>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <Field label="Od *" type="date" value={form.startDate} onChange={(v) => patch({ startDate: v })} error={errors.startDate} />
+                      <Field label="Od *" type="date" value={form.startDate} onChange={(v) => patch({ startDate: v })} error={shownError("startDate")} />
                       <button type="button" onClick={() => patch({ startDate: today })} className={`mt-1 ${quick}`}>Dziś</button>
                     </div>
                     <div>
-                      <Field label="Do *" type="date" value={form.endDate} onChange={(v) => patch({ endDate: v })} error={errors.endDate} />
+                      <Field label="Do *" type="date" value={form.endDate} onChange={(v) => patch({ endDate: v })} error={shownError("endDate")} />
                       <div className="mt-1 flex gap-1">
-                        {[3, 5, 7].map((n) => <button key={n} type="button" disabled={!form.startDate} onClick={() => patch({ endDate: addDays(form.startDate, n) })} className={quick}>+{n} dni</button>)}
+                        {[3, 5, 7].map((n) => <button key={n} type="button" disabled={!form.startDate} title={`${n} dni razem z dniem „Od”`} onClick={() => patch({ endDate: addDays(form.startDate, n - 1) })} className={quick}>{n} dni</button>)}
                       </div>
                     </div>
                   </div>
                   {backdated && !psychiatric && (
-                    <p className="mt-2 flex items-start gap-1 text-xs text-amber-800"><AlertTriangle size={14} className="mt-0.5 shrink-0" /> Zwolnienie zaczyna się przed dniem badania: najwyżej 3 dni wstecz i tylko z uzasadnieniem.</p>
+                    <p className="mt-2 flex items-start gap-1 text-xs text-amber-800"><AlertTriangle size={14} className="mt-0.5 shrink-0" /> Zwolnienie zaczyna się przed dniem badania: najwyżej 3 dni wstecz, gdy badanie wykazuje, że pacjent był wtedy niezdolny do pracy.</p>
                   )}
-                  {needsReason && (
-                    <label className="mt-2 block text-xs font-semibold text-slate-600">Uzasadnienie zwolnienia wstecznego *
-                      <textarea value={form.reasonInPast} onChange={(e) => patch({ reasonInPast: e.target.value })} rows={2} className={`mt-1 w-full rounded-lg border px-2 py-2 text-sm font-normal ${errors.reasonInPast ? "border-rose-400" : ""}`} />
-                      {err("reasonInPast")}
+                  {mayExplain && (
+                    <label className="mt-2 block text-xs font-semibold text-slate-600">Uzasadnienie zwolnienia wstecznego (opcjonalnie)
+                      <textarea value={form.reasonInPast} onChange={(e) => patch({ reasonInPast: e.target.value })} rows={2} placeholder="np. pacjent zgłosił się po dyżurze" className="mt-1 w-full rounded-lg border px-2 py-2 text-sm font-normal" />
                     </label>
                   )}
                   {asksPsychiatrist && (
@@ -699,9 +799,9 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
           )}
 
           {!result && !failure && overlaps.length > 0 && (
-            <div role="alert" ref={(node) => node?.scrollIntoView({ block: "nearest" })} className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <div role="alert" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
               <p className="font-semibold">Pacjent ma już aktywne e-ZLA na te dni: {overlaps.map((c) => `${[c.series, c.number].filter(Boolean).join(" ") || "bez numeru"} (${polishDay(c.from)}–${polishDay(c.to)})`).join(", ")}.</p>
-              <p>Anuluj tamto zwolnienie albo wystaw kontynuację od {polishDay(addDays(overlaps.map((c) => c.to).sort().pop(), 1))}.</p>
+              <p>Anuluj {overlaps.length > 1 ? "tamte zwolnienia" : "tamto zwolnienie"}{nextDay <= addDays(facts.examDate, 1) ? ` albo wystaw kontynuację od ${polishDay(nextDay)}` : " albo potwierdź wystawienie mimo nakładających się okresów"}.</p>
               <label className="mt-1 flex items-center gap-2 font-semibold">
                 <input type="checkbox" checked={overlapOk} onChange={(e) => setOverlapOk(e.target.checked)} />
                 Wystawiam mimo nakładających się okresów
@@ -718,7 +818,7 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
 
         {!result && !failure && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3">
-            <button type="button" onClick={onClose} className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100">Anuluj i wróć</button>
+            <button type="button" onClick={onClose} className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100">Zamknij</button>
             {checked && !blockedSend && <p role="status" className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700"><CheckCircle2 size={16} /> Dokument sprawdzony – gotowy do podpisu</p>}
             {checked && overlaps.length > 0 && !overlapOk && <p role="status" className="inline-flex items-center gap-1 text-sm font-semibold text-amber-700"><AlertTriangle size={16} /> Potwierdź nakładające się zwolnienie powyżej</p>}
             <div className="flex gap-2">
@@ -763,7 +863,7 @@ const EZlaIssueModalInner = ({ open, onClose, visitId, patientId, patient, diagn
         onCancelled={(doc) => {
           pastAsked.current = false;
           setPast(null);
-          if (result?.id === doc?.id) setResult(doc);
+          setResults((prev) => prev.map((row) => (row.id === doc?.id ? doc : row)));
           onDocumentsChanged?.(doc);
           if (history.open) loadHistory();
         }}

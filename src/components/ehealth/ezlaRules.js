@@ -38,14 +38,13 @@ export function periodProblem({ from, to }) {
   return "";
 }
 
-export function startProblem({ from, icd, examDate, today, reasonInPast, psychiatrist, psychiatristConfirmed }) {
+export function startProblem({ from, icd, examDate, psychiatrist, psychiatristConfirmed }) {
   if (!from) return "";
   if (from > addDays(examDate, 1)) return "Zwolnienie może zaczynać się najpóźniej dzień po badaniu.";
   const psychiatric = String(icd || "").toUpperCase().startsWith("F");
   const farBack = from < addDays(examDate, -3);
   if (!psychiatric) {
     if (farBack) return "Bez rozpoznania psychiatrycznego (F) zwolnienie może zaczynać się najwyżej 3 dni przed dniem badania.";
-    if ((from < examDate || from < today) && String(reasonInPast || "").trim().length < 3) return "Podaj uzasadnienie zwolnienia wstecznego.";
     return "";
   }
   if (farBack && psychiatrist === false) return "Dłużej niż 3 dni wstecz może wystawić tylko lekarz psychiatra.";

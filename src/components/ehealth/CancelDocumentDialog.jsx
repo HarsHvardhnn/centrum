@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import P1SignDialog from "./P1SignDialog";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import { accessCodeOf } from "./ehealthStatus";
-import { formatPeriod } from "./ezlaFormat";
+import { formatDateTime, formatPeriod } from "./ezlaFormat";
 
 const NAMES = { ezla: "e-ZLA", prescription: "e-recepty", referral: "e-skierowania" };
 
@@ -16,6 +16,8 @@ export default function CancelDocumentDialog({ document: doc, patientName, onClo
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [reasons, setReasons] = useState([]);
+  // A cancelled sick note is confirmed on its own screen, wherever the cancellation was started.
+  const [done, setDone] = useState(null);
   const service = doc?.service;
   const ezla = service === "ezla";
 
@@ -28,6 +30,26 @@ export default function CancelDocumentDialog({ document: doc, patientName, onClo
       .catch((err) => toast.error(unwrapEhealthError(err).message));
   }, [doc?.id]);
 
+  if (done) {
+    const p = done.payload || {};
+    const number = [p.refs?.ezlaSeries, p.refs?.ezlaNumber].filter(Boolean).join(" ");
+    const paper = p.doNotSend || (p.payers || []).some((row) => row.hasPue === false);
+    return (
+      <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-900/60 p-4">
+        <div role="dialog" aria-label="e-ZLA anulowane" className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 text-center text-sm shadow-2xl">
+          <p className="font-bold text-rose-800">Zwolnienie zostało anulowane w ZUS</p>
+          {number && <p className="font-mono text-3xl font-black text-rose-700 line-through">{number}</p>}
+          <p className="text-slate-700">{formatPeriod(p.from, p.to)}</p>
+          <p className="text-xs text-slate-600">
+            Anulowano {formatDateTime(p.cancelledAt)}{p.cancelledByName ? ` · ${p.cancelledByName}` : ""}
+            {p.cancellationReason ? ` · powód: ${[p.cancellationCode, p.cancellationReason].filter(Boolean).join(" – ")}` : ""}
+          </p>
+          {paper && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">Jeśli pacjent dostał już wydruk – poinformuj go o anulowaniu.</p>}
+          <button type="button" onClick={() => { setDone(null); onClose?.(); }} className="rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-bold text-white">Zamknij</button>
+        </div>
+      </div>
+    );
+  }
   if (!doc) return null;
   const payload = doc.payload || {};
   const refs = payload.refs || {};
@@ -58,8 +80,10 @@ export default function CancelDocumentDialog({ document: doc, patientName, onClo
         try {
           const res = await ehealthHelper.cancelDocument(service, doc.id, reason.trim(), ezla ? { note: note.trim() } : {});
           toast.success(ezla ? "e-ZLA anulowane w ZUS." : "Dokument anulowany w P1.");
-          onCancelled?.(res?.data || { ...doc, status: "cancelled" });
-          onClose?.();
+          const cancelled = res?.data || { ...doc, status: "cancelled" };
+          if (ezla) setDone(cancelled);
+          onCancelled?.(cancelled);
+          if (!ezla) onClose?.();
         } catch (err) {
           const { message, eventId } = unwrapEhealthError(err);
           throw new Error(`Nie udało się anulować ${NAMES[service] || "dokumentu"}. ${message}${eventId ? ` Numer zdarzenia: ${eventId}` : ""}`);

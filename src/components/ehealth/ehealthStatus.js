@@ -67,7 +67,8 @@ export function canCancel(doc) {
   if (!doc?.id || doc.service === "eligibility") return false;
   // An e-prescription or e-referral can be cancelled only if P1 accepted it.
   if (doc.service === "prescription" || doc.service === "referral") return doc.status === "submitted" || doc.status === "issued";
-  return doc.status !== "cancelled";
+  // A sick note that was only checked, or never reached ZUS, has nothing to cancel there.
+  return (doc.status === "submitted" || doc.status === "issued") && !doc.payload?.sandboxOnly;
 }
 
 export function canPrint(doc) {
