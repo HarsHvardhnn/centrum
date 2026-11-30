@@ -16,7 +16,7 @@ export default function EventNumber({ value }) {
         }}
         className="inline-flex items-center gap-1 font-semibold text-[#0D5C46]"
       >
-        <Copy size={12} /> Kopiuj
+        <Copy size={12} /> Kopiuj numer
       </button>
     </p>
   );
