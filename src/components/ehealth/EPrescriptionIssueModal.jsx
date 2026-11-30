@@ -166,7 +166,8 @@ function recipeLines(item) {
 
 function recipeDrugName(item) {
   const form = String(item?.recipeForm || "Maść").split(" ")[0];
-  const pack = String(item?.recipePackaging || "").replace(/\(.*\)/, "").trim();
+  // "Czopki (do 6 szt.)", not "Czopki (Czopki do 6 szt.)".
+  const pack = String(item?.recipePackaging || "").replace(/\(.*\)/, "").replace(/^(Czopki|Proszki|Krople|Płyn) /, "").trim();
   return `Lek recepturowy: ${form}${pack ? ` (${pack})` : ""}`;
 }
 

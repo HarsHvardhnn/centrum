@@ -136,8 +136,8 @@ export default function PrescriptionHistoryModal({ open, patientId, patientName,
             const allOn = keys.length > 0 && keys.every((key) => selected[key]);
             return (
               <section key={pack.id} className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs text-slate-600 space-y-1">
+                <div className="px-4 py-3 border-b border-slate-100 flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1 text-xs text-slate-600 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${pack.source === "p1" ? "bg-sky-100 text-sky-800" : "bg-slate-800 text-white"}`}>{pack.source === "p1" ? "P1" : "CM7"}</span>
                       <span className="font-semibold text-slate-900">{pack.date || "—"}</span>
@@ -153,11 +153,11 @@ export default function PrescriptionHistoryModal({ open, patientId, patientName,
                     )}
                   </div>
                   {pack.source === "cm7" && (
-                    <span className="ml-auto">
+                    <span className="shrink-0">
                       <PatientSms documentId={String(pack.id).replace(/^cm7-/, "")} refreshKey={pack.status} statusOnly={pack.status === "cancelled"} className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 inline-flex items-center gap-1.5" />
                     </span>
                   )}
-                  <button type="button" onClick={() => togglePackage(pack)} className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-200 text-[#0D5C46] bg-emerald-50">
+                  <button type="button" onClick={() => togglePackage(pack)} className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-200 text-[#0D5C46] bg-emerald-50">
                     {allOn ? "Odznacz wszystkie" : "Powtórz wszystkie"}
                   </button>
                 </div>
