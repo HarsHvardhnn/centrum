@@ -2325,6 +2325,7 @@ function IssuedBatch({ rows, patient, onCancelled, onClose, onAnother, onFix }) 
                     <p className="text-xs font-semibold text-sky-900">Antybiotyk: recepta ważna 7 dni od {row.items.some((item) => item.realizationFrom) ? "daty realizacji od" : "daty wystawienia"}.</p>
                   )}
                   {cancelled && <p className="text-xs text-rose-700">Ta e-recepta została anulowana i nie można jej zrealizować.{row.result?.payload?.cancellationReason ? ` Powód: ${row.result.payload.cancellationReason}` : ""}</p>}
+                  {cancelled && <PatientSms documentId={row.result.id} refreshKey={row.result.status} statusOnly />}
                 </button>
               );
             })}

@@ -196,6 +196,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
                 </button>
               )}
             </div>
+            {cancelled && row.service === "prescription" && <PatientSms documentId={row.id} refreshKey={row.status} statusOnly />}
             {cancelled && row.payload?.cancelledAt && (
               <p className="mt-1 text-[11px] text-red-700">
                 Anulowano {formatDateTime(row.payload.cancelledAt)}{row.payload.cancelledByName ? ` · ${row.payload.cancelledByName}` : ""}{row.payload.cancellationReason ? ` · powód: ${[row.payload.cancellationCode, row.payload.cancellationReason].filter(Boolean).join(" – ")}` : ""}

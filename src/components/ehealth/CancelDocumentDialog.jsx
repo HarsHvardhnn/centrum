@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import P1SignDialog from "./P1SignDialog";
+import PatientSms from "./PatientSms";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import { accessCodeOf } from "./ehealthStatus";
 import { formatDateTime, formatPeriod } from "./ezlaFormat";
@@ -57,6 +58,7 @@ export default function CancelDocumentDialog({ document: doc, patientName, onClo
             Anulowano {formatDateTime(p.cancelledAt || done.updatedAt)}{p.cancelledByName ? ` · ${p.cancelledByName}` : ""}
             {p.cancellationReason ? ` · powód: ${[p.cancellationCode, p.cancellationReason].filter(Boolean).join(" – ")}` : ""}
           </p>
+          {kind === "prescription" && done.id && <PatientSms documentId={done.id} refreshKey="cancelled" statusOnly />}
           {paper && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">Jeśli pacjent dostał już wydruk – poinformuj go o anulowaniu.</p>}
           <button type="button" onClick={() => { setDone(null); onClose?.(); }} className="rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-bold text-white">Zamknij</button>
         </div>
@@ -105,6 +107,7 @@ export default function CancelDocumentDialog({ document: doc, patientName, onClo
       <div className="space-y-3 text-xs">
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-950">
           <strong>Tej operacji nie można cofnąć.</strong> Dokument zostanie wycofany z {ezla ? "ZUS" : "P1"}.
+          {service === "prescription" && !["PA", "PF"].includes(payload.kind) ? " Pacjent dostanie SMS o anulowaniu." : ""}
         </p>
         <dl className="rounded-xl border border-slate-200 bg-slate-50 p-3">
           {details.map(([label, value]) => (
