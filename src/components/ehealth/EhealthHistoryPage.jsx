@@ -246,10 +246,10 @@ const EhealthHistoryPage = () => {
         </div>
 
         <div className="flex items-center justify-end">
-          <label className="mr-3 flex items-center gap-2 text-sm text-gray-700">
+          {!production && <label className="mr-3 flex items-center gap-2 text-sm text-gray-700">
             <input type="checkbox" checked={showAttempts} onChange={(e) => setShowAttempts(e.target.checked)} />
             Pokaż próby testowe ({rows.filter(isAttempt).length})
-          </label>
+          </label>}
           <button type="button" onClick={() => { setFilters({ ...EMPTY_FILTERS }); setPrintOnly(false); setShowAttempts(false); }} className="rounded-lg border px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
             Wyczyść filtry
           </button>
