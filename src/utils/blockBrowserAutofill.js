@@ -10,6 +10,8 @@ const VALUE = "cm7-no-autofill";
 
 function mark(element) {
   if (!element.matches?.(FIELDS)) return;
+  // Certificate and eWUŚ password fields set their own value (components/ehealth/SecretInput.jsx).
+  if (element.hasAttribute("data-secret")) return;
   if (SKIP_TYPES.has(String(element.getAttribute("type") || "").toLowerCase())) return;
   if (SIGN_IN_PATHS.includes(window.location.pathname.replace(/\/+$/, ""))) return;
   const value = element.tagName === "FORM" ? "off" : VALUE;

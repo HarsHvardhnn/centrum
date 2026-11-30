@@ -52,6 +52,7 @@ export default function SecretInput({ value: given, onChange, reveal = true, cla
         autoCorrect="off"
         autoCapitalize="off"
         spellCheck={false}
+        data-secret="true"
         data-1p-ignore="true"
         data-lpignore="true"
         data-bwignore="true"
