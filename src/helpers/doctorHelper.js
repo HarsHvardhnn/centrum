@@ -45,10 +45,10 @@ const doctorService = {
       formData.append("shortDescription", doctorData.shortDescription || "");
       formData.append("professionalTitle", doctorData.professionalTitle || "");
       formData.append("npwz", doctorData.npwz || "");
-      ["pesel", "secondName", "medfileRole", "prescribingRights"].forEach((k) => {
+      ["pesel", "secondName", "medfileRole", "prescribingRights", "nurseEducation"].forEach((k) => {
         if (doctorData[k] !== undefined) formData.append(k, doctorData[k] || "");
       });
-      ["noSpecialization", "issuesEDocuments", "paAllowed", "showOnWebsite"].forEach((k) => {
+      ["noSpecialization", "issuesEDocuments", "paAllowed", "showOnWebsite", "nurseCourse"].forEach((k) => {
         if (doctorData[k] !== undefined) formData.append(k, doctorData[k] ? "true" : "false");
       });
       if (doctorData.residentialAddress !== undefined) formData.append("residentialAddress", JSON.stringify(doctorData.residentialAddress));
@@ -253,10 +253,10 @@ const doctorService = {
       if (updateData.shortDescription) formData.append("shortDescription", updateData.shortDescription);
       if (updateData.professionalTitle !== undefined) formData.append("professionalTitle", updateData.professionalTitle || "");
       if (updateData.npwz !== undefined) formData.append("npwz", updateData.npwz || "");
-      ["pesel", "secondName", "medfileRole", "prescribingRights"].forEach((k) => {
+      ["pesel", "secondName", "medfileRole", "prescribingRights", "nurseEducation"].forEach((k) => {
         if (updateData[k] !== undefined) formData.append(k, updateData[k] || "");
       });
-      ["noSpecialization", "issuesEDocuments", "paAllowed", "showOnWebsite"].forEach((k) => {
+      ["noSpecialization", "issuesEDocuments", "paAllowed", "showOnWebsite", "nurseCourse"].forEach((k) => {
         if (updateData[k] !== undefined) formData.append(k, updateData[k] ? "true" : "false");
       });
       if (updateData.residentialAddress !== undefined) formData.append("residentialAddress", JSON.stringify(updateData.residentialAddress));
