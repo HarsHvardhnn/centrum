@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { History, X, Search, Copy, CheckCircle2, Printer, Smartphone, Mail, Ban } from "lucide-react";
+import { History, X, Search, Copy, CheckCircle2, Printer, Smartphone, Ban } from "lucide-react";
 import { toast } from "sonner";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
-import { accessCodeOf, canCancel, canPrint } from "./ehealthStatus";
+import { accessCodeOf, canCancel, canPrint, isAttempt } from "./ehealthStatus";
 import { REFERRAL_TYPES, SITE_LABELS } from "./eReferralCatalog";
 import { formatDateTime } from "./ezlaFormat";
 
@@ -10,6 +10,8 @@ const issuedLike = (status) => ["issued", "submitted", "confirmed"].includes(sta
 
 /** Every referral is in exactly one group, so the counters add up. */
 function groupOf(row) {
+  // Attempts of "Tylko sprawdzanie" have their own filter, so that real failures stay visible.
+  if (isAttempt(row)) return "test";
   if (row.status === "cancelled") return "cancelled";
   return issuedLike(row.status) ? "issued" : "failed";
 }
@@ -18,6 +20,7 @@ const BADGE = {
   issued: ["Wystawione", "bg-emerald-50 text-emerald-800"],
   cancelled: ["Anulowane", "bg-rose-50 text-rose-700"],
   failed: ["Nieudane – nie wysłano", "bg-amber-50 text-amber-800"],
+  test: ["Próba testowa – tylko sprawdzone, niewysłane", "bg-slate-100 text-slate-600"],
 };
 
 const typeLabel = (payload) => {
@@ -46,7 +49,7 @@ function Purpose({ text }) {
   );
 }
 
-export default function ReferralHistoryModal({ open, version = 0, patientId, patientName, pesel, phone, email, onClose, onDuplicate, onCancelDocument }) {
+export default function ReferralHistoryModal({ open, version = 0, patientId, patientName, pesel, phone, onClose, onDuplicate, onCancelDocument }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [loading, setLoading] = useState(false);
@@ -72,12 +75,16 @@ export default function ReferralHistoryModal({ open, version = 0, patientId, pat
     return () => { cancelled = true; };
   }, [open, patientId, version]);
 
-  const counts = useMemo(() => rows.reduce((sum, row) => ({ ...sum, [groupOf(row)]: sum[groupOf(row)] + 1 }), { all: rows.length, issued: 0, cancelled: 0, failed: 0 }), [rows]);
+  const counts = useMemo(() => rows.reduce((sum, row) => {
+    const group = groupOf(row);
+    return { ...sum, all: sum.all + (group === "test" ? 0 : 1), [group]: sum[group] + 1 };
+  }, { all: 0, issued: 0, cancelled: 0, failed: 0, test: 0 }), [rows]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return rows.filter((row) => {
-      if (filter !== "all" && groupOf(row) !== filter) return false;
+      const group = groupOf(row);
+      if (filter === "all" ? group === "test" : group !== filter) return false;
       if (!needle) return true;
       const payload = row.payload || {};
       const hay = [
@@ -117,7 +124,7 @@ export default function ReferralHistoryModal({ open, version = 0, patientId, pat
               className="w-full pl-8 pr-3 py-2 border border-slate-300 rounded-full text-sm"
             />
           </div>
-          {[["all", "Wszystkie"], ["issued", "Wystawione"], ["cancelled", "Anulowane"], ["failed", "Nieudane / nie wysłane"]].map(([value, label]) => (
+          {[["all", "Wszystkie"], ["issued", "Wystawione"], ["cancelled", "Anulowane"], ["failed", "Nieudane / nie wysłane"], ["test", "Próby testowe"]].map(([value, label]) => (
             <button key={value} type="button" onClick={() => setFilter(value)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${filter === value ? "bg-[#2563eb] text-white" : "bg-slate-100 text-slate-600"}`}>
               {label} ({counts[value]})
             </button>
@@ -172,7 +179,6 @@ export default function ReferralHistoryModal({ open, version = 0, patientId, pat
                   {code && (
                     <>
                       <button type="button" disabled={!phone} title={phone ? "" : "Brak telefonu pacjenta"} onClick={() => { window.location.href = `sms:${phone}?body=${encodeURIComponent(`Kod e-skierowania: ${code}`)}`; }} className={button}><Smartphone size={14} /> Wyślij SMS</button>
-                      <button type="button" disabled={!email} title={email ? "" : "Brak e-maila pacjenta"} onClick={() => { window.location.href = `mailto:${email}?subject=${encodeURIComponent("e-Skierowanie")}&body=${encodeURIComponent(`Kod dostępu: ${code}`)}`; }} className={button}><Mail size={14} /> Wyślij e-mail</button>
                     </>
                   )}
                   {canCancel(row) && <button type="button" onClick={() => onCancelDocument?.(row)} className={`${button} !border-rose-200 !text-rose-700`}><Ban size={14} /> Anuluj</button>}

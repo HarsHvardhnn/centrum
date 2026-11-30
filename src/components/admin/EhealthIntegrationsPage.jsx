@@ -273,6 +273,12 @@ const EhealthIntegrationsPage = () => {
         secretMasked: res.data.production?.secretMasked,
       }));
       setLastConnectionTest(res.data.lastConnectionTest || lastConnectionTest);
+      setTest((prev) => ({ ...prev, orgUnsent: Boolean(res.data.test?.orgUnsent) }));
+      setProduction((prev) => ({ ...prev, orgUnsent: Boolean(res.data.production?.orgUnsent) }));
+      // The box under "Połączenie" must describe the settings as they are now.
+      ehealthAdminHelper.connectionTest()
+        .then((check) => check?.success && setLastConnectionTest(check.data.lastConnectionTest || check.data))
+        .catch(() => {});
     } catch (err) {
       console.error(err);
       toast.error("Nie udało się zapisać ustawień");
@@ -582,7 +588,7 @@ const EhealthIntegrationsPage = () => {
                   setCreatingOrg(true);
                   const res = await ehealthAdminHelper.createOrganization({ oidRoot });
                   if (!res?.success) throw new Error(res?.error?.message || "Błąd");
-                  setEnvForm({ ...envForm, organizationUuid: res.data.organizationUuid || envForm.organizationUuid });
+                  setEnvForm({ ...envForm, organizationUuid: res.data.organizationUuid || envForm.organizationUuid, orgUnsent: Boolean(res.data.cellsFailed?.length) });
                   toast.success(`${res.data?.updatedInPlace ? "Dane organizacji zaktualizowane w Medfile" : "Organizacja utworzona w Medfile"}. Zaktualizowane komórki: ${res.data?.cellsUpdated ?? 0}.`);
                   if (res.data?.cellsFailed?.length) toast.error(`Nie zaktualizowano komórek: ${res.data.cellsFailed.join("; ")}`);
                 } catch (err) {
@@ -596,6 +602,12 @@ const EhealthIntegrationsPage = () => {
               {creatingOrg ? "Wysyłam…" : "Wyślij dane organizacji do Medfile"}
             </button>
           </div>
+
+          {envForm.orgUnsent && (
+            <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900">
+              Zmiany nie zostały wysłane do Medfile – nowe dokumenty mają jeszcze stare dane. Kliknij „Wyślij dane organizacji do Medfile”.
+            </div>
+          )}
 
           <div className="rounded-lg border border-gray-200 p-3">
             <p className="text-sm font-medium text-gray-700">Dane podmiotu i jednostki</p>

@@ -100,6 +100,11 @@ const ehealthHelper = {
     return apiCaller("GET", "/api/ehealth/runtime").then(unwrap);
   },
 
+  /** Asks P1 whether the referral would be accepted; nothing is sent. */
+  checkReferral(body) {
+    return apiCaller("POST", "/api/ehealth/referrals/check", body).then(unwrap);
+  },
+
   getDraft(service, visitId) {
     return apiCaller("GET", `/api/ehealth/drafts/${service}/${visitId}`, null).then(unwrap);
   },

@@ -17,6 +17,7 @@ import { getIssueCellId } from "./issueCell";
 import { batchOutcome, rowError, rowState } from "./prescriptionOutcome";
 import { classifyDrug } from "./drugClass";
 import P1SignDialog from "./P1SignDialog";
+import CancelDocumentDialog from "./CancelDocumentDialog";
 
 const PAYMENTS = [
   { value: "100%", label: "100%" },
@@ -1073,16 +1074,9 @@ export default function EPrescriptionIssueModal({
     else toast.success(rows.length > 1 ? `Podpisano ${rows.length} recepty. Każda ma osobny kod.` : "E-recepta jest na liście dokumentów tej wizyty.");
   };
 
-  const cancelIssued = async (id, reason) => {
-    try {
-      const res = await ehealthHelper.cancelDocument("prescription", id, reason);
-      setIssued((prev) => prev.map((row) => (row.result?.id === id ? { ...row, result: res?.data || { ...row.result, status: "cancelled" } } : row)));
-      onDocumentsChanged?.();
-      toast.success("e-Recepta anulowana.");
-    } catch (err) {
-      toast.error(unwrapEhealthError(err).message);
-      throw err;
-    }
+  const applyCancelled = (cancelled) => {
+    setIssued((prev) => prev.map((row) => (row.result?.id === cancelled.id ? { ...row, result: cancelled } : row)));
+    onDocumentsChanged?.();
   };
 
   return (
@@ -1118,7 +1112,7 @@ export default function EPrescriptionIssueModal({
           <IssuedBatch
             rows={issued}
             patient={details}
-            onCancel={cancelIssued}
+            onCancelled={applyCancelled}
             onClose={onClose}
             onFix={() => setIssued([])}
             onAnother={() => {
@@ -2047,7 +2041,7 @@ function PreviewOverlay({ items, header, onClose }) {
 }
 
 
-function IssuedBatch({ rows, patient, onCancel, onClose, onAnother, onFix }) {
+function IssuedBatch({ rows, patient, onCancelled, onClose, onAnother, onFix }) {
   const [active, setActive] = useState(0);
   const [previewUrl, setPreviewUrl] = useState("");
   const [previewError, setPreviewError] = useState("");
@@ -2214,76 +2208,12 @@ function IssuedBatch({ rows, patient, onCancel, onClose, onAnother, onFix }) {
           )}
         </div>
       </div>
-      {cancelFor?.result?.id && (
-        <CancelPrescriptionModal
-          row={cancelFor}
-          patient={patient}
-          onClose={() => setCancelFor(null)}
-          onConfirm={async (reason) => {
-            await onCancel(cancelFor.result.id, reason);
-            setCancelFor(null);
-          }}
-        />
-      )}
+      <CancelDocumentDialog
+        document={cancelFor?.result?.id ? { ...cancelFor.result, service: "prescription" } : null}
+        patientName={patient?.name || ""}
+        onClose={() => setCancelFor(null)}
+        onCancelled={onCancelled}
+      />
     </div>
-  );
-}
-
-function CancelPrescriptionModal({ row, patient, onClose, onConfirm }) {
-  const [reason, setReason] = useState("");
-  const [reasonError, setReasonError] = useState("");
-  const code = accessCodeOf(row.result);
-  const drugs = row.items.map((item) => item.drug?.name).filter(Boolean).join(", ");
-
-  return (
-    <P1SignDialog
-      open
-      isDestructive
-      title="Autoryzacja anulowania e-Recepty"
-      actionText="Podpisz i anuluj w P1"
-      doctorLine={[patient?.doctorName, patient?.pwz ? `PWZ ${patient.pwz}` : ""].filter(Boolean).join(" · ")}
-      onClose={onClose}
-      onConfirm={async () => {
-        if (reason.trim().length < 5) {
-          setReasonError("Powód anulowania musi mieć co najmniej 5 znaków.");
-          throw new Error("Powód anulowania musi mieć co najmniej 5 znaków.");
-        }
-        setReasonError("");
-        await onConfirm(reason.trim());
-      }}
-    >
-      <div className="space-y-3.5">
-        <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-2.5 text-amber-950">
-          <AlertTriangle size={18} className="text-amber-600 shrink-0 mt-0.5" />
-          <div className="text-xs leading-relaxed">
-            <strong className="font-bold text-amber-900 block mb-0.5">Uwaga: Ta operacja trwale wycofa dokument z systemu P1.</strong>
-            Wpisz powód anulowania i hasło do certyfikatu ZUS.
-          </div>
-        </div>
-        <div className="bg-slate-50 rounded-xl border border-slate-200 p-3 text-xs space-y-1">
-          <div className="flex items-center justify-between text-slate-600">
-            <span>Kod dostępu / Pacjent:</span>
-            <span className="font-mono font-bold text-slate-800">{code || "—"} — {patient?.name || "—"}</span>
-          </div>
-          {drugs && (
-            <div className="flex items-start justify-between text-slate-600 pt-1 border-t border-slate-200">
-              <span className="shrink-0 mr-2">Pozycje leków:</span>
-              <span className="font-medium text-slate-700 text-right">{drugs}</span>
-            </div>
-          )}
-        </div>
-        <div className="space-y-1.5">
-          <label className="block text-xs font-bold text-slate-700">Powód anulowania w rejestrze P1 <span className="text-rose-600">*</span></label>
-          <textarea
-            rows={2}
-            value={reason}
-            onChange={(e) => { setReason(e.target.value); setReasonError(""); }}
-            placeholder="np. Błąd formalny, pomyłka w dawkowaniu leku, zmiana decyzji klinicznej..."
-            className={`w-full p-2.5 bg-white border rounded-xl text-xs ${reasonError ? "border-rose-400" : "border-slate-200"}`}
-          />
-          {reasonError && <p className="text-[11px] text-rose-600 font-medium">{reasonError}</p>}
-        </div>
-      </div>
-    </P1SignDialog>
   );
 }

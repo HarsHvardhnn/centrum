@@ -17,6 +17,7 @@ import {
   canCancel,
   canPrint,
   accessCodeOf,
+  isAttempt,
 } from "./ehealthStatus";
 
 /** A sent sick note whose employer will not receive it electronically: it has to be printed, signed and handed over. */
@@ -47,6 +48,7 @@ const EhealthHistoryPage = () => {
   const [accessDoc, setAccessDoc] = useState(null);
   const [cancelling, setCancelling] = useState(null);
   const [printOnly, setPrintOnly] = useState(false);
+  const [showAttempts, setShowAttempts] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -117,7 +119,9 @@ const EhealthHistoryPage = () => {
     }
   };
 
-  const shownRows = printOnly ? rows.filter(needsEmployerPrint) : rows;
+  // Check-only attempts are shown on request, or when a status is being searched for.
+  const listed = showAttempts || filters.status ? rows : rows.filter((row) => !isAttempt(row));
+  const shownRows = printOnly ? listed.filter(needsEmployerPrint) : listed;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" });
   const monday = (() => {
     const d = new Date(`${today}T12:00:00Z`);
@@ -236,8 +240,12 @@ const EhealthHistoryPage = () => {
           </div>
         </div>
 
-        <div className="flex justify-end">
-          <button type="button" onClick={() => { setFilters({ ...EMPTY_FILTERS }); setPrintOnly(false); }} className="rounded-lg border px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+        <div className="flex items-center justify-end">
+          <label className="mr-3 flex items-center gap-2 text-sm text-gray-700">
+            <input type="checkbox" checked={showAttempts} onChange={(e) => setShowAttempts(e.target.checked)} />
+            Pokaż próby testowe ({rows.filter(isAttempt).length})
+          </label>
+          <button type="button" onClick={() => { setFilters({ ...EMPTY_FILTERS }); setPrintOnly(false); setShowAttempts(false); }} className="rounded-lg border px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
             Wyczyść filtry
           </button>
         </div>

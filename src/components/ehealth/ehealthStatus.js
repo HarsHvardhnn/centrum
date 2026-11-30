@@ -89,3 +89,6 @@ export function accessCodeOf(doc) {
   const m = raw.match(/^(\d{4})\d{11}$/);
   return m ? m[1] : raw;
 }
+
+/** A check-only attempt: verified, never sent to P1 or ZUS. */
+export const isAttempt = (row) => row?.status === "draft" || Boolean(row?.payload?.sandboxOnly);

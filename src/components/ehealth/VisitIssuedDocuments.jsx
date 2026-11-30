@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useSearchParams } from "react-router-dom";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
-import { SERVICE_LABELS, accessCodeOf, canCancel, canPrint } from "./ehealthStatus";
+import { isAttempt, SERVICE_LABELS, accessCodeOf, canCancel, canPrint } from "./ehealthStatus";
 import { formatDateTime, formatPeriod } from "./ezlaFormat";
 import CancelDocumentDialog from "./CancelDocumentDialog";
 
@@ -28,7 +28,6 @@ function statusView(status, service) {
 }
 
 /** Only checked, never sent: not a document of the patient. */
-const isAttempt = (row) => row.status === "draft" || Boolean(row.payload?.sandboxOnly);
 
 const needsPrintout = (row) =>
   row.service === "ezla" && ["submitted", "issued"].includes(row.status) && !isAttempt(row)
@@ -159,7 +158,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, pat
                   <span className="text-sm font-semibold text-gray-900">{titleOf(service, index)}</span>
                   <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${badge.className}`}>{badge.label}</span>
                   {needsPrintout(row) && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Wymagany wydruk</span>}
-                  {code && <span className="text-xs text-gray-600">PIN: <span className="font-mono font-semibold">{code}</span></span>}
+                  {code && <span className="text-xs text-gray-600">Kod dostępu: <span className="font-mono font-semibold">{code}</span></span>}
                 </div>
                 {summary && <p className="text-xs text-gray-600 mt-1">{summary}</p>}
                 {row.error?.message && (

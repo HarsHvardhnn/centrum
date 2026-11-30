@@ -2073,8 +2073,12 @@ const PatientDetailsPage = () => {
             govtId: saved.pesel || prev.govtId,
             dateOfBirth: saved.birthDate || prev.dateOfBirth,
             address: saved.street || prev.address,
+            // Without the number the next form would show the old address and block signing again.
+            houseNumber: saved.houseNumber ?? prev.houseNumber,
+            apartmentNumber: saved.unitId ?? prev.apartmentNumber,
             city: saved.city || prev.city,
             pinCode: saved.postalCode || prev.pinCode,
+            phoneCode: saved.phoneCode || prev.phoneCode,
             phone: saved.phone || prev.phone,
             email: saved.email || prev.email,
           }));

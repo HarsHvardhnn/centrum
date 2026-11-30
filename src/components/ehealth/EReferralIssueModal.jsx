@@ -9,6 +9,7 @@ import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import appointmentHelper from "../../helpers/appointmentHelper";
 import { accessCodeOf, canCancel, canPrint } from "./ehealthStatus";
 import P1SignDialog from "./P1SignDialog";
+import CancelDocumentDialog from "./CancelDocumentDialog";
 import IssueSummaryBar from "./IssueSummaryBar";
 import { getIssueCellId } from "./issueCell";
 import ReferralHistoryModal from "./ReferralHistoryModal";
@@ -83,8 +84,7 @@ const EReferralIssueModal = ({
   const [result, setResult] = useState(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [cancelTarget, setCancelTarget] = useState(null);
-  const [cancelReason, setCancelReason] = useState("");
-  const [cancelReasonError, setCancelReasonError] = useState("");
+  const [checking, setChecking] = useState(false);
   const [historyVersion, setHistoryVersion] = useState(0);
   const { rows: resortRows, versionDate, error: resortError } = useResortCodes();
   const visitIcd = useMemo(() => visitDiagnosisRows(diagnoses), [diagnoses]);
@@ -114,6 +114,12 @@ const EReferralIssueModal = ({
     setMissing({});
     setChecked("");
   };
+
+  // Corrected patient data: the old "Uzupełnij" messages no longer apply; the next check lists what is left.
+  useEffect(() => {
+    setErrors([]);
+    setMissing({});
+  }, [details]);
 
   // A nurse or midwife refers only for the diagnostic tests on the ministry's list.
   const nurseProfile = useNurseProfile();
@@ -197,7 +203,7 @@ const EReferralIssueModal = ({
     }
     setProcIndex(index);
     const rows = await appointmentHelper.searchIcd9(value.trim()).catch(() => []);
-    setProcHits(Array.isArray(rows) ? rows.slice(0, 8) : []);
+    setProcHits(Array.isArray(rows) ? rows : []);
     setProcQuery(value.trim());
   };
 
@@ -237,11 +243,7 @@ const EReferralIssueModal = ({
     setSignOpen(true);
   };
 
-  const submit = async () => {
-    if (!visitId || !patientId) {
-      toast.error("Brak wizyty lub pacjenta — otwórz kartę wizyty");
-      return;
-    }
+  const buildPayload = () => {
     const icd = parseCoded(primaryIcd10);
     const parsedProcedures = procedures
       .map(parseCoded)
@@ -272,6 +274,32 @@ const EReferralIssueModal = ({
       doctorName: patient?.doctorName || "",
       patientForDocument: patientForDocument(details),
     };
+    return payload;
+  };
+
+  /** The form's own checks, then P1's: a refused komórka or code is reported before signing. */
+  const checkDocument = async () => {
+    if (!validate() || !visitId || !patientId) return;
+    const checkedSnapshot = snapshot;
+    setChecking(true);
+    setChecked("");
+    try {
+      await ehealthHelper.checkReferral({ visitId, patientId, payload: buildPayload() });
+      setChecked(checkedSnapshot);
+    } catch (err) {
+      const info = unwrapEhealthError(err);
+      setErrors([info.offline ? "Brak połączenia – nie można sprawdzić dokumentu w P1." : `P1: ${info.message}${info.eventId ? ` Numer zdarzenia: ${info.eventId}` : ""}`]);
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const submit = async () => {
+    if (!visitId || !patientId) {
+      toast.error("Brak wizyty lub pacjenta — otwórz kartę wizyty");
+      return;
+    }
+    const payload = buildPayload();
     try {
       const res = await ehealthHelper.submitReferral({ visitId, patientId, payload, idempotencyKey: idempotencyKey() });
       if (!res?.success || !res.data) throw new Error(res?.error?.message || "Brak odpowiedzi o dokumencie.");
@@ -306,27 +334,12 @@ const EReferralIssueModal = ({
     toast.success("Dane skierowania wstawiono do formularza");
   };
 
-  const askCancel = (doc) => {
-    setCancelReason("");
-    setCancelReasonError("");
-    setCancelTarget(doc);
-  };
+  const askCancel = (doc) => setCancelTarget(doc);
 
-  const confirmCancel = async () => {
-    if (cancelReason.trim().length < 5) {
-      setCancelReasonError("Powód anulowania musi mieć co najmniej 5 znaków.");
-      throw new Error("Powód anulowania musi mieć co najmniej 5 znaków.");
-    }
-    try {
-      const res = await ehealthHelper.cancelDocument("referral", cancelTarget.id, cancelReason.trim());
-      if (result?.id === cancelTarget.id) setResult(res.data || { ...result, status: "cancelled" });
-      setCancelTarget(null);
-      setHistoryVersion((v) => v + 1);
-      onDocumentsChanged?.();
-      toast.success("Anulowano e-skierowanie");
-    } catch (err) {
-      throw new Error(`Nie udało się anulować e-skierowania. ${unwrapEhealthError(err).message}`);
-    }
+  const applyCancelled = (cancelled) => {
+    if (result?.id === cancelled.id) setResult(cancelled);
+    setHistoryVersion((v) => v + 1);
+    onDocumentsChanged?.();
   };
 
   const sendCode = (kind) => {
@@ -385,7 +398,6 @@ const EReferralIssueModal = ({
           {accepted && (
             <>
               <button type="button" disabled={!phone} title={phone ? "" : "Brak telefonu pacjenta"} onClick={() => sendCode("sms")} className="py-2 border rounded-xl font-bold disabled:opacity-40">Wyślij SMS</button>
-              <button type="button" disabled={!email} title={email ? "" : "Brak e-maila pacjenta"} onClick={() => sendCode("email")} className="py-2 border rounded-xl font-bold disabled:opacity-40">Wyślij e-mail</button>
             </>
           )}
           {canPrint(result) && (
@@ -529,6 +541,9 @@ const EReferralIssueModal = ({
                       visitDiagnoses={visitIcd}
                       onChange={(next) => set({ primaryIcd10: next.code ? formatCoded(next.code, next.name || next.code) : "", extraIcd10: next.extra || [] })}
                     />
+                    {parseCoded(primaryIcd10).code.includes("*") && (
+                      <p role="alert" className="mt-1 text-xs font-semibold text-amber-800">Kod z gwiazdką opisuje objaw choroby podstawowej. Jako rozpoznanie główne zwykle wpisuje się chorobę podstawową – sprawdź wybór.</p>
+                    )}
                   </div>
                   <div className="sm:col-span-3">
                     <div className="font-medium text-gray-800 text-sm">Strona ciała</div>
@@ -556,9 +571,9 @@ const EReferralIssueModal = ({
                         ) : null}
                       </div>
                       {procIndex === index && (procHits.length > 0 || value.trim().length >= 2) && (
-                        <div className="mt-1 bg-white border rounded-xl max-h-40 overflow-y-auto">
+                        <div className="mt-1 bg-white border rounded-xl max-h-72 overflow-y-auto">
                           {nurse && <p className="px-3 py-1 text-[10px] text-amber-800">Tylko badania z wykazu dla pielęgniarek i położnych.</p>}
-                          {[...procHits].sort((a, b) => Number(mayOrder(b.code)) - Number(mayOrder(a.code))).map((row) => (row.group || !mayOrder(row.code) ? (
+                          {[...procHits].sort((a, b) => Number(mayOrder(b.code)) - Number(mayOrder(a.code))).slice(0, 60).map((row) => (row.group || !mayOrder(row.code) ? (
                             <p key={`${row.code}-${row.name}`} className="flex gap-2 bg-slate-50 px-3 py-1.5 text-slate-400" title="Grupa procedur – wybierz kod szczegółowy">
                               <span className="font-mono">{row.code}</span><span className="flex-1 font-semibold">{row.name}</span><span className="shrink-0 text-[10px]">{row.group ? "grupa" : "poza wykazem"}</span>
                             </p>
@@ -567,6 +582,7 @@ const EReferralIssueModal = ({
                               <span className="font-mono mr-2">{row.code}</span>{row.name || row.display}
                             </button>
                           )))}
+                          {procHits.length > 60 && <p className="px-3 py-1.5 text-[11px] font-semibold text-amber-800">Jest więcej wyników – wpisz więcej znaków albo kod.</p>}
                           {procHits.length === 0 && procQuery === value.trim() && <p className="px-3 py-2 text-slate-500">Brak kodów ICD-9 dla „{value.trim()}”.</p>}
                           <button type="button" onMouseDown={(e) => { e.preventDefault(); setProcIndex(-1); }} className="w-full text-right px-3 py-1.5 text-[11px] font-semibold text-slate-500 hover:bg-slate-50">Zamknij listę</button>
                         </div>
@@ -607,8 +623,8 @@ const EReferralIssueModal = ({
           <div className="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-white px-6 py-3">
             {checkedOk && <span className="mr-auto self-center text-xs font-semibold text-emerald-700">Dokument sprawdzony – gotowy do podpisu</span>}
             {changedSinceCheck && <span className="mr-auto self-center text-xs font-semibold text-amber-700">Zmieniono dane – sprawdź dokument ponownie przed podpisem.</span>}
-            <button type="button" onClick={onClose} className="px-4 py-2 border rounded-xl font-bold text-xs">Anuluj</button>
-            <button type="button" onClick={validate} className="px-4 py-2 border border-slate-300 rounded-xl font-bold text-xs">Sprawdź dokument</button>
+            <button type="button" onClick={onClose} className="px-4 py-2 border rounded-xl font-bold text-xs">Zamknij</button>
+            <button type="button" onClick={checkDocument} disabled={checking} className="px-4 py-2 border border-slate-300 rounded-xl font-bold text-xs disabled:opacity-50">{checking ? "Sprawdzam w P1…" : "Sprawdź dokument"}</button>
             <button type="button" onClick={startSigning} disabled={!checkedOk} title={checkedOk ? "" : "Najpierw sprawdź dokument"} className="px-5 py-2.5 bg-blue-700 text-white rounded-xl font-bold text-xs disabled:cursor-not-allowed disabled:opacity-40">Zapisz i przejdź do podpisu</button>
           </div>
         )}
@@ -637,40 +653,12 @@ const EReferralIssueModal = ({
         onClose={() => setSignOpen(false)}
         onConfirm={submit}
       />
-      <P1SignDialog
-        open={Boolean(cancelTarget)}
-        isDestructive
-        title="Autoryzacja anulowania w P1"
-        actionText="Podpisz i anuluj w P1"
-        plainText="Potwierdź anulowanie e-skierowania w P1. Tej operacji nie można cofnąć."
-        doctorLine={doctorLine}
+      <CancelDocumentDialog
+        document={cancelTarget ? { ...cancelTarget, service: "referral" } : null}
+        patientName={details?.name || patient?.name || ""}
         onClose={() => setCancelTarget(null)}
-        onConfirm={confirmCancel}
-      >
-        <div className="space-y-3.5">
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-950">
-            <strong className="font-bold text-amber-900 block mb-0.5">Uwaga: Ta operacja trwale wycofa dokument z systemu P1.</strong>
-            Wpisz powód anulowania i hasło do certyfikatu ZUS.
-          </div>
-          <div className="bg-slate-50 rounded-xl border border-slate-200 p-3 text-xs">
-            <div className="flex items-center justify-between text-slate-600">
-              <span>Kod dostępu / Pacjent:</span>
-              <span className="font-mono font-bold text-slate-800">{accessCodeOf(cancelTarget) || "—"} — {details?.name || patient?.name || "—"}</span>
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-slate-700">Powód anulowania w rejestrze P1 <span className="text-rose-600">*</span></label>
-            <textarea
-              rows={2}
-              value={cancelReason}
-              onChange={(e) => { setCancelReason(e.target.value); setCancelReasonError(""); }}
-              placeholder="np. Błąd formalny, pomyłka w kodzie ICD-10, zmiana wskazań medycznych..."
-              className={`w-full p-2.5 bg-white border rounded-xl text-xs ${cancelReasonError ? "border-rose-400" : "border-slate-200"}`}
-            />
-            {cancelReasonError && <p className="text-[11px] text-rose-600 font-medium">{cancelReasonError}</p>}
-          </div>
-        </div>
-      </P1SignDialog>
+        onCancelled={applyCancelled}
+      />
     </div>
   );
 };
