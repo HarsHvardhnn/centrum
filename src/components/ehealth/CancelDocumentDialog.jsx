@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import P1SignDialog from "./P1SignDialog";
 import PatientSms from "./PatientSms";
-import EZlaIssuedView from "./EZlaIssuedView";
+import EZlaIssuedView, { otherParts } from "./EZlaIssuedView";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import { accessCodeOf } from "./ehealthStatus";
 import { formatDateTime, formatPeriod } from "./ezlaFormat";
@@ -138,6 +138,11 @@ export default function CancelDocumentDialog({ document: doc, patientName, onClo
           <strong>Tej operacji nie można cofnąć.</strong> Dokument zostanie wycofany z {ezla ? "ZUS" : "P1"}.
           {service === "prescription" && !["PA", "PF"].includes(payload.kind) ? " Pacjent dostanie SMS o anulowaniu." : ""}
         </p>
+        {ezla && otherParts(payload.split, refs).map((part) => (
+          <p key={part.number} role="status" className="rounded-xl border border-sky-300 bg-sky-50 p-3 text-sky-900">
+            Anulujesz tylko {number} ({formatPeriod(payload.from, payload.to)}). Zwolnienie ma też drugie zaświadczenie: <strong>{part.series} {part.number} ({formatPeriod(part.from, part.to)})</strong> – jeśli i ono jest błędne, anuluj je osobno.
+          </p>
+        ))}
         <dl className="rounded-xl border border-slate-200 bg-slate-50 p-3">
           {details.map(([label, value]) => (
             <div key={label} className="flex justify-between gap-3 py-0.5">

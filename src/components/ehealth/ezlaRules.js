@@ -58,6 +58,14 @@ export function startProblem({ from, icd, examDate, psychiatrist, psychiatristCo
 export function justificationNeeded(from, today) {
   return Boolean(from) && from < addDays(today, -3);
 }
+/**
+ * A leave that starts more than 3 days back and still runs within the last 3 days is split by ZUS into two
+ * certificates (the back-dated part and the rest), each with its own number.
+ */
+export function willBeSplit({ from, to, today }) {
+  return justificationNeeded(from, today) && Boolean(to) && to >= addDays(today, -3);
+}
+
 export const JUSTIFICATION_MISSING = "Zwolnienie zaczyna się więcej niż 3 dni wstecz – wpisz uzasadnienie (wymaga tego ZUS).";
 
 export function hospitalProblem({ from, to, hospitalFrom, hospitalTo }) {

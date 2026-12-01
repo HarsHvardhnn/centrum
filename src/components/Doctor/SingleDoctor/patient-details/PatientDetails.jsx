@@ -29,6 +29,7 @@ import { TestsSection } from "./medications/TestSection";
 import { EzlaSection } from "./medications/EzlaSection";
 import VisitClinicDocuments, { VisitFilePreview } from "./VisitClinicDocuments";
 import EhealthIssueShortcuts from "../../../ehealth/EhealthIssueShortcuts";
+import { takeInterrupted, interruptedMessage } from "../../../ehealth/signingInterrupted";
 import ReferralRealizationCard from "../../../ehealth/ReferralRealizationCard";
 import EhealthDocumentPanel from "../../../ehealth/EhealthDocumentPanel";
 import { shownGender } from "../../../../utils/patientRules";
@@ -495,6 +496,19 @@ const PatientDetailsPage = () => {
   const [ehealthTick, setEhealthTick] = useState(0);
   const [issueService, setIssueService] = useState(null);
   const [issuePayload, setIssuePayload] = useState(null);
+
+  // The session ended while a document of this visit was being signed: say whether it went out.
+  useEffect(() => {
+    if (isLoading || !currentAppointmentId) return;
+    const note = takeInterrupted(currentAppointmentId);
+    if (!note) return;
+    ehealthHelper.history({ visitId: currentAppointmentId, service: note.service }).then((res) => {
+      const message = interruptedMessage(note, res?.data);
+      (message.sent ? toast.success : toast.warning)(message.text, { id: "signing-interrupted", duration: Infinity, closeButton: true });
+    }).catch(() => {
+      toast.warning("Sesja skończyła się w trakcie podpisu. Sprawdź listę dokumentów wizyty, zanim wystawisz dokument ponownie.", { id: "signing-interrupted", duration: Infinity, closeButton: true });
+    });
+  }, [isLoading, currentAppointmentId]);
 
   // "Powiel" in Historia e-Zdrowie lands here: the copy opens once the visit's patient is loaded.
   const location = useLocation();

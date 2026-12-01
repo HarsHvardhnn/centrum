@@ -5,6 +5,8 @@ import { formatDateTime, formatPeriod } from "./ezlaFormat";
 import { polishDay } from "./ezlaRules";
 import useEhealthRuntime from "../../hooks/useEhealthRuntime";
 
+export const otherParts = (split, refs) => (split?.parts || []).filter((part) => part.number !== refs?.ezlaNumber);
+
 const INSTITUTIONS = { KRUS: "KRUS", INNE_W_POLSCE: "inny ubezpieczyciel w Polsce", W_INNYM_PANSTWIE: "ubezpieczyciel w innym państwie" };
 
 /**
@@ -34,6 +36,7 @@ export default function EZlaIssuedView({ result, days, busy, onPreview, onPrint,
   const payerName = payer?.name || payer?.id;
   const payerId = payer?.id ? `${payer.type === "2" ? "PESEL" : payer.type === "3" ? "Paszport" : "NIP"}: ${payer.id}` : "";
   const hospital = payload.hospitalFrom && payload.hospitalTo ? formatPeriod(payload.hospitalFrom, payload.hospitalTo) : "";
+  const split = payload.split;
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
@@ -74,6 +77,14 @@ export default function EZlaIssuedView({ result, days, busy, onPreview, onPrint,
           </p>
         )}
       </div>
+
+      {split && (
+        <p role="status" className="rounded-xl border border-sky-300 bg-sky-50 p-3 text-xs text-sky-900">
+          ZUS podzielił zwolnienie {formatPeriod(split.from, split.to)} na {split.total} zaświadczenia. To obejmuje {formatPeriod(payload.from, payload.to)}.{" "}
+          {otherParts(split, refs).map((part) => `Drugie: ${part.series} ${part.number} (${formatPeriod(part.from, part.to)}).`).join(" ")}{" "}
+          <strong>Każde ma własny wydruk i anuluje się je osobno.</strong>
+        </p>
+      )}
 
       {!checkOnly && <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <button type="button" onClick={onPreview} className="flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">

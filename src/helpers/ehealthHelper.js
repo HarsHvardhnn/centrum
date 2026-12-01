@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { apiCaller, axiosInstance } from "../utils/axiosInstance";
+import { whileSigning } from "../components/ehealth/signingInterrupted";
 import { obtainSigning, takeProvidedSigning } from "../components/ehealth/ehealthSigning";
 
 const unwrap = (response) => response.data;
@@ -143,7 +144,7 @@ const ehealthHelper = {
 
   async submitPrescription(body) {
     const signing = await obtainSigning({ title: "Podpis e-recepty", actionText: "Podpisz i wyślij" });
-    return apiCaller("POST", "/api/ehealth/prescriptions", signing ? { ...body, signing } : body).then(unwrap);
+    return whileSigning("prescription", body.visitId, () => apiCaller("POST", "/api/ehealth/prescriptions", signing ? { ...body, signing } : body).then(unwrap));
   },
 
   async retryPrescription(id) {
@@ -153,7 +154,7 @@ const ehealthHelper = {
 
   async submitReferral(body) {
     const signing = await obtainSigning({ title: "Podpis e-skierowania", actionText: "Podpisz i wyślij" });
-    return apiCaller("POST", "/api/ehealth/referrals", signing ? { ...body, signing } : body).then(unwrap);
+    return whileSigning("referral", body.visitId, () => apiCaller("POST", "/api/ehealth/referrals", signing ? { ...body, signing } : body).then(unwrap));
   },
 
   async retryReferral(id) {
@@ -164,7 +165,7 @@ const ehealthHelper = {
   submitEzla(body) {
     // The signing window handed over the certificate password for this one signature.
     const signing = takeProvidedSigning();
-    return apiCaller("POST", "/api/ehealth/ezla", signing ? { ...body, signing } : body).then(unwrap);
+    return whileSigning("ezla", body.visitId, () => apiCaller("POST", "/api/ehealth/ezla", signing ? { ...body, signing } : body).then(unwrap));
   },
 
   ezlaAddresses(patientId) {

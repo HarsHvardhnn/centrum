@@ -2,6 +2,7 @@ import useEhealthDraft from "../../hooks/useEhealthDraft";
 import DraftNotice from "./DraftNotice";
 import React, { useEffect, useRef, useState } from "react";
 import IssueSummaryBar from "./IssueSummaryBar";
+import { formatPeriod } from "./ezlaFormat";
 import IssuePatientCard, { normalizePatient, patientForDocument } from "./IssuePatientCard";
 import EZlaIssuedView from "./EZlaIssuedView";
 import EZlaHistoryModal, { buildLeaveCards } from "./EZlaHistoryModal";
@@ -15,7 +16,7 @@ import ZusCertificateGate from "./ZusCertificateGate";
 import { endZusSession, signingRequired, signingStored } from "./ehealthSigning";
 import IcdField from "./IcdField";
 import { icdRoot, visitDiagnosisRows } from "./visitIcd";
-import { RELATIONSHIPS, addDays, careBirthProblem, justificationNeeded, polishDay, relationshipFor, todayWarsaw } from "./ezlaRules";
+import { willBeSplit, RELATIONSHIPS, addDays, careBirthProblem, justificationNeeded, polishDay, relationshipFor, todayWarsaw } from "./ezlaRules";
 import useEhealthRuntime from "../../hooks/useEhealthRuntime";
 import { COUNTRY_NAMES } from "./countries";
 import {
@@ -128,6 +129,8 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
   // A leave starting in the past may be explained; more than 3 days back ZUS requires it.
   const mayExplain = Boolean(form.startDate) && (form.startDate < facts.examDate || form.startDate < today);
   const mustExplain = justificationNeeded(form.startDate, today);
+  const twoCertificates = willBeSplit({ from: form.startDate, to: form.endDate, today });
+  const psychiatricPast = psychiatric && Boolean(form.startDate) && form.startDate < addDays(facts.examDate, -3);
   const asksPsychiatrist = psychiatric && facts.psychiatrist === null && Boolean(form.startDate) && form.startDate < addDays(facts.examDate, -3);
   const days = dayCount(form.startDate, form.endDate);
   const careWarning = form.isCare && form.familyBirth ? careBirthProblem({ relationship: form.relationship, birth: form.familyBirth, from: form.startDate, today }) : "";
@@ -541,6 +544,7 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
               <p className="text-[10px] font-bold uppercase tracking-widest text-indigo-200">{zus.place?.name || "Centrum Medyczne 7"} • Zakład Ubezpieczeń Społecznych</p>
               <h3 className="text-lg font-bold">{failure ? "e-ZLA nie zostało wystawione" : "Moduł wystawiania e-ZLA"}</h3>
               {zus.place && <p className="text-xs text-indigo-100">Miejsce udzielania świadczeń (z ZUS): {zus.place.address} · NIP {zus.place.nip}</p>}
+              {!zus.place && zus.state === "loading" && !zusMissing && pesel.length === 11 && <p role="status" className="text-xs text-indigo-200">Wczytywanie miejsca udzielania świadczeń z ZUS…</p>}
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -591,7 +595,7 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
                 const payer = doc.payload?.payers?.[0];
                 return (
                   <section key={doc.id} className="space-y-2">
-                    {results.length > 1 && <h4 className="mx-auto max-w-4xl text-sm font-bold text-slate-800">e-ZLA {index + 1} z {results.length} · płatnik: {payer?.name || payer?.id}</h4>}
+                    {results.length > 1 && <h4 className="mx-auto max-w-4xl text-sm font-bold text-slate-800">e-ZLA {index + 1} z {results.length} · płatnik: {payer?.name || payer?.id}{doc.payload?.split ? ` · ${formatPeriod(doc.payload.from, doc.payload.to)}` : ""}</h4>}
                     {doc.status === "failed" ? (
                       <p role="alert" className="mx-auto max-w-4xl rounded-xl border-2 border-rose-300 bg-rose-50 p-4 text-sm text-rose-800">Nie wysłano: {doc.error?.message || "ZUS nie podał przyczyny."}</p>
                     ) : (
@@ -770,8 +774,8 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
                         </>
                       )}
                       <label className="block text-xs font-semibold text-slate-600">Pokrewieństwo (kod ZUS) *
-                        <select value={form.relationship} onChange={(e) => patch({ relationship: e.target.value })} className={`mt-1 w-full rounded-lg border px-2 py-2 text-sm font-normal ${errors.relationship || careWarning ? "border-rose-400" : ""}`}>
-                          <option value="">Wybierz</option>
+                        <select value={form.relationship} disabled={!form.familyBirth} onChange={(e) => patch({ relationship: e.target.value })} className={`mt-1 w-full rounded-lg border px-2 py-2 text-sm font-normal disabled:bg-slate-100 disabled:text-slate-400 ${errors.relationship || careWarning ? "border-rose-400" : ""}`}>
+                          <option value="">{form.familyBirth ? "Wybierz" : "Najpierw wybierz osobę"}</option>
                           {RELATIONSHIPS.map((r) => <option key={r.label} value={r.label}>{r.label} ({r.code})</option>)}
                         </select>
                         {err("relationship")}
@@ -800,13 +804,19 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
                     </div>
                   </div>
                   {backdated && !psychiatric && (
-                    <p className="mt-2 flex items-start gap-1 text-xs text-amber-800"><AlertTriangle size={14} className="mt-0.5 shrink-0" /> Zwolnienie zaczyna się przed dniem badania: najwyżej 3 dni wstecz, gdy badanie wykazuje, że pacjent był wtedy niezdolny do pracy.</p>
+                    <p className="mt-2 flex items-start gap-1 text-xs text-amber-800"><AlertTriangle size={14} className="mt-0.5 shrink-0" /> Zwolnienie zaczyna się przed dniem badania: najwyżej 3 dni wstecz (poza psychiatrą przy kodach F), gdy badanie wykazuje, że pacjent był wtedy niezdolny do pracy.</p>
                   )}
                   {mayExplain && (
                     <label className="mt-2 block text-xs font-semibold text-slate-600">Uzasadnienie zwolnienia wstecznego {mustExplain ? "* (wymagane przez ZUS)" : "(opcjonalnie)"}
-                      <textarea value={form.reasonInPast} onChange={(e) => patch({ reasonInPast: e.target.value })} rows={2} placeholder="np. pacjent zgłosił się po dyżurze" className={`mt-1 w-full rounded-lg border px-2 py-2 text-sm font-normal ${errors.reasonInPast ? "border-rose-400" : ""}`} />
+                      <textarea value={form.reasonInPast} onChange={(e) => patch({ reasonInPast: e.target.value })} rows={2} placeholder={psychiatricPast ? "np. nasilone objawy depresyjne uniemożliwiały wcześniejsze zgłoszenie się do lekarza" : "np. pacjent zgłosił się po dyżurze"} className={`mt-1 w-full rounded-lg border px-2 py-2 text-sm font-normal ${errors.reasonInPast ? "border-rose-400" : ""}`} />
+                      {psychiatricPast && <span className="mt-1 block font-normal text-slate-500">Opisz zaburzenie, które ograniczyło zdolność pacjenta do oceny własnego postępowania.</span>}
                       {err("reasonInPast")}
                     </label>
+                  )}
+                  {twoCertificates && (
+                    <p role="status" className="mt-2 flex items-start gap-1 rounded-lg border border-sky-200 bg-sky-50 p-2 text-xs text-sky-900">
+                      <AlertTriangle size={14} className="mt-0.5 shrink-0" /> ZUS wystawi dwa zaświadczenia: za okres wsteczny i za dalszy okres. Każde ma własny numer i wydruk i anuluje się je osobno.
+                    </p>
                   )}
                   {asksPsychiatrist && (
                     <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
