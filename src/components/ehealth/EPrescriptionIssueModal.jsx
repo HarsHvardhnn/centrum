@@ -1230,7 +1230,7 @@ export default function EPrescriptionIssueModal({
           </div>
         </div>
 
-        <IssueSummaryBar destination="P1" patientName={details?.name} pesel={details?.pesel} birthDate={details?.birthDate} address={details?.address || "brak adresu"} doctorName={patient?.doctorName} pwz={patient?.pwz} patientId={patientId} visitId={visitId} issued={issued.length > 0} issuedCellId={issued.find((row) => row.result)?.result.payload?.cellId} onEligibility={setEwus} />
+        <IssueSummaryBar destination="P1" patientName={header.kind === "PA" ? patient?.doctorName : details?.name} pesel={header.kind === "PA" ? "" : details?.pesel} birthDate={header.kind === "PA" ? "" : details?.birthDate} address={header.kind === "PA" ? "dane z Twojego konta" : details?.address || "brak adresu"} doctorName={patient?.doctorName} pwz={patient?.pwz} patientId={patientId} visitId={visitId} issued={issued.length > 0} issuedCellId={issued.find((row) => row.result)?.result.payload?.cellId} onEligibility={setEwus} />
         {!issued.length && <DraftNotice at={draft.restoredAt} onStartOver={startOver} />}
 
         {issued.length ? (
@@ -1252,7 +1252,16 @@ export default function EPrescriptionIssueModal({
           <div className="flex-1 flex flex-col lg:flex-row overflow-hidden bg-slate-100/70">
             <aside className="w-full lg:w-[340px] shrink-0 border-r border-slate-200 bg-white p-3.5 overflow-y-auto space-y-3 text-xs">
               {nurse && <NurseOrderFields profile={nurseProfile} value={nurseOrder} onChange={setNurseOrder} />}
+              {header.kind === "PA" ? (
+                // Pro auctore: the document is for the doctor, so the visit's patient is not shown as its subject.
+                <section className="border border-sky-200 bg-sky-50 rounded-xl p-4 space-y-1 text-sky-900">
+                  <div className="text-xs font-bold uppercase tracking-wider text-sky-700">Dane pacjenta na dokumencie</div>
+                  <p className="text-sm font-bold">{patient?.doctorName || "Wystawiający"}</p>
+                  <p>Recepta pro auctore: PESEL i adres są brane z Twojego konta („Moje ustawienia e-Zdrowie” → Recepty dla siebie i rodziny).</p>
+                </section>
+              ) : (
               <IssuePatientCard patient={details} patientId={patientId} onChange={setDetails} onSavedToRecord={onPatientSaved} documentOnly={tabs.some((tab) => tab.kind === "PF")} />
+              )}
               <section className="border border-slate-200 rounded-xl p-4 space-y-2">
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Ubezpieczenie i uprawnienia</div>
                 <select value={header.entitlement} onChange={(e) => patchHeader({ entitlement: e.target.value })} className="w-full p-2 border border-slate-300 rounded-lg">
