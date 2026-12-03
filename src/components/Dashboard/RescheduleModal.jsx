@@ -110,7 +110,20 @@ const RescheduleModal = ({
     // Check for both possible patient ID field names
     const patientId = appointment?.patient?._id || appointment?.patient?.id;
     if (!patientId) {
-      console.log("No patient ID found in appointment:", appointment);
+      // Visit without a patient record (e.g. booked on the website): consent was given on the booking itself.
+      const rd = appointment?.registrationData || {};
+      const consents = [
+        ...(Array.isArray(rd.consents) ? rd.consents : []),
+        ...(Array.isArray(appointment?.metadata?.bookingConsentsSnapshot) ? appointment.metadata.bookingConsentsSnapshot : []),
+      ];
+      const agreed =
+        rd.smsConsentAgreed === true ||
+        consents.some((c) => c && (c.agreed === true || c.accepted === true) && /sms/i.test(String(c.text || c.code || "")));
+      const hasPhone = Boolean(String(rd.phone || rd.contactPerson?.phone || "").trim());
+      setSmsConsentAgreed(agreed && hasPhone);
+      setSendSMSNotification(agreed && hasPhone);
+      const mail = String(rd.email || rd.contactPerson?.email || "").trim();
+      setSendEmailNotification(mail.length > 3 && mail.includes("@"));
       return;
     }
     
