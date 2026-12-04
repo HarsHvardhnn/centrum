@@ -208,6 +208,10 @@ const ehealthHelper = {
     }).then(unwrap);
   },
 
+  shareTargets() {
+    return apiCaller("GET", "/api/ehealth/share-targets").then(unwrap);
+  },
+
   shareDocument(id, toDoctorId) {
     return apiCaller("POST", `/api/ehealth/documents/${id}/share`, { toDoctorId }).then(unwrap);
   },

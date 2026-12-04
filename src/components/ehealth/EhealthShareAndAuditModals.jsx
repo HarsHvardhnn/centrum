@@ -15,7 +15,7 @@ export function DocumentAccessModal({ doc, onClose, onChanged }) {
   const [shared, setShared] = useState(doc.sharedWith || []);
 
   useEffect(() => {
-    clinicFlowHelper.doctors().then((rows) => setDoctors(Array.isArray(rows) ? rows : [])).catch(() => setDoctors([]));
+    ehealthHelper.shareTargets().then((rows) => setDoctors(Array.isArray(rows) ? rows : [])).catch(() => setDoctors([]));
   }, []);
 
   const sharedIds = useMemo(() => new Set(shared.map((row) => String(row.doctorId))), [shared]);
@@ -81,7 +81,7 @@ export function DocumentAccessModal({ doc, onClose, onChanged }) {
               <li key={d._id} className="flex items-center justify-between rounded-lg border px-3 py-1.5">
                 <span>
                   <span className="block font-medium">{d.name}</span>
-                  <span className="block text-xs text-slate-500">{(d.specializations || []).join(", ") || "Lekarz"}</span>
+                  <span className="block text-xs text-slate-500">{[d.roleLabel, ...(d.specializations || [])].filter(Boolean).join(", ") || "Lekarz"}</span>
                 </span>
                 <button type="button" disabled={busy === String(d._id)} onClick={() => grant(d)} className="rounded-lg bg-[#1b766a] px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50">Udostępnij</button>
               </li>

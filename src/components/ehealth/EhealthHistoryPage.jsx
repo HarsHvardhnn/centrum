@@ -240,7 +240,7 @@ const EhealthHistoryPage = () => {
             </div>
             <div><span className={label}>Rozpoznanie ICD-10 dokumentu</span><input value={filters.icd10} onChange={(e) => patch({ icd10: e.target.value })} placeholder="kod, np. K21" className={`${field} w-full`} /></div>
             <div><span className={label}>Kod dostępu</span><input value={filters.pin} onChange={(e) => patch({ pin: e.target.value })} className={`${field} w-full`} /></div>
-            <div><span className={label}>Numer dokumentu w P1</span><input value={filters.documentNumber} onChange={(e) => patch({ documentNumber: e.target.value })} className={`${field} w-full`} /></div>
+            <div><span className={label}>Numer dokumentu (lub jego końcówka)</span><input value={filters.documentNumber} onChange={(e) => patch({ documentNumber: e.target.value })} className={`${field} w-full`} /></div>
             <div className="md:col-span-2"><span className={label}>Szukaj w treści dokumentu</span><input value={filters.text} onChange={(e) => patch({ text: e.target.value })} className={`${field} w-full`} /></div>
           </div>
         </div>
@@ -278,7 +278,9 @@ const EhealthHistoryPage = () => {
               {shownRows.length === 0 && (
                 <tr>
                   <td colSpan={7} className="p-6 text-center text-gray-400">
-                    Brak dokumentów. Wystaw je z karty wizyty.
+                    Brak dokumentów dla wybranych filtrów.{" "}
+                    <button type="button" className="font-semibold text-teal-700 underline" onClick={() => { setFilters({ ...EMPTY_FILTERS }); setPrintOnly(false); setShowAttempts(false); }}>Wyczyść filtry</button>
+                    . Dokumenty wystawiasz z karty wizyty.
                   </td>
                 </tr>
               )}

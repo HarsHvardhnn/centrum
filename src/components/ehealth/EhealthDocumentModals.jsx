@@ -77,7 +77,8 @@ export function DocumentDetailsModal({ doc, onClose }) {
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
           <Row label="ID dokumentu (CM7MED)" value={doc.id} />
-          <Row label="Numer dokumentu w P1" value={doc.externalId} />
+          <Row label="Numer dokumentu" value={refs.documentNumber || (doc.service === "ezla" ? [refs.ezlaSeries, refs.ezlaNumber].filter(Boolean).join(" ") : "") || doc.externalId} />
+          {refs.documentNumber && doc.externalId && doc.externalId !== refs.documentNumber && <Row label="Klucz dokumentu w P1" value={doc.externalId} />}
           <Row label="Kod dostępu" value={accessCodeOf(doc)} />
           <Row label="Status" value={`${statusLabel(doc)} (${doc.status})`} />
           <Row label="ID wizyty" value={doc.visitId} />
