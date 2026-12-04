@@ -65,9 +65,32 @@ function Row({ label, value }) {
 }
 
 /** All technical data and parameters of a document. */
-export function DocumentDetailsModal({ doc, onClose }) {
+export function DocumentDetailsModal({ doc: listed, onClose, currentEnvironment = "" }) {
+  const [doc, setDoc] = useState(listed.summary ? null : listed);
+  const [loadError, setLoadError] = useState("");
+  // The list holds short rows; the whole document is loaded when it is opened (the server checks the role again).
+  useEffect(() => {
+    if (!listed.summary) return;
+    let alive = true;
+    ehealthHelper.getDocument(listed.service, listed.id)
+      .then((res) => alive && setDoc(res?.data || null))
+      .catch((err) => alive && setLoadError(unwrapEhealthError(err).message || err.message));
+    return () => { alive = false; };
+  }, [listed]);
   const when = (value) => (value ? new Date(value).toLocaleString("pl-PL") : "");
+  if (!doc) {
+    return (
+      <div className={shell}>
+        <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
+          <p className="text-sm">{loadError || "Ładowanie szczegółów…"}</p>
+          <button type="button" onClick={onClose} className="mt-4 rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white">Zamknij</button>
+        </div>
+      </div>
+    );
+  }
   const refs = doc.payload?.refs || {};
+  const environment = doc.payload?.p1Environment || (doc.payload?.sandboxOnly ? "" : currentEnvironment);
+  const environmentLabel = /prod/i.test(environment) ? "produkcyjny" : environment ? "testowy (środowisko testowe P1)" : "";
   return (
     <div className={shell}>
       <div className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
@@ -90,7 +113,7 @@ export function DocumentDetailsModal({ doc, onClose }) {
           <Row label="Seria e-ZLA" value={refs.ezlaSeries} />
           <Row label="Numer e-ZLA" value={refs.ezlaNumber} />
           <Row label="ID skierowania" value={refs.referralId} />
-          <Row label="Tryb P1" value={doc.payload?.sandboxOnly === undefined ? "" : doc.payload.sandboxOnly ? "sandbox (testowy)" : "produkcyjny"} />
+          <Row label="Środowisko P1" value={doc.payload?.sandboxOnly === undefined ? "" : doc.payload.sandboxOnly ? "tylko sprawdzony, nie wysłany do P1" : environmentLabel} />
           {doc.error?.message && <Row label="Błąd" value={`${doc.error.code ? `${doc.error.code}: ` : ""}${doc.error.message}`} />}
           <h4 className="mb-1 mt-4 text-xs font-bold uppercase tracking-wide text-slate-500">Dane wysłane do P1 (payload)</h4>
           <pre className="max-h-80 overflow-auto rounded-lg bg-slate-900 p-3 text-[11px] leading-relaxed text-slate-100">{JSON.stringify(doc.payload || {}, null, 2)}</pre>

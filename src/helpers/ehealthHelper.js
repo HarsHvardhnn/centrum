@@ -351,12 +351,17 @@ const ehealthHelper = {
     return apiCaller("GET", `/api/ehealth/ezla/history?${params.toString()}`).then(unwrap);
   },
 
+  /** The whole document (with its payload), checked on the server for the role. The list only carries short rows. */
+  getDocument(service, id) {
+    return apiCaller("GET", `/api/ehealth/${pathFor(service)}/${id}`).then(unwrap);
+  },
+
   history(filters = {}) {
     const params = new URLSearchParams();
     [
       "visitId", "patientId", "service", "status", "doctorId", "from", "to", "q", "mine",
       "patient", "visitFrom", "visitTo", "visitType", "visitDoctorId", "issuerId",
-      "drug", "icd10", "pin", "documentNumber", "text",
+      "drug", "icd10", "pin", "documentNumber", "text", "visitCategory", "limit", "offset", "slim",
     ].forEach((key) => {
       if (filters[key]) params.set(key, String(filters[key]));
     });

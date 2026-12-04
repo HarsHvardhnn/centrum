@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Smartphone, X } from "lucide-react";
 import { toast } from "sonner";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
+import useEhealthRuntime from "../../hooks/useEhealthRuntime";
 
 const CHANGED = "cm7-patient-sms";
 const RESEND_MS = 61 * 1000;
@@ -31,12 +32,13 @@ const dateTime = (value) =>
   new Date(value).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 function StatusLine({ last }) {
+  const { production } = useEhealthRuntime();
   if (!last) return null;
   const failed = last.status === "error" || last.status === "bounced";
   const state = { sending: "w trakcie wysyłki", sent: "wysłany", delivered: "doręczony", bounced: "niedoręczony", error: "niewysłany" }[last.status] || last.status;
   return (
     <span className={`block text-[11px] font-normal ${failed ? "text-rose-700" : "text-slate-500"}`}>
-      {last.test ? "TEST · " : ""}SMS: {state}{last.simulated ? " (symulacja)" : ""} {dateTime(last.at)}
+      {last.test && !production ? "TEST · " : ""}SMS: {state}{last.simulated && !production ? " (symulacja)" : ""} {dateTime(last.at)}
       {last.by ? ` · ${last.by}` : ""}{last.recipientMasked ? ` · ${last.recipientMasked}` : ""}
       {failed && last.error ? ` · ${last.error}` : ""}
     </span>
@@ -44,6 +46,7 @@ function StatusLine({ last }) {
 }
 
 function SendWindow({ documentId, onClose }) {
+  const { production } = useEhealthRuntime();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
@@ -87,7 +90,7 @@ function SendWindow({ documentId, onClose }) {
             <>
               <p><span className="font-semibold">Numer pacjenta:</span> <span className="font-mono">{data.recipient || "—"}</span></p>
               <p className="text-[11px] text-slate-500">Numer z kartoteki pacjenta – zmienisz go przez „Popraw dane” (zapis w karcie pacjenta) albo w kartotece.</p>
-              {data.test && (
+              {data.test && !production && (
                 <p className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-900">
                   Tryb testowy: SMS nie trafi do pacjenta, tylko na numer testowy {data.testRecipient || "(nieustawiony)"}.{data.simulated ? " Symulacja: nic nie zostanie wysłane." : ""}
                 </p>

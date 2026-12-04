@@ -6,6 +6,7 @@ import { DocumentPreviewModal, DocumentDetailsModal } from "./EhealthDocumentMod
 import { DocumentAccessModal, AuditLogModal } from "./EhealthShareAndAuditModals";
 import { useUser } from "../../context/userContext";
 import clinicFlowHelper from "../../helpers/clinicFlowHelper";
+import appointmentHelper from "../../helpers/appointmentHelper";
 import { toast } from "sonner";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import CancelDocumentDialog from "./CancelDocumentDialog";
@@ -29,7 +30,7 @@ function needsEmployerPrint(row) {
 }
 
 const EMPTY_FILTERS = {
-  patient: "", service: "", status: "", visitFrom: "", visitTo: "", visitType: "", visitDoctorId: "",
+  patient: "", service: "", status: "", visitFrom: "", visitTo: "", visitType: "", visitCategory: "", visitDoctorId: "",
   from: "", to: "", drug: "", icd10: "", pin: "", documentNumber: "", text: "", mine: false,
 };
 
@@ -37,6 +38,10 @@ const EhealthHistoryPage = () => {
   const [searchParams] = useSearchParams();
   const { user } = useUser();
   const isAdmin = user?.role === "admin";
+  const isReception = user?.role === "receptionist";
+  // doctors and the administrator see the clinical filters; reception only what it needs to hand over a printout
+  const clinical = !isReception;
+  const PAGE = 100;
   const [filters, setFilters] = useState({
     ...EMPTY_FILTERS,
     service: searchParams.get("service") || "",
@@ -44,7 +49,7 @@ const EhealthHistoryPage = () => {
   const visitId = searchParams.get("visitId") || "";
   const patientId = searchParams.get("patientId") || "";
   const navigate = useNavigate();
-  const { production } = useEhealthRuntime();
+  const { production, runtime } = useEhealthRuntime();
   const [previewDoc, setPreviewDoc] = useState(null);
   const [detailsDoc, setDetailsDoc] = useState(null);
   const [accessDoc, setAccessDoc] = useState(null);
@@ -57,27 +62,38 @@ const EhealthHistoryPage = () => {
   const [busyId, setBusyId] = useState("");
   const [doctors, setDoctors] = useState([]);
   const [drugHits, setDrugHits] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [categories, setCategories] = useState([]);
+  const reversedRange = Boolean(filters.from && filters.to && filters.from > filters.to);
   const requestRef = useRef(0);
+  const rowsRef = useRef([]);
 
+  rowsRef.current = rows;
   const patch = (partial) => setFilters((prev) => ({ ...prev, ...partial }));
 
-  const load = async (current = filters) => {
+  const load = async (current = filters, append = false) => {
+    if (current.from && current.to && current.from > current.to) { setRows([]); setTotal(0); return; }
     const requestId = ++requestRef.current;
     try {
-      setLoading(true);
+      if (append) setLoadingMore(true); else setLoading(true);
       const res = await ehealthHelper.history({
         ...current,
         visitId: visitId || undefined,
         patientId: patientId || undefined,
         mine: current.mine ? "1" : undefined,
+        slim: "1",
+        limit: PAGE,
+        offset: append ? rowsRef.current.length : 0,
       });
       if (requestId !== requestRef.current) return;
       if (!res?.success) throw new Error(res?.error?.message || "Błąd historii");
-      setRows(res.data || []);
+      setRows((prev) => (append ? [...prev, ...(res.data || [])] : res.data || []));
+      setTotal(res.total ?? (res.data || []).length);
     } catch (err) {
       if (requestId === requestRef.current) toast.error(unwrapEhealthError(err).message);
     } finally {
-      if (requestId === requestRef.current) setLoading(false);
+      if (requestId === requestRef.current) { setLoading(false); setLoadingMore(false); }
     }
   };
 
@@ -91,6 +107,13 @@ const EhealthHistoryPage = () => {
     if (!isAdmin) return;
     clinicFlowHelper.doctors().then((list) => setDoctors(Array.isArray(list) ? list : [])).catch(() => setDoctors([]));
   }, [isAdmin]);
+
+  useEffect(() => {
+    appointmentHelper.getVisitReasons().then((res) => {
+      const data = res?.data ?? res;
+      setCategories(Array.isArray(data?.categories) ? data.categories : []);
+    }).catch(() => setCategories([]));
+  }, []);
 
   // Drug picker: choose a specific medicine from the drug database.
   useEffect(() => {
@@ -125,7 +148,23 @@ const EhealthHistoryPage = () => {
   // Test attempts are never shown to doctors on production.
   const listed = !production && (showAttempts || filters.status) ? rows : rows.filter((row) => !isAttempt(row));
   // A copy opens on the patient's visit, with the patient, the doctor and today's data from ZUS.
-  const openCopy = (row) => navigate(`/szczegoly-pacjenta/${row.patientId}?appointmentId=${row.visitId}`, { state: { copy: { service: row.service, payload: row.payload || null, visitId: String(row.visitId) } } });
+  const openCopy = async (row) => {
+    try {
+      // the list holds short rows: the content of the document is loaded now (and checked for the role)
+      const full = row.summary ? (await ehealthHelper.getDocument(row.service, row.id))?.data : row;
+      navigate(`/szczegoly-pacjenta/${row.patientId}?appointmentId=${row.visitId}`, { state: { copy: { service: row.service, payload: full?.payload || null, visitId: String(row.visitId) } } });
+    } catch (err) {
+      toast.error(unwrapEhealthError(err).message);
+    }
+  };
+  const openCancel = async (row) => {
+    try {
+      const full = row.summary ? (await ehealthHelper.getDocument(row.service, row.id))?.data : row;
+      setCancelling({ ...row, ...full, ownedByMe: row.ownedByMe, patientName: row.patientName });
+    } catch (err) {
+      toast.error(unwrapEhealthError(err).message);
+    }
+  };
   const shownRows = printOnly ? listed.filter(needsEmployerPrint) : listed;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" });
   const monday = (() => {
@@ -172,7 +211,7 @@ const EhealthHistoryPage = () => {
           className={`${field} w-full`}
         />
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        {clinical && <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <div>
             <span className={label}>Usługa</span>
             <select value={filters.service} onChange={(e) => patch({ service: e.target.value })} className={`${field} w-full`}>
@@ -187,25 +226,45 @@ const EhealthHistoryPage = () => {
             <span className={label}>Status</span>
             <select value={filters.status} onChange={(e) => patch({ status: e.target.value })} className={`${field} w-full`}>
               <option value="">Wszystkie statusy</option>
-              <option value="action">Szkice / do działania</option>
+              <option value="action">Do podpisu / do ponowienia</option>
               <option value="failed">Błędy / retry</option>
               <option value="issued">Wystawione</option>
               <option value="cancelled">Anulowane</option>
-              <option value="draft">Sprawdzone</option>
+              <option value="draft">Tylko sprawdzone (nie wysłane)</option>
             </select>
           </div>
-          <label className="flex items-end gap-2 pb-2 text-sm text-gray-700">
-            <input type="checkbox" checked={filters.mine} onChange={(e) => patch({ mine: e.target.checked })} />
-            Tylko wystawione przeze mnie
-          </label>
-        </div>
+          {user?.role === "doctor" && (
+            <label className="flex items-end gap-2 pb-2 text-sm text-gray-700">
+              <input type="checkbox" checked={filters.mine} onChange={(e) => patch({ mine: e.target.checked })} />
+              Tylko wystawione przeze mnie
+            </label>
+          )}
+        </div>}
 
-        <div>
+        {clinical && <div>
           <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500">Wizyta</h2>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
             <div><span className={label}>Data wizyty od</span><input type="date" value={filters.visitFrom} onChange={(e) => patch({ visitFrom: e.target.value })} className={`${field} w-full`} /></div>
             <div><span className={label}>Data wizyty do</span><input type="date" value={filters.visitTo} onChange={(e) => patch({ visitTo: e.target.value })} className={`${field} w-full`} /></div>
-            <div><span className={label}>Rodzaj wizyty</span><input value={filters.visitType} onChange={(e) => patch({ visitType: e.target.value })} placeholder="np. Konsultacja lekarska" className={`${field} w-full`} /></div>
+            <div>
+              <span className={label}>Rodzaj wizyty</span>
+              <select
+                value={filters.visitCategory ? `cat:${filters.visitCategory}` : filters.visitType ? `type:${filters.visitType}` : ""}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  patch({ visitCategory: v.startsWith("cat:") ? v.slice(4) : "", visitType: v.startsWith("type:") ? v.slice(5) : "" });
+                }}
+                className={`${field} w-full`}
+              >
+                <option value="">Wszystkie rodzaje</option>
+                {categories.map((c) => (
+                  <optgroup key={c.id} label={c.label}>
+                    <option value={`cat:${c.id}`}>Cała kategoria: {c.label}</option>
+                    {(c.types || []).map((t) => <option key={t.id} value={`type:${t.displayName}`}>{t.displayName}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
             {isAdmin && (
               <div>
                 <span className={label}>Lekarz prowadzący wizytę</span>
@@ -216,13 +275,14 @@ const EhealthHistoryPage = () => {
               </div>
             )}
           </div>
-        </div>
+        </div>}
 
         <div>
           <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500">Dokument</h2>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
             <div><span className={label}>Data wystawienia od</span><input type="date" value={filters.from} onChange={(e) => patch({ from: e.target.value })} className={`${field} w-full`} /></div>
             <div><span className={label}>Data wystawienia do</span><input type="date" value={filters.to} onChange={(e) => patch({ to: e.target.value })} className={`${field} w-full`} /></div>
+            {clinical && (<>
             <div className="relative">
               <span className={label}>Lek (baza leków)</span>
               <input value={filters.drug} onChange={(e) => patch({ drug: e.target.value })} placeholder="np. Medikinet, pantoprazol" className={`${field} w-full`} />
@@ -240,11 +300,13 @@ const EhealthHistoryPage = () => {
             </div>
             <div><span className={label}>Rozpoznanie ICD-10 dokumentu</span><input value={filters.icd10} onChange={(e) => patch({ icd10: e.target.value })} placeholder="kod, np. K21" className={`${field} w-full`} /></div>
             <div><span className={label}>Kod dostępu</span><input value={filters.pin} onChange={(e) => patch({ pin: e.target.value })} className={`${field} w-full`} /></div>
+            </>)}
             <div><span className={label}>Numer dokumentu (lub jego końcówka)</span><input value={filters.documentNumber} onChange={(e) => patch({ documentNumber: e.target.value })} className={`${field} w-full`} /></div>
-            <div className="md:col-span-2"><span className={label}>Szukaj w treści dokumentu</span><input value={filters.text} onChange={(e) => patch({ text: e.target.value })} className={`${field} w-full`} /></div>
+            {clinical && <div className="md:col-span-2"><span className={label}>Szukaj w treści dokumentu</span><input value={filters.text} onChange={(e) => patch({ text: e.target.value })} className={`${field} w-full`} /></div>}
           </div>
         </div>
 
+        {reversedRange && <p className="text-sm font-semibold text-red-700">Data „od” jest późniejsza niż data „do” – zamień je miejscami.</p>}
         <div className="flex items-center justify-end">
           {!production && <label className="mr-3 flex items-center gap-2 text-sm text-gray-700">
             <input type="checkbox" checked={showAttempts} onChange={(e) => setShowAttempts(e.target.checked)} />
@@ -256,12 +318,12 @@ const EhealthHistoryPage = () => {
         </div>
       </div>
 
-      {loading ? (
+      {loading && rows.length === 0 ? (
         <div className="flex justify-center py-10">
           <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-teal-500" />
         </div>
       ) : (
-        <div className="bg-white border rounded-lg overflow-x-auto">
+        <div className={`bg-white border rounded-lg overflow-x-auto transition-opacity ${loading ? "opacity-50" : ""}`}>
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-gray-500">
               <tr>
@@ -290,8 +352,8 @@ const EhealthHistoryPage = () => {
                   <tr key={row.id} className="border-t align-top">
                     <td className="p-3">
                       <div className="font-medium">{SERVICE_LABELS[row.service] || row.service}</div>
-                      {row.externalId
-                        ? <div className="font-mono text-[11px] text-slate-600 break-all" title="Unikalny numer dokumentu w P1">{row.externalId}</div>
+                      {(row.payload?.refs?.documentNumber || row.externalId)
+                        ? <div className="font-mono text-[11px] text-slate-600 break-all" title="Numer dokumentu">{row.payload?.refs?.documentNumber || row.externalId}</div>
                         : <div className="text-[11px] italic text-slate-400" title="P1 nie nadał numeru (dokument nie został przyjęty)">brak numeru P1</div>}
                       {row.patientName ? <div className="text-xs text-gray-700">{row.patientName}{row.patientPesel ? ` · ${row.patientPesel}` : ""}</div> : null}
                       {row.service === "ezla" && row.payload?.from ? (
@@ -307,7 +369,11 @@ const EhealthHistoryPage = () => {
                           {row.visitType ? ` · ${row.visitType}` : ""}{row.visitDoctorName ? ` · ${row.visitDoctorName}` : ""}
                         </div>
                       ) : null}
-                      {!row.ownedByMe && row.doctorName ? <div className="text-[11px] text-amber-700">Udostępnione przez: {row.doctorName}</div> : null}
+                      {!row.ownedByMe && row.doctorName ? (
+                        <div className={`text-[11px] ${row.sharedToMe ? "text-amber-700" : "text-gray-500"}`}>
+                          {row.sharedToMe ? `Udostępnione Ci przez: ${row.doctorName}` : `Wystawił(a): ${row.doctorName}`}
+                        </div>
+                      ) : null}
                     </td>
                     <td className="p-3">
                       <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${statusClass(row.status)}`}>
@@ -316,6 +382,7 @@ const EhealthHistoryPage = () => {
                     </td>
                     <td className="p-3">
                       <div className="whitespace-nowrap" title="Data wystawienia">{formatDateTime(row.createdAt) || "—"}</div>
+                      {row.printedAt ? <div className="mt-1 text-[11px] text-slate-600">Wydrukowano {formatDateTime(row.printedAt)}{row.printedBy ? ` · ${row.printedBy}` : ""}</div> : null}
                       {row.status === "cancelled" && row.payload?.cancelledAt ? (
                         <div className="mt-1 max-w-[220px] text-[11px] text-red-700">
                           Anulowano: {[formatDateTime(row.payload.cancelledAt), row.payload.cancelledByName, row.payload.cancellationReason && [row.payload.cancellationCode, row.payload.cancellationReason].filter(Boolean).join(" – ")].filter(Boolean).join(" · ")}
@@ -344,7 +411,7 @@ const EhealthHistoryPage = () => {
                             Podgląd PDF
                           </button>
                         )}
-                        {!row.printOnly && (
+                        {isAdmin && !row.printOnly && (
                           <button type="button" className="text-teal-700 hover:underline" onClick={() => { ehealthHelper.logDocumentAction(row.id, "details"); setDetailsDoc(row); }}>
                             Szczegóły techniczne
                           </button>
@@ -357,9 +424,9 @@ const EhealthHistoryPage = () => {
                           >
                             Przejdź do wizyty i dokumentu
                           </Link>
-                        ) : (
+                        ) : !row.visitId ? (
                           <span className="text-slate-400">Brak wizyty</span>
-                        )}
+                        ) : null}
                       </div>
                     </td>
                     <td className="p-3">
@@ -409,7 +476,7 @@ const EhealthHistoryPage = () => {
                             type="button"
                             disabled={busy}
                             className="px-2 py-1 text-xs border border-red-300 text-red-700 rounded"
-                            onClick={() => setCancelling(row)}
+                            onClick={() => openCancel(row)}
                           >
                             Anuluj
                           </button>
@@ -421,10 +488,18 @@ const EhealthHistoryPage = () => {
               })}
             </tbody>
           </table>
+          {rows.length < total && (
+            <div className="flex items-center justify-between border-t p-3 text-sm text-gray-600">
+              <span>Pokazano {rows.length} z {total}</span>
+              <button type="button" disabled={loadingMore} onClick={() => load(filters, true)} className="rounded-lg border border-teal-700 px-3 py-1.5 font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-50">
+                {loadingMore ? "Ładowanie…" : "Pokaż więcej"}
+              </button>
+            </div>
+          )}
         </div>
       )}
       {previewDoc && <DocumentPreviewModal doc={previewDoc} onClose={() => setPreviewDoc(null)} />}
-      {detailsDoc && <DocumentDetailsModal doc={detailsDoc} onClose={() => setDetailsDoc(null)} />}
+      {detailsDoc && <DocumentDetailsModal doc={detailsDoc} currentEnvironment={runtime?.environment || ""} onClose={() => setDetailsDoc(null)} />}
       {accessDoc && <DocumentAccessModal doc={accessDoc} onClose={() => setAccessDoc(null)} onChanged={() => load()} />}
       <CancelDocumentDialog document={cancelling} onClose={() => setCancelling(null)} onCancelled={() => load()} />
       {auditOpen && <AuditLogModal onClose={() => setAuditOpen(false)} />}
