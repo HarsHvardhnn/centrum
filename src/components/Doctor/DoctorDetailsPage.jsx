@@ -8,6 +8,7 @@ import doctorService from "../../helpers/doctorHelper";
 import { useLoader } from "../../context/LoaderContext";
 import ServiceSelectionModal from "./SingleDoctor/patient-details/ServiceSelectionModal";
 import { toast } from "sonner";
+import { useUser } from "../../context/userContext";
 import userServiceHelper, {
   formatCatalogTax,
 } from "../../helpers/userServiceHelper";
@@ -49,6 +50,7 @@ export default function DoctorDetailPage() {
   const router = useParams();
 
   const navigate = useNavigate();
+  const { user } = useUser();
   const { showLoader, hideLoader } = useLoader();
   const [doctorData, setDoctorData] = useState(null);
   const [error, setError] = useState(null);
@@ -266,6 +268,15 @@ export default function DoctorDetailPage() {
           Wizyta Lekarska / {doctorData.name}
         </h1>
         
+        <div className="flex items-center gap-3">
+        {user?.role === "admin" && (
+          <button
+            onClick={() => navigate(`/konto/${router.id}`)}
+            className="py-2.5 px-4 rounded-lg text-[#2b8a8a] border border-[#80c5c5] hover:bg-[#80c5c5]/10 transition-colors text-sm font-medium"
+          >
+            Edytuj konto lekarza
+          </button>
+        )}
         <button
           onClick={() => setIsCatalogChooserOpen(true)}
           className="py-2.5 px-4 rounded-lg text-white bg-[#80c5c5] hover:bg-[#6ab3b3] transition-colors flex items-center justify-center gap-2 shadow-md text-sm font-medium"
@@ -273,6 +284,7 @@ export default function DoctorDetailPage() {
           <FaPlus size={14} />
           Wybierz Usługi dla Lekarza
         </button>
+        </div>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-6 pt-0">
         <div className="md:col-span-1 space-y-4">
