@@ -5,18 +5,20 @@ import ehealthAdminHelper from "../helpers/ehealthAdminHelper";
 export const NO_ACCESS_HINT = "Brak dostępu do tej usługi. Włącza ją administrator w karcie konta lekarza (Dostęp do usług).";
 
 // One request per signed-in doctor, shared by every component on the page.
-let cache = { userId: null, promise: null, services: null };
+let cache = { userId: null, promise: null, services: null, hasShares: false };
 
 function load(userId) {  // userId here is the person plus the sign-in
   if (cache.userId !== userId || !cache.promise) {
     cache = {
       userId,
       services: null,
+      hasShares: false,
       promise: ehealthAdminHelper
         .getMyProfile()
         .then((res) => {
           const list = (res?.data || res)?.services || [];
           cache.services = Object.fromEntries(list.map((s) => [s.service, Boolean(s.enabled)]));
+          cache.hasShares = Boolean((res?.data || res)?.hasShares);
           return cache.services;
         })
         .catch(() => {
@@ -47,9 +49,11 @@ export default function useEhealthAccess() {
   // services === null: not known (yet, or the request failed). Do not block then.
   const can = (service) => !isDoctor || !services || services[service] !== false;
   const hasAny = !isDoctor || !services || Object.values(services).some(Boolean);
-  return { loaded: !isDoctor || services !== null, can, hasAny };
+  // the history page also opens for a person a colleague shared a document with
+  const hasHistory = hasAny || (cache.userId === userId && cache.hasShares);
+  return { loaded: !isDoctor || services !== null, can, hasAny, hasHistory };
 }
 
 export function resetEhealthAccessCache() {
-  cache = { userId: null, promise: null, services: null };
+  cache = { userId: null, promise: null, services: null, hasShares: false };
 }

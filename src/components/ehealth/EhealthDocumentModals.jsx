@@ -89,8 +89,9 @@ export function DocumentDetailsModal({ doc: listed, onClose, currentEnvironment 
     );
   }
   const refs = doc.payload?.refs || {};
-  const environment = doc.payload?.p1Environment || (doc.payload?.sandboxOnly ? "" : currentEnvironment);
-  const environmentLabel = /prod/i.test(environment) ? "produkcyjny" : environment ? "testowy (środowisko testowe P1)" : "";
+  // only what was recorded when the document was sent; older documents do not get today's environment
+  const environment = doc.payload?.p1Environment || "";
+  const environmentLabel = /prod/i.test(environment) ? "produkcyjny" : environment ? "testowy (środowisko testowe P1)" : "nieznane (dokument sprzed zapisu środowiska)";
   return (
     <div className={shell}>
       <div className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">

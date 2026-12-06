@@ -29,6 +29,10 @@ function needsEmployerPrint(row) {
     && (payload.payers || []).length > 0 && (payload.doNotSend || payload.payers.some((p) => p.hasPue === false));
 }
 
+const btn = "block w-full rounded border border-gray-300 px-2 py-1 text-center text-xs text-gray-800 hover:bg-gray-50 disabled:opacity-50";
+/** A fixed place in the button row (empty when the button does not apply). */
+const Slot = ({ children }) => <div className="w-[96px] shrink-0">{children}</div>;
+
 const EMPTY_FILTERS = {
   patient: "", service: "", status: "", visitFrom: "", visitTo: "", visitType: "", visitCategory: "", visitDoctorId: "",
   from: "", to: "", drug: "", icd10: "", pin: "", documentNumber: "", text: "", mine: false,
@@ -65,6 +69,7 @@ const EhealthHistoryPage = () => {
   const [total, setTotal] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [categories, setCategories] = useState([]);
+  const [denied, setDenied] = useState("");
   const reversedRange = Boolean(filters.from && filters.to && filters.from > filters.to);
   const requestRef = useRef(0);
   const rowsRef = useRef([]);
@@ -91,7 +96,11 @@ const EhealthHistoryPage = () => {
       setRows((prev) => (append ? [...prev, ...(res.data || [])] : res.data || []));
       setTotal(res.total ?? (res.data || []).length);
     } catch (err) {
-      if (requestId === requestRef.current) toast.error(unwrapEhealthError(err).message);
+      if (requestId === requestRef.current) {
+        // no e-Health access and nothing shared: the server says so (403) and the page says it too, instead of an empty search form
+        if (err?.response?.status === 403) setDenied(unwrapEhealthError(err).message || "Brak dostępu do e-Zdrowia.");
+        else toast.error(unwrapEhealthError(err).message);
+      }
     } finally {
       if (requestId === requestRef.current) { setLoading(false); setLoadingMore(false); }
     }
@@ -125,7 +134,18 @@ const EhealthHistoryPage = () => {
     let cancelled = false;
     const timer = setTimeout(() => {
       ehealthHelper.searchDrugs(term).then((res) => {
-        if (!cancelled) setDrugHits((Array.isArray(res?.data) ? res.data : []).slice(0, 8));
+        if (!cancelled) {
+          // one line per product: name, strength, form, pack; identical lines are shown once
+          const seen = new Set();
+          const lines = [];
+          for (const hit of Array.isArray(res?.data) ? res.data : []) {
+            const label = [hit.name, [hit.strength, hit.form, hit.package].filter(Boolean).join(", ")].filter(Boolean).join(" – ");
+            if (seen.has(label.toLowerCase())) continue;
+            seen.add(label.toLowerCase());
+            lines.push({ ...hit, label });
+          }
+          setDrugHits(lines.slice(0, 8));
+        }
       }).catch(() => !cancelled && setDrugHits([]));
     }, 250);
     return () => { cancelled = true; clearTimeout(timer); };
@@ -177,13 +197,24 @@ const EhealthHistoryPage = () => {
   const field = "p-2 border rounded-lg text-sm bg-white";
   const label = "block text-[11px] font-semibold text-gray-500 mb-1";
 
+  if (denied) {
+    return (
+      <div className="container mx-auto p-6">
+        <div className="mx-auto mt-10 max-w-xl rounded-lg border border-amber-300 bg-amber-50 p-6 text-center">
+          <h1 className="mb-2 text-xl font-bold text-amber-900">Brak dostępu do e-Zdrowia</h1>
+          <p className="text-sm text-amber-900">Twoje konto nie ma włączonych usług e-Zdrowie i nikt nie udostępnił Ci dokumentu. Dostęp włącza administrator.</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="container mx-auto p-6">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-teal-700 mb-1">Historia e-Zdrowie</h1>
           <p className="text-sm text-gray-500">
-            {user?.role === "receptionist" ? "Wystawione e-ZLA – do wydruku dla pacjenta i pracodawcy." : isAdmin ? "Dokumenty P1 wszystkich lekarzy." : "Twoje dokumenty P1 oraz dokumenty udostępnione Ci przez innych lekarzy."}
+            {user?.role === "receptionist" ? "Wystawione e-ZLA, e-recepty i e-skierowania – do wydruku i ponownego wysłania kodu SMS (tylko odczyt)." : isAdmin ? "Dokumenty P1 wszystkich lekarzy." : "Twoje dokumenty P1 oraz dokumenty udostępnione Ci przez innych lekarzy."}
           </p>
         </div>
         {isAdmin && (
@@ -289,9 +320,9 @@ const EhealthHistoryPage = () => {
               {drugHits.length > 0 && (
                 <ul className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border bg-white text-sm shadow-lg">
                   {drugHits.map((hit, index) => (
-                    <li key={`${hit.name}-${index}`}>
+                    <li key={`${hit.ean || hit.name}-${index}`}>
                       <button type="button" onClick={() => { patch({ drug: hit.name }); setDrugHits([]); }} className="block w-full px-3 py-1.5 text-left hover:bg-teal-50">
-                        {hit.name}
+                        {hit.label}
                       </button>
                     </li>
                   ))}
@@ -332,14 +363,13 @@ const EhealthHistoryPage = () => {
                 <th className="text-left p-3">Czas</th>
                 <th className="text-left p-3">Kod dostępu</th>
                 <th className="text-left p-3">Błąd</th>
-                <th className="text-left p-3">Podgląd</th>
                 <th className="text-left p-3">Akcje</th>
               </tr>
             </thead>
             <tbody>
               {shownRows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="p-6 text-center text-gray-400">
+                  <td colSpan={6} className="p-6 text-center text-gray-400">
                     Brak dokumentów dla wybranych filtrów.{" "}
                     <button type="button" className="font-semibold text-teal-700 underline" onClick={() => { setFilters({ ...EMPTY_FILTERS }); setPrintOnly(false); setShowAttempts(false); }}>Wyczyść filtry</button>
                     . Dokumenty wystawiasz z karty wizyty.
@@ -400,47 +430,26 @@ const EhealthHistoryPage = () => {
                       {row.status !== "draft" && row.error?.message ? <span className="text-red-700">{row.error.message}</span> : <span className="text-slate-400">—</span>}
                     </td>
                     <td className="p-3">
-                      <div className="flex flex-col items-start gap-1 text-xs">
-                        {(row.ownedByMe || isAdmin) && !["eligibility", "ezla"].includes(row.service) && (
-                          <button type="button" title="Udostępnij dokument innemu lekarzowi" className="text-teal-700 hover:underline" onClick={() => setAccessDoc(row)}>
+                      {/* one fixed row: every button has its own place, so the rows line up */}
+                      <div className="flex items-start gap-1 text-xs">
+                        <Slot>{canPrint(row) && <button type="button" className={btn} onClick={() => setPreviewDoc(row)}>Podgląd PDF</button>}</Slot>
+                        <Slot>{canPrint(row) && row.status !== "cancelled" && <button type="button" disabled={busy} className={btn} onClick={() => run(row.id, () => ehealthHelper.printDocument(row.service, row.id))}>Drukuj</button>}</Slot>
+                        <Slot>{["prescription", "referral"].includes(row.service) && (row.ownedByMe || isAdmin || isReception) && (
+                          <PatientSms documentId={row.id} refreshKey={row.status} statusOnly={row.status === "cancelled"} iconSize={12} className={`inline-flex items-center gap-1 ${btn}`} />
+                        )}</Slot>
+                        <Slot>{(row.ownedByMe || isAdmin) && row.service !== "eligibility" && (
+                          <button type="button" title="Udostępnij dokument personelowi przychodni" className={btn} onClick={() => setAccessDoc(row)}>
                             Udostępnij{row.sharedWith?.length ? ` (${row.sharedWith.length})` : ""}
                           </button>
-                        )}
-                        {canPrint(row) && (
-                          <button type="button" className="text-teal-700 hover:underline" onClick={() => setPreviewDoc(row)}>
-                            Podgląd PDF
-                          </button>
-                        )}
-                        {isAdmin && !row.printOnly && (
-                          <button type="button" className="text-teal-700 hover:underline" onClick={() => { ehealthHelper.logDocumentAction(row.id, "details"); setDetailsDoc(row); }}>
-                            Szczegóły techniczne
-                          </button>
-                        )}
-                        {row.visitId && !row.printOnly ? (
-                          <Link
-                            onClick={() => ehealthHelper.logDocumentAction(row.id, "open_visit")}
-                            className="text-teal-700 hover:underline"
-                            to={`/szczegoly-pacjenta/${row.patientId || ""}?appointmentId=${row.visitId}&ehealthDoc=${row.id}`}
-                          >
-                            Przejdź do wizyty i dokumentu
-                          </Link>
-                        ) : !row.visitId ? (
-                          <span className="text-slate-400">Brak wizyty</span>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td className="p-3">
-                      <div className="flex flex-wrap gap-1">
-                        {row.service !== "eligibility" && !row.printOnly && row.visitId && row.patientId && (
-                          <button type="button" className="px-2 py-1 text-xs border rounded" onClick={() => openCopy(row)}>
-                            Powiel
-                          </button>
-                        )}
-                        {canRetry(row) && (
+                        )}</Slot>
+                        <Slot>{user?.role === "doctor" && row.ownedByMe && row.service !== "eligibility" && !row.printOnly && row.visitId && row.patientId && (
+                          <button type="button" className={btn} onClick={() => openCopy(row)}>Powiel</button>
+                        )}</Slot>
+                        <Slot>{canRetry(row) && (
                           <button
                             type="button"
                             disabled={busy}
-                            className="px-2 py-1 text-xs border border-teal-700 text-teal-700 rounded"
+                            className={`${btn} border-teal-700 text-teal-700`}
                             onClick={() =>
                               run(
                                 row.id,
@@ -455,32 +464,20 @@ const EhealthHistoryPage = () => {
                           >
                             Ponów
                           </button>
-                        )}
-                        {canPrint(row) && row.status !== "cancelled" && (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            className="px-2 py-1 text-xs border rounded"
-                            onClick={() =>
-                              run(row.id, () => ehealthHelper.printDocument(row.service, row.id))
-                            }
+                        )}</Slot>
+                        <Slot>{canCancel(row) && <button type="button" disabled={busy} className={`${btn} border-red-300 text-red-700`} onClick={() => openCancel(row)}>Anuluj</button>}</Slot>
+                        <Slot>{isAdmin && !row.printOnly && (
+                          <button type="button" className={btn} onClick={() => { ehealthHelper.logDocumentAction(row.id, "details"); setDetailsDoc(row); }}>Szczegóły techniczne</button>
+                        )}</Slot>
+                        <Slot>{row.visitId && !row.printOnly && !row.viewOnly && (
+                          <Link
+                            onClick={() => ehealthHelper.logDocumentAction(row.id, "open_visit")}
+                            className={`${btn} inline-block`}
+                            to={`/szczegoly-pacjenta/${row.patientId || ""}?appointmentId=${row.visitId}&ehealthDoc=${row.id}`}
                           >
-                            Drukuj
-                          </button>
-                        )}
-                        {["prescription", "referral"].includes(row.service) && (
-                          <PatientSms documentId={row.id} refreshKey={row.status} statusOnly={row.status === "cancelled"} iconSize={12} className="inline-flex items-center gap-1 px-2 py-1 text-xs border rounded" />
-                        )}
-                        {canCancel(row) && (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            className="px-2 py-1 text-xs border border-red-300 text-red-700 rounded"
-                            onClick={() => openCancel(row)}
-                          >
-                            Anuluj
-                          </button>
-                        )}
+                            Do wizyty
+                          </Link>
+                        )}</Slot>
                       </div>
                     </td>
                   </tr>

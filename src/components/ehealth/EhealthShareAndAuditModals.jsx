@@ -15,7 +15,7 @@ export function DocumentAccessModal({ doc, onClose, onChanged }) {
   const [shared, setShared] = useState(doc.sharedWith || []);
 
   useEffect(() => {
-    ehealthHelper.shareTargets().then((rows) => setDoctors(Array.isArray(rows) ? rows : [])).catch(() => setDoctors([]));
+    ehealthHelper.shareTargets().then((res) => { const rows = res?.data ?? res; setDoctors(Array.isArray(rows) ? rows : []); }).catch(() => setDoctors([]));
   }, []);
 
   const sharedIds = useMemo(() => new Set(shared.map((row) => String(row.doctorId))), [shared]);
