@@ -7,7 +7,7 @@ export const NO_ACCESS_HINT = "Brak dostępu do tej usługi. Włącza ją admini
 // One request per signed-in doctor, shared by every component on the page.
 let cache = { userId: null, promise: null, services: null };
 
-function load(userId) {
+function load(userId) {  // userId here is the person plus the sign-in
   if (cache.userId !== userId || !cache.promise) {
     cache = {
       userId,
@@ -31,13 +31,15 @@ function load(userId) {
 /** Which e-health services the signed-in person may use. Administrators and reception are not limited here. */
 export default function useEhealthAccess() {
   const { user } = useUser();
-  const userId = user?.id || user?._id || null;
+  // a fresh sign-in (new token) asks again: the answer of an earlier session is not trusted
+  const userId = user?.id || user?._id ? `${user.id || user._id}:${localStorage.getItem("authToken") || ""}` : null;
   const isDoctor = user?.role === "doctor";
   const [services, setServices] = useState(isDoctor && cache.userId === userId ? cache.services : null);
 
   useEffect(() => {
     if (!isDoctor || !userId) return undefined;
     let alive = true;
+    if (cache.userId !== userId) setServices(null); // never show the previous person's answer
     load(userId).then((s) => alive && setServices(s));
     return () => { alive = false; };
   }, [isDoctor, userId]);

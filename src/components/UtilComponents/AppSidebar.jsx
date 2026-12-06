@@ -203,7 +203,7 @@ const AppSidebar = ({ isOpen = true, toggleSidebar, isDarkMode, toggleTheme }) =
             isActive={currentPath === "/klinika"}
             collapsed={collapsed}
           />
-          {(user?.role === "receptionist" || ehealthAccess.hasAny) && (
+          {(user?.role === "receptionist" || (ehealthAccess.loaded && ehealthAccess.hasAny)) && (
             <NavItem
               icon={<FileCheck size={ICON_SIZE} strokeWidth={2} />}
               label={user?.role === "receptionist" ? "e-ZLA (wydruki)" : "Historia e-Zdrowie (P1)"}
