@@ -114,7 +114,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
   useEffect(() => {
     const onPrinted = (event) => {
       const { id, at } = event.detail || {};
-      setRows((prev) => (prev.some((row) => String(row.id) === String(id)) ? prev.map((row) => (String(row.id) === String(id) ? { ...row, printedAt: at } : row)) : prev));
+      setRows((prev) => (prev.some((row) => String(row.id) === String(id)) ? prev.map((row) => (String(row.id) === String(id) ? { ...row, printedAt: row.printedAt || at } : row)) : prev));
     };
     window.addEventListener(PRINTED_EVENT, onPrinted);
     return () => window.removeEventListener(PRINTED_EVENT, onPrinted);

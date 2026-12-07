@@ -5,6 +5,7 @@ import useEhealthRuntime from "../../hooks/useEhealthRuntime";
 import { DocumentPreviewModal, DocumentDetailsModal } from "./EhealthDocumentModals";
 import { DocumentAccessModal, AuditLogModal } from "./EhealthShareAndAuditModals";
 import { useUser } from "../../context/userContext";
+import useEhealthAccess from "../../hooks/useEhealthAccess";
 import clinicFlowHelper from "../../helpers/clinicFlowHelper";
 import appointmentHelper from "../../helpers/appointmentHelper";
 import { toast } from "sonner";
@@ -43,8 +44,11 @@ const EhealthHistoryPage = () => {
   const { user } = useUser();
   const isAdmin = user?.role === "admin";
   const isReception = user?.role === "receptionist";
-  // doctors and the administrator see the clinical filters; reception only what it needs to hand over a printout
-  const clinical = !isReception;
+  const access = useEhealthAccess();
+  // someone who only received shared documents (no service of their own) has the same short filter set as reception
+  const sharedOnly = user?.role === "doctor" && access.loaded && !access.hasAny;
+  // doctors and the administrator see the clinical filters; reception and shared-only users only what they need to find and print a document
+  const clinical = !isReception && !sharedOnly;
   const PAGE = 100;
   const [filters, setFilters] = useState({
     ...EMPTY_FILTERS,
@@ -79,7 +83,7 @@ const EhealthHistoryPage = () => {
   useEffect(() => {
     const onPrinted = (event) => {
       const { id, at } = event.detail || {};
-      setRows((prev) => prev.map((row) => (String(row.id) === String(id) ? { ...row, printedAt: at } : row)));
+      setRows((prev) => prev.map((row) => (String(row.id) === String(id) ? { ...row, printedAt: row.printedAt || at, lastPrintedAt: at } : row)));
     };
     window.addEventListener(PRINTED_EVENT, onPrinted);
     return () => window.removeEventListener(PRINTED_EVENT, onPrinted);
@@ -212,6 +216,7 @@ const EhealthHistoryPage = () => {
         <div className="mx-auto mt-10 max-w-xl rounded-lg border border-amber-300 bg-amber-50 p-6 text-center">
           <h1 className="mb-2 text-xl font-bold text-amber-900">Brak dostępu do e-Zdrowia</h1>
           <p className="text-sm text-amber-900">Twoje konto nie ma włączonych usług e-Zdrowie i nikt nie udostępnił Ci dokumentu. Dostęp włącza administrator.</p>
+          <button type="button" onClick={() => navigate("/")} className="mt-4 rounded-lg bg-amber-800 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-900">Wróć do pulpitu</button>
         </div>
       </div>
     );
@@ -421,7 +426,7 @@ const EhealthHistoryPage = () => {
                     </td>
                     <td className="p-3">
                       <div className="whitespace-nowrap" title="Data wystawienia">{formatDateTime(row.createdAt) || "—"}</div>
-                      {row.printedAt ? <div className="mt-1 text-[11px] text-slate-600">Wydrukowano {formatDateTime(row.printedAt)}{row.printedBy ? ` · ${row.printedBy}` : ""}</div> : null}
+                      {row.printedAt ? <div className="mt-1 text-[11px] text-slate-600">Wydrukowano {formatDateTime(row.printedAt)}{row.printedBy ? ` · ${row.printedBy}` : ""}{row.lastPrintedAt && row.lastPrintedAt !== row.printedAt ? ` · ponownie ${formatDateTime(row.lastPrintedAt)}` : ""}</div> : null}
                       {row.status === "cancelled" && row.payload?.cancelledAt ? (
                         <div className="mt-1 max-w-[220px] text-[11px] text-red-700">
                           Anulowano: {[formatDateTime(row.payload.cancelledAt), row.payload.cancelledByName, row.payload.cancellationReason && [row.payload.cancellationCode, row.payload.cancellationReason].filter(Boolean).join(" – ")].filter(Boolean).join(" · ")}
