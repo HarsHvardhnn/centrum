@@ -2,7 +2,7 @@ import PatientSms from "./PatientSms";
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useSearchParams } from "react-router-dom";
-import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
+import ehealthHelper, { unwrapEhealthError, PRINTED_EVENT } from "../../helpers/ehealthHelper";
 import { isAttempt, SERVICE_LABELS, accessCodeOf, canCancel, canPrint } from "./ehealthStatus";
 import { formatDateTime, formatPeriod } from "./ezlaFormat";
 import CancelDocumentDialog from "./CancelDocumentDialog";
@@ -109,6 +109,16 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
       setBusyId("");
     }
   };
+
+  // Printed from anywhere (result screen, this list): the badge changes without a reload; the name comes with the next read.
+  useEffect(() => {
+    const onPrinted = (event) => {
+      const { id, at } = event.detail || {};
+      setRows((prev) => (prev.some((row) => String(row.id) === String(id)) ? prev.map((row) => (String(row.id) === String(id) ? { ...row, printedAt: at } : row)) : prev));
+    };
+    window.addEventListener(PRINTED_EVENT, onPrinted);
+    return () => window.removeEventListener(PRINTED_EVENT, onPrinted);
+  }, []);
 
   const [searchParams] = useSearchParams();
   const focusId = searchParams.get("ehealthDoc");

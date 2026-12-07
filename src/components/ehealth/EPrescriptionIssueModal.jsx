@@ -856,7 +856,8 @@ export default function EPrescriptionIssueModal({
     },
   });
   const onClose = () => {
-    draft.discard();
+    // Closing keeps the unsent form: it is there again when the window is opened on this visit.
+    draft.keep();
     closeWindow?.();
   };
   const startOver = () => {

@@ -4,6 +4,7 @@ import { STATUS_LABELS } from "./ehealthStatus";
 import { formatDateTime, formatPeriod } from "./ezlaFormat";
 import { polishDay } from "./ezlaRules";
 import useEhealthRuntime from "../../hooks/useEhealthRuntime";
+import usePrintedAt from "../../hooks/usePrintedAt";
 
 export const otherParts = (split, refs) => (split?.parts || []).filter((part) => part.number !== refs?.ezlaNumber);
 
@@ -15,6 +16,7 @@ const INSTITUTIONS = { KRUS: "KRUS", INNE_W_POLSCE: "inny ubezpieczyciel w Polsc
  */
 export default function EZlaIssuedView({ result, days, busy, onPreview, onPrint, onCancel, onClose }) {
   const { production } = useEhealthRuntime();
+  const printedNow = usePrintedAt(result.id);
   const payload = result.payload || {};
   const refs = payload.refs || {};
   const number = refs.ezlaNumber ? `${refs.ezlaSeries || ""} ${refs.ezlaNumber}`.trim() : "";
@@ -86,6 +88,7 @@ export default function EZlaIssuedView({ result, days, busy, onPreview, onPrint,
         </p>
       )}
 
+      {!checkOnly && printedNow && <p role="status" className="text-center text-xs font-semibold text-emerald-800">Wydrukowano {formatDateTime(printedNow)}</p>}
       {!checkOnly && <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <button type="button" onClick={onPreview} className="flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">
           <FileText size={16} /> Otwórz podgląd (PDF)

@@ -9,7 +9,7 @@ import EZlaHistoryModal, { buildLeaveCards } from "./EZlaHistoryModal";
 import CancelDocumentDialog from "./CancelDocumentDialog";
 import { getIssueCellId } from "./issueCell";
 import { toast } from "sonner";
-import { AlertTriangle, Building2, CheckCircle2, FileCheck, History, Plus, Printer, X } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, FileCheck, History, Plus, Printer, RefreshCw, X } from "lucide-react";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import P1SignDialog from "./P1SignDialog";
 import ZusCertificateGate from "./ZusCertificateGate";
@@ -88,6 +88,9 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
   const zusCache = useRef({});
   const payerStore = useRef({});
   const sendKey = useRef({ snapshot: "", key: "" });
+  // "Odśwież": the lists from ZUS are read again, what the doctor typed stays.
+  const [tick, setTick] = useState(0);
+  const refreshing = useRef(false);
 
   // The unsent sick note is kept on the server; a copy made on purpose ("Powiel") is not overwritten by it.
   const draft = useEhealthDraft({
@@ -105,7 +108,8 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
     },
   });
   const onClose = () => {
-    draft.discard();
+    // Closing keeps the unsent form: it is there again when the window is opened on this visit.
+    draft.keep();
     closeWindow?.();
   };
   const startOver = () => {
@@ -195,7 +199,13 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
     setForm((prev) => {
       if (prev.institution !== institution) return prev;
       const next = { ...prev };
-      if (previous && remote.length) {
+      if (refreshing.current && remote.length) {
+        // The employers ZUS holds now; ones added by hand and the ticked choice stay.
+        refreshing.current = false;
+        const ticked = prev.payers.filter((p) => prev.selectedPayerIds.includes(p.id)).map((p) => p.identifier);
+        next.payers = [...remote, ...prev.payers.filter((p) => !remote.some((r) => r.identifier === p.identifier))];
+        next.selectedPayerIds = next.payers.filter((p) => ticked.includes(p.identifier)).map((p) => p.id);
+      } else if (previous && remote.length) {
         next.payers = remote;
         next.selectedPayerIds = remote.filter((p) => previous.includes(p.identifier)).map((p) => p.id);
       } else if (!prev.payers.length && remote.length) {
@@ -237,16 +247,16 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
       applyZus(data, institution);
     }).catch((err) => { if (alive) setZus((prev) => ({ ...prev, state: "failed", message: unwrapEhealthError(err).message })); });
     return () => { alive = false; };
-  }, [open, patientId, form.institution, zusMissing, pesel]);
+  }, [open, patientId, form.institution, zusMissing, pesel, tick]);
 
   useEffect(() => {
     if (!open || !root || zusMissing || pastAsked.current || pesel.length !== 11) return;
     pastAsked.current = true;
     ehealthHelper.ezlaHistory({ patientId }).then((res) => {
       const data = res?.data || {};
-      setPast(buildLeaveCards(data.clinic, data.zus));
+      setPast(buildLeaveCards(data.clinic, data.zus, patient?.pwz));
     }).catch(() => { pastAsked.current = false; });
-  }, [open, root, zusMissing, pesel]);
+  }, [open, root, zusMissing, pesel, tick]);
 
   useEffect(() => {
     body.current?.scrollTo({ top: 0 });
@@ -257,6 +267,14 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
   }, [overlaps]);
 
   if (!open) return null;
+  const refresh = () => {
+    zusCache.current = {};
+    pastAsked.current = false;
+    refreshing.current = true;
+    ehealthHelper.ezlaRules(visitId).then((res) => { if (res?.data?.examDate) setFacts(res.data); }).catch(() => {});
+    setTick((n) => n + 1);
+    toast.success("Odświeżono dane z ZUS i historię e-ZLA. Wpisane dane zostały.", { id: "ezla-refresh" });
+  };
   const hints = letterHints({ icd: root, from: form.startDate, cards: past, letters: form.letters });
 
   const switchInstitution = (next) => {
@@ -336,7 +354,7 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
     let clash = [];
     try {
       const data = await fetchHistory();
-      const cards = buildLeaveCards(data.clinic, data.zus);
+      const cards = buildLeaveCards(data.clinic, data.zus, patient?.pwz);
       setPast(cards);
       clash = cards.filter((c) => !c.cancelled && c.from && c.to && c.from <= form.endDate && c.to >= form.startDate);
     } catch {
@@ -551,6 +569,11 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
             {live && results.length === 1 && (
               <button type="button" onClick={() => ehealthHelper.previewDocument("ezla", result.id).catch((e) => toast.error(unwrapEhealthError(e).message, { id: "ezla" }))} className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-slate-900/40 px-3 py-1.5 text-xs font-semibold hover:bg-slate-900/60">
                 <Printer size={14} /> Podgląd PDF ZUS ZLA
+              </button>
+            )}
+            {!result && !failure && (
+              <button type="button" onClick={refresh} className="inline-flex items-center gap-1 rounded-lg border border-indigo-400 px-3 py-1.5 text-xs font-semibold hover:bg-indigo-700">
+                <RefreshCw size={14} /> Odśwież
               </button>
             )}
             <button type="button" onClick={loadHistory} className="inline-flex items-center gap-1 rounded-lg border border-indigo-400 px-3 py-1.5 text-xs font-semibold hover:bg-indigo-700">
@@ -790,7 +813,12 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
 
                 <section className="rounded-xl border border-slate-200 p-4">
                   <h4 className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">Okres niezdolności {days > 0 ? `· ${days} dni` : ""}</h4>
-                  <p className="mb-2 text-[11px] text-slate-500">Dzień badania (data wizyty): {polishDay(facts.examDate)}</p>
+                  <p className="mb-1 text-[11px] text-slate-500">Dzień badania (data wizyty): {polishDay(facts.examDate)} · Dzień wystawienia (liczy ZUS): {polishDay(today)}</p>
+                  {facts.examDate !== today && (
+                    <p role="alert" className="mb-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+                      Wystawiasz e-ZLA {polishDay(today)}, a wizyta była {polishDay(facts.examDate)} – ZUS liczy okres od dnia wystawienia.
+                    </p>
+                  )}
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <Field label="Od *" type="date" value={form.startDate} onChange={(v) => patch({ startDate: v })} error={shownError("startDate")} />

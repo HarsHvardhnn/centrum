@@ -10,8 +10,10 @@ import { canCancel, canPrint, statusLabel } from "./ehealthStatus";
 const isCm7Facility = (name) => /centrum medyczne 7|\bcm7\b/i.test(String(name || ""));
 
 /** One card per certificate: CM7Med's own documents joined with ZUS's list for this patient. */
-export function buildLeaveCards(clinic, zus) {
+export function buildLeaveCards(clinic, zus, ownPwz = "") {
   const cards = [];
+  // A certificate in ZUS written under the licence number of a doctor who works here is ours, whatever the facility line says.
+  const ownLicences = new Set([ownPwz, ...(clinic || []).map((row) => row.payload?.pwz)].map((v) => String(v || "").trim()).filter(Boolean));
   const bySeries = new Map();
   for (const row of clinic || []) {
     // Attempts that never reached ZUS are not sick leaves.
@@ -56,7 +58,7 @@ export function buildLeaveCards(clinic, zus) {
       continue;
     }
     cards.push({
-      origin: isCm7Facility(row.facility) ? "cm7" : "other",
+      origin: isCm7Facility(row.facility) || ownLicences.has(String(row.pwz || "").trim()) ? "cm7" : "other",
       document: null,
       series: row.series || "",
       number: row.number || "",

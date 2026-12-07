@@ -3,6 +3,10 @@ import { apiCaller, axiosInstance } from "../utils/axiosInstance";
 import { whileSigning } from "../components/ehealth/signingInterrupted";
 import { obtainSigning, takeProvidedSigning } from "../components/ehealth/ehealthSigning";
 
+
+/** Sent on `window` after a document was printed: { service, id, at }. */
+export const PRINTED_EVENT = "ehealth:printed";
+
 const unwrap = (response) => response.data;
 const busyPrintouts = new Set();
 
@@ -306,6 +310,8 @@ const ehealthHelper = {
     try {
       const blob = await this.fetchDocumentBlob(service, id);
       printBlob(blob, "Wydruk e-zdrowie", `${service}-${id}`);
+      // Every screen showing this document learns at once that it was printed (no reload needed).
+      window.dispatchEvent(new CustomEvent(PRINTED_EVENT, { detail: { service, id: String(id), at: new Date().toISOString() } }));
       return { success: true };
     } catch (err) {
       const { message } = unwrapEhealthError(err);

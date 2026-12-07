@@ -5,7 +5,7 @@ const SAVE_AFTER_MS = 1200;
 
 /**
  * Keeps an unsent e-document form on the server while the doctor fills it, so that it survives an expired session,
- * a reload or a closed tab. Closing the window on purpose, or sending the document, deletes it.
+ * a reload or a closed tab. Closing the window keeps it (the doctor comes back to it); sending the document deletes it, and so does signing out by hand.
  *
  * `dirty` says the doctor has entered something worth keeping; `restore` puts saved data back into the form.
  */
@@ -18,6 +18,9 @@ export default function useEhealthDraft({ service, visitId, enabled = true, read
   // What is in the form when a draft was deleted: unchanged data is not saved again.
   const ignored = useRef("");
   const json = JSON.stringify(data);
+  // What the form holds right now, for the save that runs when the window closes.
+  const latest = useRef({ json, dirty, enabled, visitId, loaded });
+  latest.current = { json, dirty, enabled, visitId, loaded };
 
   useEffect(() => {
     if (!enabled || !visitId || !ready || asked.current) return;
@@ -42,6 +45,18 @@ export default function useEhealthDraft({ service, visitId, enabled = true, read
     return () => clearTimeout(timer.current);
   }, [json, loaded, dirty, enabled, visitId]);
 
+  // Whatever was typed in the last moments is saved at once, so closing the window right after typing loses nothing.
+  const keep = useCallback(() => {
+    clearTimeout(timer.current);
+    const now = latest.current;
+    if (!now.enabled || !now.visitId || !now.loaded || !now.dirty || now.json === ignored.current) return;
+    stored.current = true;
+    ehealthHelper.saveDraft(service, now.visitId, JSON.parse(now.json)).catch(() => {});
+  }, [service]);
+
+  // The window disappears without a click on its close button (the visit card is left): the same save.
+  useEffect(() => () => keep(), [keep]);
+
   const discard = useCallback(() => {
     clearTimeout(timer.current);
     ignored.current = json;
@@ -51,5 +66,5 @@ export default function useEhealthDraft({ service, visitId, enabled = true, read
     ehealthHelper.deleteDraft(service, visitId).catch(() => {});
   }, [json, service, visitId]);
 
-  return { restoredAt, discard };
+  return { restoredAt, discard, keep };
 }

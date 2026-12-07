@@ -10,6 +10,27 @@ const DRAFT_KEYS = {
   PATIENT: `${DRAFT_PREFIX}patient`,
 };
 
+// Passwords and PIN codes are never written into a draft.
+const SECRET_FIELD = /pass|pwd|secret|^pin$|pin_?code/i;
+const withoutSecrets = (value) => {
+  if (Array.isArray(value)) return value.map(withoutSecrets);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).filter(([key]) => !SECRET_FIELD.test(key)).map(([key, inner]) => [key, withoutSecrets(inner)]));
+  }
+  return value;
+};
+
+/** Removes every draft kept in this browser (form_draft_*, draft_*): called when the session ends. */
+export const purgeBrowserDrafts = () => {
+  try {
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith(DRAFT_PREFIX) || key.startsWith('draft_'))
+      .forEach((key) => localStorage.removeItem(key));
+  } catch {
+    /* storage not available */
+  }
+};
+
 /**
  * Get draft key for a form type
  */
@@ -28,7 +49,7 @@ export const saveFormDraft = (formType, formData, metadata = {}) => {
     const draftKey = getDraftKey(formType);
     const draft = {
       formType,
-      formData,
+      formData: withoutSecrets(formData),
       metadata: {
         ...metadata,
         savedAt: new Date().toISOString(),
@@ -37,7 +58,6 @@ export const saveFormDraft = (formType, formData, metadata = {}) => {
     };
     
     localStorage.setItem(draftKey, JSON.stringify(draft));
-    console.log(`💾 Draft saved for ${formType}:`, draft);
     return true;
   } catch (error) {
     console.error(`Error saving draft for ${formType}:`, error);
@@ -67,7 +87,6 @@ export const loadFormDraft = (formType) => {
       return null;
     }
     
-    console.log(`📥 Draft loaded for ${formType}:`, draft);
     return draft;
   } catch (error) {
     console.error(`Error loading draft for ${formType}:`, error);

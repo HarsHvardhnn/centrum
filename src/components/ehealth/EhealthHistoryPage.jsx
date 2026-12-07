@@ -8,7 +8,7 @@ import { useUser } from "../../context/userContext";
 import clinicFlowHelper from "../../helpers/clinicFlowHelper";
 import appointmentHelper from "../../helpers/appointmentHelper";
 import { toast } from "sonner";
-import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
+import ehealthHelper, { unwrapEhealthError, PRINTED_EVENT } from "../../helpers/ehealthHelper";
 import CancelDocumentDialog from "./CancelDocumentDialog";
 import { formatDateTime, formatPeriod } from "./ezlaFormat";
 import {
@@ -75,6 +75,15 @@ const EhealthHistoryPage = () => {
   const rowsRef = useRef([]);
 
   rowsRef.current = rows;
+  // A document printed from this list (or from a window opened over it) shows "Wydrukowano" at once.
+  useEffect(() => {
+    const onPrinted = (event) => {
+      const { id, at } = event.detail || {};
+      setRows((prev) => prev.map((row) => (String(row.id) === String(id) ? { ...row, printedAt: at } : row)));
+    };
+    window.addEventListener(PRINTED_EVENT, onPrinted);
+    return () => window.removeEventListener(PRINTED_EVENT, onPrinted);
+  }, []);
   const patch = (partial) => setFilters((prev) => ({ ...prev, ...partial }));
 
   const load = async (current = filters, append = false) => {
