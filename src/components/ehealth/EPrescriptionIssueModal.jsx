@@ -8,7 +8,7 @@ import { Pill, X, Plus, ShieldCheck, Eye, Printer, Copy, ChevronDown, ChevronUp,
 import { toast } from "sonner";
 import ehealthHelper, { unwrapEhealthError, drugsFromHistory, drugMatches } from "../../helpers/ehealthHelper";
 import appointmentHelper from "../../helpers/appointmentHelper";
-import IssuePatientCard, { normalizePatient, patientForDocument } from "./IssuePatientCard";
+import IssuePatientCard, { normalizePatient, patientForDocument, restoreDetails } from "./IssuePatientCard";
 import PrescriptionHistoryModal from "./PrescriptionHistoryModal";
 import { STATUS_LABELS, statusClass, accessCodeOf, canPrint } from "./ehealthStatus";
 import { visitDiagnosisRows } from "./visitIcd";
@@ -624,7 +624,7 @@ function review(header, items, patient) {
     const street = String(patient.street || "").trim();
     const postalCode = String(patient.postalCode || "").trim();
     const city = String(patient.city || "").trim();
-    if (!street || !postalCode || !city) blocking.push("Gdzie: uzupełnij adres pacjenta — ulica, kod pocztowy i miasto.");
+    if ((!street && !String(patient.houseNumber || "").trim()) || !postalCode || !city) blocking.push("Gdzie: uzupełnij adres pacjenta — miejscowość, numer domu i kod pocztowy (ulica, jeśli jest).");
     else passed.push("Gdzie: adres pacjenta jest uzupełniony.");
   }
   if (!items.length) blocking.push("Kiedy: dodaj co najmniej jeden lek.");
@@ -863,17 +863,18 @@ export default function EPrescriptionIssueModal({
   }, [query, open, header.form, nurse, nurseOrder.mode]);
 
   // The unsent prescription is kept on the server; a copy made on purpose ("Powiel") is not overwritten by it.
+  const baseDetails = useMemo(() => normalizePatient(patient), [patient]);
   const draft = useEhealthDraft({
     service: "prescription",
     visitId,
     enabled: Boolean(open) && !initialPayload && !issued.length,
     dirty: tabs.some((tab) => tab.items.length) || Boolean(header.entitlement),
-    data: { header, tabs, activeTabId, details, nurseOrder },
+    data: { header, tabs, activeTabId, details, base: baseDetails, nurseOrder },
     restore: (saved) => {
       if (saved.header) setHeader(saved.header);
       if (saved.tabs?.length) setTabs(saved.tabs);
       if (saved.activeTabId) setActiveTabId(saved.activeTabId);
-      if (saved.details) setDetails(saved.details);
+      if (saved.details) setDetails(restoreDetails(saved.details, saved.base, patient));
       if (saved.nurseOrder) setNurseOrder(saved.nurseOrder);
     },
   });

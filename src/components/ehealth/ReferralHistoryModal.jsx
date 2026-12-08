@@ -110,7 +110,7 @@ export default function ReferralHistoryModal({ open, version = 0, patientId, pat
           <div className="flex items-start gap-3">
             <span className="mt-0.5 w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center"><History size={18} /></span>
             <div>
-              <div className="text-[11px] uppercase tracking-wider text-white/80">System e-Zdrowie (P1) · Rejestr skierowań</div>
+              <div className="text-[11px] uppercase tracking-wider text-white/80">Skierowania wystawione w CM7</div>
               <h3 className="text-lg font-semibold">Historia e-skierowań pacjenta: {patientName || "Pacjent"}</h3>
             </div>
           </div>

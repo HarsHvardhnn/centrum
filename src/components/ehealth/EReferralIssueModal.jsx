@@ -15,9 +15,10 @@ import CancelDocumentDialog from "./CancelDocumentDialog";
 import IssueSummaryBar from "./IssueSummaryBar";
 import { getIssueCellId } from "./issueCell";
 import ReferralHistoryModal from "./ReferralHistoryModal";
-import IssuePatientCard, { normalizePatient, patientForDocument } from "./IssuePatientCard";
+import IssuePatientCard, { normalizePatient, patientForDocument, restoreDetails } from "./IssuePatientCard";
 import { ANATOMICAL_SITES, PURPOSE_HINTS, REFERRAL_TYPES, RESORT_HINTS } from "./eReferralCatalog";
-import { useResortCodes } from "./resortCodes";
+import { isChildCell, useResortCodes } from "./resortCodes";
+import { birthFromPesel } from "../../utils/contactRules";
 import IcdMulti, { uniqueExtra } from "./IcdMulti";
 import { formatCoded, visitDiagnosisRows } from "./visitIcd";
 
@@ -83,6 +84,8 @@ const EReferralIssueModal = ({
   // Answers arrive out of order: only the one for the latest keystroke is shown.
   const latestSearch = useRef(0);
   const [errors, setErrors] = useState([]);
+  // An answer of P1 (or no connection) is not a list of missing fields: its own box, technical details folded.
+  const [notice, setNotice] = useState(null);
   const [missing, setMissing] = useState({});
   const [checked, setChecked] = useState("");
   const [signOpen, setSignOpen] = useState(false);
@@ -96,15 +99,16 @@ const EReferralIssueModal = ({
   const visitIcd9 = useMemo(() => visitDiagnosisRows(visitProcedures), [visitProcedures]);
 
   // The unsent referral is kept on the server; a copy made on purpose ("Powiel") is not overwritten by it.
+  const baseDetails = useMemo(() => normalizePatient(patient), [patient]);
   const draft = useEhealthDraft({
     service: "referral",
     visitId,
     enabled: Boolean(open) && !initialPayload && !result,
     dirty: Boolean(targetSearch || primaryIcd10 || justification.trim() || clinicalNotes.trim() || previousTests.trim() || procedures.some((value) => value.trim())),
-    data: { form, details },
+    data: { form, details, base: baseDetails },
     restore: (saved) => {
       if (saved.form) setForm(saved.form);
-      if (saved.details) setDetails(saved.details);
+      if (saved.details) setDetails(restoreDetails(saved.details, saved.base, patient));
     },
   });
   const onClose = () => {
@@ -124,6 +128,7 @@ const EReferralIssueModal = ({
   // Corrected patient data: the old "Uzupełnij" messages no longer apply; the next check lists what is left.
   useEffect(() => {
     setErrors([]);
+    setNotice(null);
     setMissing({});
   }, [details]);
 
@@ -174,15 +179,29 @@ const EReferralIssueModal = ({
 
   const target = parseCoded(targetSearch);
   const targetRow = resortRows.find((row) => row.code === target.code);
+  // Age on the day of issuing, from the date of birth (or the PESEL): decides which codes are listed first.
+  const patientIsChild = useMemo(() => {
+    const born = String(details?.birthDate || "").slice(0, 10) || birthFromPesel(String(details?.pesel || "").replace(/\D/g, ""));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(born || "")) return null;
+    const now = new Date();
+    const [y, m, d] = born.split("-").map(Number);
+    const age = now.getFullYear() - y - (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d) ? 1 : 0);
+    return age < 18;
+  }, [details?.birthDate, details?.pesel]);
   const filteredResort = useMemo(() => {
     const fold = (text) => String(text || "").toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[̀-ͯ]/g, "");
     const q = fold(parseCoded(targetSearch).code && targetSearch.includes(" - ") ? "" : targetSearch.trim());
     const matches = (item) => !item.hidden && (!q || fold(item.full).includes(q) || item.code.includes(q));
-    return {
-      matched: resortRows.filter((item) => item.types.includes(referralType) && matches(item)),
-      others: resortRows.filter((item) => !item.types.includes(referralType) && matches(item)),
+    // Not a block: a code meant for the other age group stays selectable, only listed last.
+    const split = (rows) => {
+      if (patientIsChild === null) return { fitting: rows, otherAge: [] };
+      return { fitting: rows.filter((item) => isChildCell(item) === patientIsChild), otherAge: rows.filter((item) => isChildCell(item) !== patientIsChild) };
     };
-  }, [referralType, targetSearch, resortRows]);
+    return {
+      matched: split(resortRows.filter((item) => item.types.includes(referralType) && matches(item))),
+      others: split(resortRows.filter((item) => !item.types.includes(referralType) && matches(item))),
+    };
+  }, [referralType, targetSearch, resortRows, patientIsChild]);
 
   if (!open) return null;
 
@@ -217,16 +236,17 @@ const EReferralIssueModal = ({
   };
 
   const addressProblem = () => {
-    if (!details?.street || !details?.postalCode || !details?.city) return "Uzupełnij adres pacjenta";
+    if (!details?.postalCode || !details?.city) return "Uzupełnij adres pacjenta (miejscowość, numer domu, kod pocztowy)";
     if (postcodeProblem(details.postalCode, details.country)) return "Popraw kod pocztowy pacjenta (00-000)";
-    if (!details.houseNumber && !splitStreet(details.street).houseNumber) return "Uzupełnij numer domu pacjenta";
+    if (!details.houseNumber && !splitStreet(details.street || "").houseNumber) return "Uzupełnij numer domu pacjenta";
     return "";
   };
 
   const validate = () => {
+    const asterisk = parseCoded(primaryIcd10).code.includes("*");
     const found = {
       target: !target.code || !target.name,
-      icd: !parseCoded(primaryIcd10).code || !parseCoded(primaryIcd10).name,
+      icd: !parseCoded(primaryIcd10).code || !parseCoded(primaryIcd10).name || asterisk,
       purpose: !justification.trim(),
       address: addressProblem(),
       pesel: !/^\d{11}$/.test(String(details?.pesel || "").replace(/\s/g, "")),
@@ -234,12 +254,14 @@ const EReferralIssueModal = ({
     };
     const next = [];
     if (found.target) next.push("Wybierz komórkę, do której kierujesz pacjenta.");
-    if (found.icd) next.push("Wybierz rozpoznanie: kliknij „Pobierz z wizyty” albo wyszukaj kod ICD-10.");
+    if (asterisk) next.push("Kod z gwiazdką (*) nie może być rozpoznaniem głównym – wpisz jako główne kod przyczyny (np. E11.4†), a kod z gwiazdką dodaj jako rozpoznanie dodatkowe.");
+    else if (found.icd) next.push("Wybierz rozpoznanie: kliknij „Pobierz z wizyty” albo wyszukaj kod ICD-10.");
     if (found.purpose) next.push("Wpisz cel skierowania.");
     if (found.procedure) next.push("Dodaj co najmniej jedną procedurę ICD-9 (rodzaj badania, konsultacji lub leczenia) – wybierz ją z listy.");
     if (found.pesel) next.push("Brak prawidłowego numeru PESEL pacjenta – bez niego nie można wystawić e-skierowania („Popraw dane”).");
     if (found.address) next.push(`${found.address} – „Popraw dane”.`);
     setMissing(found);
+    setNotice(null);
     setErrors(next);
     setChecked(next.length ? "" : snapshot);
     return next.length === 0;
@@ -297,7 +319,14 @@ const EReferralIssueModal = ({
       setChecked(checkedSnapshot);
     } catch (err) {
       const info = unwrapEhealthError(err);
-      setErrors([info.offline ? "Brak połączenia – nie można sprawdzić dokumentu w P1." : `P1: ${info.message}${info.eventId ? ` Numer zdarzenia: ${info.eventId}` : ""}`]);
+      setErrors([]);
+      if (info.offline) {
+        setNotice({ title: "Brak połączenia z internetem", text: "Sprawdź sieć i kliknij ponownie „Sprawdź dokument”." });
+      } else {
+        const rule = /\(reguła ([^)]+)\)\s*$/.exec(info.message || "");
+        const text = String(info.message || "").replace(/\s*\(reguła [^)]+\)\s*$/, "").replace(/^(P1:\s*)+/i, "").trim();
+        setNotice({ title: "P1 nie przyjęło dokumentu", text, code: rule?.[1] || info.code, eventId: info.eventId });
+      }
     } finally {
       setChecking(false);
     }
@@ -419,9 +448,14 @@ const EReferralIssueModal = ({
     );
   };
 
+  const otherAgeLabel = patientIsChild ? "dla dorosłych" : "dla dzieci";
   const targetBlocks = [
-    { title: `Pasuje do: ${typeLabel}`, rows: filteredResort.matched, strong: true },
-    ...(showAll ? [{ title: "Pozostałe komórki", rows: filteredResort.others, strong: false }] : []),
+    { title: `Pasuje do: ${typeLabel}`, rows: filteredResort.matched.fitting, strong: true },
+    { title: `Pasuje do: ${typeLabel} – ${otherAgeLabel}`, rows: filteredResort.matched.otherAge, strong: false, note: otherAgeLabel },
+    ...(showAll ? [
+      { title: "Pozostałe komórki", rows: filteredResort.others.fitting, strong: false },
+      { title: `Pozostałe komórki – ${otherAgeLabel}`, rows: filteredResort.others.otherAge, strong: false, note: otherAgeLabel },
+    ] : []),
   ];
 
   return (
@@ -443,6 +477,19 @@ const EReferralIssueModal = ({
         <div className="p-6 overflow-y-auto text-xs text-slate-700 space-y-4">
           {result ? renderResult() : (
             <>
+              {notice && (
+                <div role="alert" className="p-3 rounded-xl border border-rose-300 bg-rose-50 text-rose-900">
+                  <p className="font-bold">{notice.title}</p>
+                  <p className="mt-1">{notice.text}</p>
+                  {(notice.code || notice.eventId) && (
+                    <details className="mt-2 text-[11px] text-rose-800">
+                      <summary className="cursor-pointer font-semibold">Szczegóły techniczne</summary>
+                      {notice.code && <p>Kod: {notice.code}</p>}
+                      {notice.eventId && <p>Numer zdarzenia: {notice.eventId}</p>}
+                    </details>
+                  )}
+                </div>
+              )}
               {errors.length > 0 && (
                 <div className="p-3 rounded-xl border border-rose-300 bg-rose-50 text-rose-900">
                   <p className="font-bold">Uzupełnij:</p>
@@ -516,8 +563,8 @@ const EReferralIssueModal = ({
                             <div key={`${block.title}-${group.name}`}>
                               <div className="border-b border-slate-100 bg-slate-50 px-3 py-1 text-[10px] font-semibold text-slate-500">{group.name}</div>
                               {group.rows.map((item) => (
-                                <button key={`${block.title}-${item.code}`} type="button" onMouseDown={() => { set({ target: item.full }); setTargetOpen(false); }} className={`w-full text-left px-3 py-1.5 hover:bg-blue-50 ${block.strong ? "" : "text-slate-600"}`}>
-                                  <span className="font-mono font-bold text-blue-700 mr-2">{item.code}</span>{item.name}
+                                <button key={`${block.title}-${item.code}`} type="button" onMouseDown={() => { set({ target: item.full }); setTargetOpen(false); }} className={`w-full text-left px-3 py-1.5 hover:bg-blue-50 ${block.strong ? "" : "text-slate-500"}`}>
+                                  <span className="font-mono font-bold text-blue-700 mr-2">{item.code}</span>{item.name}{block.note && <span className="ml-2 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">{block.note}</span>}
                                 </button>
                               ))}
                             </div>
@@ -660,6 +707,7 @@ const EReferralIssueModal = ({
         patientName={details?.name || patient?.name || ""}
         onClose={() => setCancelTarget(null)}
         onCancelled={applyCancelled}
+        keepsResult={(doc) => Boolean(result?.id) && result.id === doc.id}
       />
     </div>
   );

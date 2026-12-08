@@ -1,9 +1,9 @@
 import useEhealthDraft from "../../hooks/useEhealthDraft";
 import DraftNotice from "./DraftNotice";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useMemo } from "react";
 import IssueSummaryBar from "./IssueSummaryBar";
 import { formatPeriod } from "./ezlaFormat";
-import IssuePatientCard, { normalizePatient, patientForDocument } from "./IssuePatientCard";
+import IssuePatientCard, { normalizePatient, patientForDocument, restoreDetails } from "./IssuePatientCard";
 import EZlaIssuedView from "./EZlaIssuedView";
 import EZlaHistoryModal, { buildLeaveCards } from "./EZlaHistoryModal";
 import CancelDocumentDialog from "./CancelDocumentDialog";
@@ -93,18 +93,19 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
   const refreshing = useRef(false);
 
   // The unsent sick note is kept on the server; a copy made on purpose ("Powiel") is not overwritten by it.
+  const baseDetails = useMemo(() => normalizePatient(patient), [patient]);
   const draft = useEhealthDraft({
     service: "ezla",
     visitId,
     enabled: Boolean(open) && !initialPayload && !results.length,
     ready: factsLoaded,
     dirty: Boolean(form.endDate || form.icd10),
-    data: { form, details },
+    data: { form, details, base: baseDetails },
     restore: (saved) => {
       if (saved.form) setForm({ ...emptyForm, ...saved.form });
       // The identity number always comes from the patient's record, never from an earlier unsent form.
       const record = normalizePatient(patient);
-      if (saved.details) setDetails({ ...saved.details, pesel: record?.pesel || saved.details.pesel, birthDate: record?.birthDate || saved.details.birthDate });
+      if (saved.details) setDetails({ ...restoreDetails(saved.details, saved.base, patient), pesel: record?.pesel || saved.details.pesel, birthDate: record?.birthDate || saved.details.birthDate });
     },
   });
   const onClose = () => {

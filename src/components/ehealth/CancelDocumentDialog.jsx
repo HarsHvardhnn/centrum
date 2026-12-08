@@ -123,9 +123,9 @@ export default function CancelDocumentDialog({ document: doc, patientName, onClo
         try {
           const res = await ehealthHelper.cancelDocument(service, doc.id, reason.trim(), ezla ? { note: note.trim() } : {});
           const cancelled = { ...doc, ...(res?.data || {}), service, status: "cancelled" };
-          // The sick note's own result screen says everything: no second message on top of it.
-          if (!ezla) toast.success("Dokument anulowany w P1.");
-          if (ezla && keepsResult?.(cancelled)) {
+          // The window that issued the document shows the result itself, and the result window says everything:
+          // never a second message (toast or popup) on top of it.
+          if (keepsResult?.(cancelled)) {
             onCancelled?.(cancelled);
             onClose?.();
             return;

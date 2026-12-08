@@ -154,7 +154,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold text-gray-900">{titleOf(service, index)}</span>
+                  <span className="text-sm font-semibold text-gray-900">{titleOf(service, documents.length - 1 - index)}</span>
                   <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${badge.className}`}>{badge.label}</span>
                   {needsPrintout(row) && (row.printedAt
                     ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">Wymagany wydruk · wydrukowano {formatDateTime(row.printedAt)}{row.lastPrintedAt && row.lastPrintedAt !== row.printedAt ? ` · ponownie ${formatDateTime(row.lastPrintedAt)}` : ""}</span>

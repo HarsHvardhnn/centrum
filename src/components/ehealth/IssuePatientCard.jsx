@@ -31,6 +31,20 @@ export function normalizePatient(patient) {
   };
 }
 
+/**
+ * Patient data of an unsent form that is opened again: what the doctor corrected "only in this document" stays,
+ * everything else is read again from the patient's current record (a deleted phone or a new address is not brought back).
+ */
+export function restoreDetails(saved, base, patient) {
+  const current = normalizePatient(patient);
+  if (!saved || !base) return current;
+  const out = { ...current };
+  for (const key of Object.keys(saved)) {
+    if (JSON.stringify(saved[key]) !== JSON.stringify(base[key])) out[key] = saved[key];
+  }
+  return out;
+}
+
 export function patientForDocument(patient) {
   const parts = String(patient?.name || "").trim().split(/\s+/).filter(Boolean);
   return {
@@ -101,8 +115,8 @@ export default function IssuePatientCard({ patient, patientId, onChange, onSaved
       toast.error(wrong);
       return;
     }
-    if (!form.street.trim() || !form.postalCode.trim() || !form.city.trim()) {
-      toast.error("Ulica, kod pocztowy i miasto są wymagane.");
+    if (!form.postalCode.trim() || !form.city.trim()) {
+      toast.error("Miejscowość, numer domu i kod pocztowy są wymagane (ulica jest opcjonalna).");
       return;
     }
     if (isPoland(card.country) && !form.houseNumber.trim()) {
@@ -220,11 +234,11 @@ function PatientEditDialog({ patient, busy, canSaveRecord, peselOnlyWithRecord, 
           <Field label="Imię" value={form.first} onChange={set("first")} error={problems.first} />
           <Field label="Nazwisko" value={form.last} onChange={set("last")} error={problems.last} />
           <Field label="PESEL" value={form.pesel} onChange={setPesel} error={problems.pesel} />
-          <label className="text-xs block">Data urodzenia
-            <input type="date" value={form.birthDate} disabled={Boolean(form.pesel) && !problems.pesel} title={form.pesel ? "Data urodzenia wynika z numeru PESEL" : ""} onChange={set("birthDate")} className="mt-1 w-full p-2 border rounded-lg disabled:bg-slate-100" />
+          <label className="text-xs block">Data urodzenia{form.pesel && !problems.pesel ? " (z numeru PESEL)" : ""}
+            <input type="date" value={form.birthDate} disabled={Boolean(form.pesel) && !problems.pesel} title={form.pesel ? "Data urodzenia wynika z numeru PESEL" : ""} onChange={set("birthDate")} className="mt-1 w-full p-2 border rounded-lg disabled:bg-slate-100 disabled:text-slate-900 disabled:opacity-100" />
           </label>
           <div className="col-span-2 grid grid-cols-4 gap-2">
-            <label className="col-span-2 text-xs block">Ulica *
+            <label className="col-span-2 text-xs block">Ulica (jeśli jest)
               <input value={form.street} onChange={set("street")} className="mt-1 w-full p-2 border rounded-lg" />
             </label>
             <Field label="Nr domu *" value={form.houseNumber} onChange={set("houseNumber")} />
@@ -234,7 +248,7 @@ function PatientEditDialog({ patient, busy, canSaveRecord, peselOnlyWithRecord, 
             <input value={form.postalCode} inputMode="numeric" placeholder="00-000" onChange={(e) => setForm((prev) => ({ ...prev, postalCode: isPoland(patient?.country) ? formatPostcode(e.target.value) : e.target.value }))} className="mt-1 w-full p-2 border rounded-lg" />
             {form.postalCode && postcodeProblem(form.postalCode, patient?.country) ? <span className="mt-1 block text-rose-700">{postcodeProblem(form.postalCode, patient?.country)}</span> : null}
           </label>
-          <Field label="Miasto" value={form.city} onChange={set("city")} />
+          <Field label="Miejscowość *" value={form.city} onChange={set("city")} />
           <div className="text-xs">Telefon
             <div className="mt-1 flex">
               <select aria-label="Numer kierunkowy kraju" value={form.phoneCode} onChange={(e) => setForm((prev) => ({ ...prev, phoneCode: e.target.value }))} className="w-24 shrink-0 rounded-l-lg border border-r-0 bg-slate-50 p-2">

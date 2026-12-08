@@ -57,3 +57,13 @@ export function useResortCodes() {
   }, []);
   return state;
 }
+
+/**
+ * A cell for children: the last digit of its code is odd (part VIII of the resort code), or its name says so.
+ * Used only to order the list – nothing is blocked.
+ */
+export function isChildCell(item) {
+  const code = String(item?.code || "");
+  if (/^\d{4}$/.test(code) && Number(code.slice(-1)) % 2 === 1) return true;
+  return /dzieci|dziec[ię]c|noworod|niemowl|neonat|pediatr|dziewcz/i.test(String(item?.name || ""));
+}
