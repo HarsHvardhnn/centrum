@@ -1,4 +1,3 @@
-import PatientSms from "./PatientSms";
 import React, { useEffect, useMemo, useState } from "react";
 import { History, X, Search, Check, RotateCcw } from "lucide-react";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
@@ -152,12 +151,7 @@ export default function PrescriptionHistoryModal({ open, patientId, patientName,
                       </div>
                     )}
                   </div>
-                  {pack.source === "cm7" && (
-                    <span className="shrink-0">
-                      <PatientSms documentId={String(pack.id).replace(/^cm7-/, "")} refreshKey={pack.status} statusOnly={pack.status === "cancelled"} className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 inline-flex items-center gap-1.5" />
-                    </span>
-                  )}
-                  <button type="button" onClick={() => togglePackage(pack)} className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-200 text-[#0D5C46] bg-emerald-50">
+                  <button type="button" onClick={() => togglePackage(pack)} disabled={pack.status === "cancelled"} title={pack.status === "cancelled" ? "Recepta anulowana – nie można jej powtórzyć" : undefined} className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-200 text-[#0D5C46] bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-40">
                     {allOn ? "Odznacz wszystkie" : "Powtórz wszystkie"}
                   </button>
                 </div>
@@ -175,7 +169,7 @@ export default function PrescriptionHistoryModal({ open, patientId, patientName,
                             {drug.annual ? " · 365 dni" : ""}
                           </div>
                         </div>
-                        <button type="button" onClick={() => toggle(key, drug)} className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border inline-flex items-center gap-1 ${on ? "bg-[#0D5C46] text-white border-[#0D5C46]" : "bg-white text-slate-700 border-slate-200"}`}>
+                        <button type="button" onClick={() => toggle(key, drug)} disabled={pack.status === "cancelled"} className={`disabled:cursor-not-allowed disabled:opacity-40 shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border inline-flex items-center gap-1 ${on ? "bg-[#0D5C46] text-white border-[#0D5C46]" : "bg-white text-slate-700 border-slate-200"}`}>
                           {on ? <Check size={14} /> : <RotateCcw size={14} />}
                           {on ? "Wybrano" : "Powtórz lek"}
                         </button>

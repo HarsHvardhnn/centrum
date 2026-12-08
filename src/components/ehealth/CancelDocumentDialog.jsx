@@ -93,7 +93,12 @@ export default function CancelDocumentDialog({ document: doc, patientName, onClo
   const refs = payload.refs || {};
   const patient = patientName || doc.patientName || [payload.patientForDocument?.given, payload.patientForDocument?.family].filter(Boolean).join(" ");
   const number = ezla ? [refs.ezlaSeries, refs.ezlaNumber].filter(Boolean).join(" ") : refs.documentNumber || "";
+  const drugNames = (Array.isArray(payload.items) ? payload.items : []).map((item) => item.drug?.name || (item.recipeText ? "Receptura" : "")).filter(Boolean).join(", ");
+  const rxKind = payload.items?.[0]?.category || payload.items?.[0]?.kind || "";
   const details = [
+    service === "prescription" && ["Lek", drugNames],
+    service === "prescription" && rxKind && ["Rodzaj", rxKind],
+    service === "prescription" && doc.createdAt && ["Data wystawienia", formatDateTime(doc.createdAt)],
     ["Pacjent", patient],
     ezla && ["Okres", formatPeriod(payload.from, payload.to)],
     ["Rozpoznanie ICD-10", payload.icd10 || payload.icd10Code || payload.items?.[0]?.icd10Code],

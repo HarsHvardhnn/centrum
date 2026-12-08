@@ -31,6 +31,9 @@ export function batchOutcome(rows) {
   if (total && states.every((s) => s === "draft")) {
     return { tone: "amber", allRejected: false, kicker: "Sprawdzone", title: "Nie wysłano do P1" };
   }
+  if (total && states.every((s) => s === "cancelled")) {
+    return { tone: "red", allRejected: false, kicker: "Anulowana w P1", title: many ? `Anulowano ${total} e-recepty` : "e-Recepta anulowana" };
+  }
   if (states.some((s) => s === "accepted" || s === "cancelled")) {
     return { tone: "green", allRejected: false, kicker: "Przyjęto w P1", title: many ? `Wystawiono ${total} e-recepty` : "e-Recepta wystawiona" };
   }

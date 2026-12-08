@@ -35,12 +35,15 @@ const CertificateModal = ({
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
   const [stored, setStored] = useState(false);
+  // Until the server has said whether the certificate is already uploaded, the file picker is not shown.
+  const [statusKnown, setStatusKnown] = useState(false);
   const [expiry, setExpiry] = useState("");
 
   useEffect(() => {
     if (!open) return undefined;
     let cancelled = false;
-    signingStored().then((v) => !cancelled && setStored(Boolean(v)));
+    setStatusKnown(false);
+    signingStored().then((v) => { if (cancelled) return; setStored(Boolean(v)); setStatusKnown(true); });
     signingStatus().then((s) => !cancelled && setExpiry(s.warning || ""));
     return () => {
       cancelled = true;
@@ -143,6 +146,8 @@ const CertificateModal = ({
                   </div>
                 )}
               </div>
+            ) : needsCertificate && !passwordOnly && !statusKnown ? (
+              <p role="status" className="py-6 text-center text-xs text-slate-500">Sprawdzam certyfikat…</p>
             ) : needsCertificate ? (
               <CertificateFields
                 key={version}

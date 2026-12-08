@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import CertificateModal from "./CertificateModal";
-import { clearSigning, provideSigning, signingRequired } from "./ehealthSigning";
+import { clearSigning, provideSigning, signingRequired, signingStatus } from "./ehealthSigning";
 
 /**
  * Confirmation before issuing or cancelling a P1 document.
@@ -28,6 +28,9 @@ const P1SignDialog = ({
 }) => {
   const shown = open ?? isOpen;
   const [required, setRequired] = useState(null);
+
+  // Asked as soon as the issue window is on screen, so the answer is there when "Podpisz" is clicked.
+  useEffect(() => { signingStatus(); }, []);
 
   useEffect(() => {
     if (!shown) return undefined;

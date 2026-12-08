@@ -645,11 +645,30 @@ function review(header, items, patient) {
       blocking.push(`${name}: przypisz rozpoznanie ICD-10 (kod i nazwa).`);
     }
     if (header.form === "recipe") {
-      const named = (Array.isArray(item.ingredients) ? item.ingredients : []).filter((ingredient) => String(ingredient.name || "").trim());
+      const rows = Array.isArray(item.ingredients) ? item.ingredients : [];
+      const named = rows.filter((ingredient) => String(ingredient.name || "").trim());
       if (!named.length) blocking.push("Receptura wymaga co najmniej jednego surowca farmaceutycznego.");
-      named.forEach((ingredient) => {
-        if (!String(ingredient.amount || "").trim()) blocking.push(`${ingredient.name}: podaj ilość surowca.`);
+      rows.forEach((ingredient, index) => {
+        if (!String(ingredient.name || "").trim()) blocking.push(`Składnik ${index + 1}: wpisz nazwę surowca albo usuń pusty wiersz.`);
       });
+      const amountOf = (ingredient) => Number(String(ingredient.amount ?? "").trim().replace(",", "."));
+      named.forEach((ingredient) => {
+        // "q.s." means "as much as needed": no quantity is written.
+        if (ingredient.modifier === "q.s.") return;
+        const raw = String(ingredient.amount ?? "").trim();
+        if (!raw) blocking.push(`${ingredient.name}: podaj ilość surowca.`);
+        else if (!Number.isFinite(amountOf(ingredient)) || amountOf(ingredient) <= 0) blocking.push(`${ingredient.name}: ilość musi być liczbą większą od zera.`);
+      });
+      const adRows = named.filter((ingredient) => ingredient.modifier === "ad" || ingredient.modifier === "aa ad");
+      if (adRows.length > 1) blocking.push("W recepturze może być tylko jeden składnik z „ad”.");
+      adRows.forEach((ad) => {
+        const others = named.filter((ingredient) => ingredient !== ad && !["ad", "aa ad", "q.s."].includes(ingredient.modifier) && ingredient.unit === ad.unit && Number.isFinite(amountOf(ingredient)));
+        if (Number.isFinite(amountOf(ad)) && others.some((ingredient) => amountOf(ingredient) >= amountOf(ad))) {
+          blocking.push(`${ad.name}: ilość po „ad” musi być większa niż ilość pozostałych składników.`);
+        }
+      });
+      const last = named[named.length - 1];
+      if (last && last.modifier === "aa") blocking.push(`${last.name}: „aa” wymaga kolejnego składnika po nim.`);
       if (!String(item.recipeForm || "").trim()) blocking.push("Wybierz postać leku recepturowego.");
       if (!String(item.recipePackaging || "").trim()) blocking.push("Wybierz ilość opakowania receptury.");
     }
@@ -681,6 +700,9 @@ function review(header, items, patient) {
       blocking.push(`${name}: brak dawkowania.`);
     }
     if (kind === "Rpw") {
+      // Rpw is written for at most 90 days of therapy: more packs than that is not allowed, whatever the length typed.
+      const lasts = supplyDays(item);
+      if (lasts !== null && lasts > 90) blocking.push(`${name}: na Rpw można przepisać lek najwyżej na 90 dni, a te opakowania wystarczą na ${lasts} dni – zmniejsz ilość.`);
       if (!String(item.substanceName || item.drug?.activeSubstance || "").trim()) blocking.push(`${name}: podaj nazwę substancji czynnej.`);
       if (!Number(String(item.substanceQuantity || "").replace(",", ".")) || !String(item.substanceUnit || "").trim()) {
         blocking.push(`${name}: podaj łączną ilość substancji czynnej.`);
@@ -2245,12 +2267,16 @@ function IssuedBatch({ rows, patient, onCancelled, onClose, onAnother, onFix }) 
   const selectedStatus = selected?.result?.status || "";
   const outcome = batchOutcome(rows);
   const selectedRejected = rowState(selected) === "rejected";
+  // A cancelled prescription has no printout (the server refuses it): the window does not keep showing the valid one.
+  const selectedCancelled = rowState(selected) === "cancelled";
   const usable = rows.filter((row) => rowState(row) !== "rejected");
+  const valid = rows.filter((row) => ["accepted", "pending"].includes(rowState(row)));
 
   useEffect(() => {
     // A refused prescription has nothing to print.
-    if (!selectedId || selectedRejected) {
+    if (!selectedId || selectedRejected || selectedCancelled) {
       setPreviewUrl("");
+      setPreviewError("");
       return undefined;
     }
     let stop = false;
@@ -2272,7 +2298,7 @@ function IssuedBatch({ rows, patient, onCancelled, onClose, onAnother, onFix }) 
       stop = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [selectedId, selectedStatus, selectedRejected]);
+  }, [selectedId, selectedStatus, selectedRejected, selectedCancelled]);
 
   const printOne = (id) => {
     ehealthHelper.printDocument("prescription", id).catch((err) => toast.error(err.message));
@@ -2311,7 +2337,7 @@ function IssuedBatch({ rows, patient, onCancelled, onClose, onAnother, onFix }) 
                 <h2 className="font-bold text-slate-900">{outcome.title}</h2>
               </div>
             </div>
-            {usable.length > 0 && <p className="text-xs font-bold uppercase tracking-wider text-slate-500">{usable.length > 1 ? "Kody dostępu dla pacjenta" : "Kod dostępu dla pacjenta"}</p>}
+            {valid.length > 0 && <p className="text-xs font-bold uppercase tracking-wider text-slate-500">{valid.length > 1 ? "Kody dostępu dla pacjenta" : "Kod dostępu dla pacjenta"}</p>}
             {rows.map((row, index) => {
               const code = accessCodeOf(row.result);
               const cancelled = row.result?.status === "cancelled";
@@ -2342,7 +2368,7 @@ function IssuedBatch({ rows, patient, onCancelled, onClose, onAnother, onFix }) 
                 </button>
               );
             })}
-            {usable.length > 0 && <p className="text-xs text-slate-500 text-center">W aptece wystarczy kod oraz PESEL{patient?.pesel ? ` (${patient.pesel})` : ""}.</p>}
+            {valid.length > 0 && <p className="text-xs text-slate-500 text-center">W aptece wystarczy kod oraz PESEL{patient?.pesel ? ` (${patient.pesel})` : ""}.</p>}
             {selected?.result?.id && !selectedRejected && selected.result.status !== "cancelled" && (
               <div className="space-y-2">
                 <PatientSms block documentId={selected.result.id} refreshKey={selected.result.status} iconSize={16} showReason className="h-11 w-full rounded-xl bg-blue-50 text-blue-800 border border-blue-100 font-semibold text-sm inline-flex items-center justify-center gap-2" />
@@ -2366,7 +2392,7 @@ function IssuedBatch({ rows, patient, onCancelled, onClose, onAnother, onFix }) 
           {previewUrl ? (
             <iframe title="Podgląd informacji o e-recepcie" src={`${previewUrl}#toolbar=0&navpanes=0&statusbar=0&scrollbar=0&view=FitH`} className="w-full h-full min-h-[420px] bg-white" />
           ) : (
-            <p className="p-6 text-sm text-slate-600">{selectedRejected ? "Brak wydruku — recepta nie została wystawiona." : previewError || "Przygotowuję podgląd wydruku…"}</p>
+            <p className="p-6 text-sm text-slate-600">{selectedRejected ? "Brak wydruku — recepta nie została wystawiona." : selectedCancelled ? "Ta e-recepta została anulowana w P1 – wydruk jest zablokowany." : previewError || "Przygotowuję podgląd wydruku…"}</p>
           )}
         </div>
       </div>
