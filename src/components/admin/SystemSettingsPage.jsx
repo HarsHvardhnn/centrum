@@ -44,6 +44,14 @@ const settingsCards = [
     roles: ["admin"],
   },
   {
+    id: "website-booking",
+    title: "Rezerwacje ze strony",
+    description: "Które kalendarze lekarzy strona internetowa może rezerwować (przełącznik „online booking”)",
+    icon: Plug,
+    to: "/administracja/rezerwacje-strona",
+    roles: ["admin"],
+  },
+  {
     id: "user-settings",
     title: "Ustawienia użytkowników",
     description:

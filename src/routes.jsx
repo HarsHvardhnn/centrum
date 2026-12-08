@@ -68,6 +68,7 @@ import VisitTemplatesPage from "./components/admin/VisitTemplatesPage";
 import DocumentTemplatesPlaceholder from "./components/admin/DocumentTemplatesPlaceholder";
 import ClinicDocumentTemplatesPage from "./components/admin/ClinicDocumentTemplatesPage";
 import EhealthIntegrationsPage from "./components/admin/EhealthIntegrationsPage";
+import WebsiteBookingPage from "./components/admin/WebsiteBookingPage";
 import EhealthHistoryPage from "./components/ehealth/EhealthHistoryPage";
 import KioskApp from "./components/Kiosk/KioskApp";
 
@@ -231,6 +232,7 @@ const routes = createBrowserRouter([
               { path: "/administracja/ustawienia-jwt", element: <JWTSettingsPage /> },
               { path: "/administracja/trwale-usuwanie", element: <PermanentDeletePage /> },
               { path: "/administracja/integracje-ezdrowie", element: <EhealthIntegrationsPage /> },
+              { path: "/administracja/rezerwacje-strona", element: <WebsiteBookingPage /> },
               { path: "/administracja/repo-dokumentow", element: <ClinicDocumentTemplatesPage /> },
               { path: "/konto/nowy", element: <StaffAccountPage /> },
             ],
