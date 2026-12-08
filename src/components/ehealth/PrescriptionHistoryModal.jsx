@@ -139,7 +139,7 @@ export default function PrescriptionHistoryModal({ open, patientId, patientName,
                   <div className="min-w-0 flex-1 text-xs text-slate-600 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${pack.source === "p1" ? "bg-sky-100 text-sky-800" : "bg-slate-800 text-white"}`}>{pack.source === "p1" ? "P1" : "CM7"}</span>
-                      <span className="font-semibold text-slate-900">{pack.date || "—"}</span>
+                      <span className="font-semibold text-slate-900">{String(pack.date || "").replace(/^(\d{4})-(\d{2})-(\d{2})/, "$3.$2.$1") || "—"}</span>
                       {pack.createdAt && <span>{new Date(pack.createdAt).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" })}</span>}
                       <span>{pack.form === "recipe" ? "Receptura" : pack.form}</span>
                       {pack.code && <span className="font-mono">Kod dostępu: {pack.code}</span>}
