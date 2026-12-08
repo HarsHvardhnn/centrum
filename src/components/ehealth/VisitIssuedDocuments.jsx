@@ -114,7 +114,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
   useEffect(() => {
     const onPrinted = (event) => {
       const { id, at } = event.detail || {};
-      setRows((prev) => (prev.some((row) => String(row.id) === String(id)) ? prev.map((row) => (String(row.id) === String(id) ? { ...row, printedAt: row.printedAt || at } : row)) : prev));
+      setRows((prev) => (prev.some((row) => String(row.id) === String(id)) ? prev.map((row) => (String(row.id) === String(id) ? { ...row, printedAt: row.printedAt || at, lastPrintedAt: at } : row)) : prev));
     };
     window.addEventListener(PRINTED_EVENT, onPrinted);
     return () => window.removeEventListener(PRINTED_EVENT, onPrinted);
@@ -157,7 +157,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
                   <span className="text-sm font-semibold text-gray-900">{titleOf(service, index)}</span>
                   <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${badge.className}`}>{badge.label}</span>
                   {needsPrintout(row) && (row.printedAt
-                    ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">Wymagany wydruk · wydrukowano {formatDateTime(row.printedAt)}</span>
+                    ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">Wymagany wydruk · wydrukowano {formatDateTime(row.printedAt)}{row.lastPrintedAt && row.lastPrintedAt !== row.printedAt ? ` · ponownie ${formatDateTime(row.lastPrintedAt)}` : ""}</span>
                     : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Wymagany wydruk · jeszcze nie drukowano</span>)}
                   {code && <span className="text-xs text-gray-600">Kod dostępu: <span className="font-mono font-semibold">{code}</span></span>}
                 </div>

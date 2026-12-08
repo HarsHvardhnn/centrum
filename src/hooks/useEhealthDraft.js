@@ -5,7 +5,7 @@ const SAVE_AFTER_MS = 1200;
 
 /**
  * Keeps an unsent e-document form on the server while the doctor fills it, so that it survives an expired session,
- * a reload or a closed tab. Closing the window keeps it (the doctor comes back to it); sending the document deletes it, and so does signing out by hand.
+ * a reload or a closed tab. Closing the window keeps it (the doctor comes back to it); sending the document or "Zacznij od nowa" deletes it; it stays on the server (this doctor only) for 24 hours, also after a sign-out.
  *
  * `dirty` says the doctor has entered something worth keeping; `restore` puts saved data back into the form.
  */
