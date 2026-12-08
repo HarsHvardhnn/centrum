@@ -216,7 +216,7 @@ const EhealthHistoryPage = () => {
         <div className="mx-auto mt-10 max-w-xl rounded-lg border border-amber-300 bg-amber-50 p-6 text-center">
           <h1 className="mb-2 text-xl font-bold text-amber-900">Brak dostępu do e-Zdrowia</h1>
           <p className="text-sm text-amber-900">Twoje konto nie ma włączonych usług e-Zdrowie i nikt nie udostępnił Ci dokumentu. Dostęp włącza administrator.</p>
-          <button type="button" onClick={() => navigate("/")} className="mt-4 rounded-lg bg-amber-800 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-900">Wróć do pulpitu</button>
+          <button type="button" onClick={() => navigate("/administracja")} className="mt-4 rounded-lg bg-amber-800 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-900">Panel główny</button>
         </div>
       </div>
     );
@@ -256,6 +256,17 @@ const EhealthHistoryPage = () => {
           className={`${field} w-full`}
         />
 
+        {!clinical && (
+          <div className="max-w-xs">
+            <span className={label}>Usługa</span>
+            <select value={filters.service} onChange={(e) => patch({ service: e.target.value })} className={`${field} w-full`}>
+              <option value="">Wszystkie</option>
+              <option value="ezla">e-ZLA</option>
+              <option value="prescription">e-Recepta</option>
+              <option value="referral">e-Skierowanie</option>
+            </select>
+          </div>
+        )}
         {clinical && <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <div>
             <span className={label}>Usługa</span>
