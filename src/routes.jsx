@@ -60,6 +60,7 @@ import SystemSettingsPage from "./components/admin/SystemSettingsPage";
 import VisitTemplatesPage from "./components/admin/VisitTemplatesPage";
 import DocumentTemplatesPlaceholder from "./components/admin/DocumentTemplatesPlaceholder";
 import DocumentRepositoryPlaceholder from "./components/admin/DocumentRepositoryPlaceholder";
+import WebsiteBookingPage from "./components/admin/WebsiteBookingPage";
 import KioskApp from "./components/Kiosk/KioskApp";
 
 // Protected image route component
@@ -223,6 +224,7 @@ const routes = createBrowserRouter([
               { path: "/administracja/ustawienia-jwt", element: <JWTSettingsPage /> },
               { path: "/administracja/trwale-usuwanie", element: <PermanentDeletePage /> },
               { path: "/administracja/repo-dokumentow", element: <DocumentRepositoryPlaceholder /> },
+              { path: "/administracja/rezerwacje-strona", element: <WebsiteBookingPage /> },
             ],
           },
 
