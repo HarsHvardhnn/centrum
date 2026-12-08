@@ -134,7 +134,7 @@ export default function CancelDocumentDialog({ document: doc, patientName, onClo
       }}
     >
       <div className="space-y-3 text-xs">
-        <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-950">
+        <p className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-rose-900">
           <strong>Tej operacji nie można cofnąć.</strong> Dokument zostanie wycofany z {ezla ? "ZUS" : "P1"}.
           {service === "prescription" && !["PA", "PF"].includes(payload.kind) ? " Pacjent dostanie SMS o anulowaniu." : ""}
         </p>
