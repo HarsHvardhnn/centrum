@@ -18,6 +18,7 @@ import {
   CalendarCheck,
   GraduationCap,
   LayoutGrid,
+  Globe,
 } from "lucide-react";
 import SpecializationManagement from "./SpecializationManagement";
 
@@ -30,6 +31,14 @@ const settingsCards = [
     icon: User,
     to: "/administracja/profil",
     roles: ["admin", "doctor", "receptionist"],
+  },
+  {
+    id: "website-booking",
+    title: "Rezerwacje ze strony",
+    description: "Które kalendarze lekarzy strona internetowa może rezerwować (przełącznik „online booking”)",
+    icon: Globe,
+    to: "/administracja/rezerwacje-strona",
+    roles: ["admin"],
   },
   {
     id: "user-settings",
