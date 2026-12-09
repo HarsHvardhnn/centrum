@@ -1,6 +1,7 @@
 import PatientSms from "./PatientSms";
 import useEhealthDraft from "../../hooks/useEhealthDraft";
 import DraftNotice from "./DraftNotice";
+import ClearFormButton from "./ClearFormButton";
 import useNurseProfile from "../../hooks/useNurseProfile";
 import NurseOrderFields, { emptyNurseOrder, nurseOrderProblem, nursePayload } from "./NurseOrderFields";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -1427,6 +1428,7 @@ export default function EPrescriptionIssueModal({
         {!issued.length && (
           <div className="border-t border-slate-200 px-4 py-3 flex items-center justify-between gap-3 bg-white">
             <button type="button" onClick={() => setPreviewOpen(true)} className="text-sm font-semibold text-[#0D5C46] inline-flex items-center gap-1"><Eye size={16} /> Podgląd</button>
+            <ClearFormButton onConfirm={startOver} className="mr-auto" />
             <button
               type="button"
               disabled={checks.blocking.length > 0}

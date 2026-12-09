@@ -1,5 +1,6 @@
 import useEhealthDraft from "../../hooks/useEhealthDraft";
 import DraftNotice from "./DraftNotice";
+import ClearFormButton from "./ClearFormButton";
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import IssueSummaryBar from "./IssueSummaryBar";
 import { formatPeriod } from "./ezlaFormat";
@@ -937,6 +938,7 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
         {!result && !failure && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3">
             <button type="button" onClick={onClose} className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100">Zamknij</button>
+            <ClearFormButton onConfirm={startOver} />
             {!checkOnly && checked && !blockedSend && <p role="status" className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700"><CheckCircle2 size={16} /> Dokument sprawdzony – gotowy do podpisu</p>}
             {checked && overlaps.length > 0 && !overlapOk && <p role="status" className="inline-flex items-center gap-1 text-sm font-semibold text-amber-700"><AlertTriangle size={16} /> Potwierdź nakładające się zwolnienie powyżej</p>}
             <div className="flex gap-2">

@@ -8,6 +8,8 @@ import { formatDateTime, formatPeriod } from "./ezlaFormat";
 import CancelDocumentDialog from "./CancelDocumentDialog";
 import EventNumber from "./EventNumber";
 import useEhealthRuntime from "../../hooks/useEhealthRuntime";
+import { useUser } from "../../context/userContext";
+import { DocumentAccessModal } from "./EhealthShareAndAuditModals";
 
 function statusView(status, service) {
   if (service === "referral") {
@@ -77,6 +79,8 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
   const [rows, setRows] = useState([]);
   const [busyId, setBusyId] = useState("");
   const [cancelling, setCancelling] = useState(null);
+  const [sharing, setSharing] = useState(null);
+  const { user } = useUser();
   const { production } = useEhealthRuntime();
 
   const load = async () => {
@@ -144,7 +148,10 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
         const busy = busyId === row.id;
         const cancelled = row.status === "cancelled";
         const ezla = row.service === "ezla";
-        const buttonClass = "px-2.5 py-1 text-xs border border-gray-200 rounded-md bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-50";
+        // one height for every button of the row, so none is stretched into a tile
+        const buttonClass = "inline-flex h-8 items-center justify-center whitespace-nowrap px-3 text-xs border border-gray-200 rounded-md bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-50";
+        const canShare = !cancelled && (row.ownedByMe || user?.role === "admin") && !["failed", "retry", "draft"].includes(row.status);
+        const smsRow = !cancelled && !ezla && !["failed", "retry"].includes(row.status);
         return (
           <li
             key={row.id}
@@ -168,7 +175,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
                 {row.service === "prescription" && <EventNumber value={row.error?.eventId} />}
               </div>
             </div>
-            <div className="flex flex-wrap gap-1.5 mt-2">
+            <div className="flex flex-wrap items-center gap-1.5 mt-2">
               {onCopy && !row.printOnly && (
                 <button type="button" className={buttonClass} onClick={() => onCopy(row)}>
                   {row.service !== "prescription" ? "Powiel" : row.status === "failed" || row.status === "retry" ? "Popraw" : "Powiel receptę"}
@@ -197,19 +204,28 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
                   Drukuj
                 </button>
               )}
-              {/* A refused document has no code to send. */}
-              {!cancelled && !ezla && !["failed", "retry"].includes(row.status) && <PatientSms documentId={row.id} refreshKey={row.status} iconSize={12} className={`${buttonClass} inline-flex items-center gap-1`} />}
+              {canShare && (
+                <button type="button" className={buttonClass} title="Udostępnij dokument osobie z personelu" onClick={() => setSharing(row)}>
+                  Udostępnij{row.sharedWith?.length ? ` (${row.sharedWith.length})` : ""}
+                </button>
+              )}
               {canCancel(row) && (
                 <button
                   type="button"
                   disabled={busy}
-                  className="px-2.5 py-1 text-xs font-medium text-red-600 hover:text-red-700 disabled:opacity-50"
+                  className="ml-auto inline-flex h-8 items-center justify-center whitespace-nowrap rounded-md border border-red-200 px-3 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
                   onClick={() => setCancelling(row)}
                 >
                   Anuluj
                 </button>
               )}
             </div>
+            {/* Row 2: the SMS button (small) and its status in one line. A refused document has no code to send. */}
+            {smsRow && (
+              <div className="mt-1.5">
+                <PatientSms documentId={row.id} refreshKey={row.status} iconSize={11} inline className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md border border-gray-200 bg-white px-2 text-[11px] text-gray-700 hover:bg-gray-50 disabled:opacity-50" />
+              </div>
+            )}
             {cancelled && row.service === "prescription" && <PatientSms documentId={row.id} refreshKey={row.status} statusOnly />}
             {cancelled && row.payload?.cancelledAt && (
               <p className="mt-1 text-[11px] text-red-700">
@@ -233,6 +249,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
         </ul>
       </details>
     )}
+    {sharing && <DocumentAccessModal doc={sharing} onClose={() => setSharing(null)} onChanged={() => load()} />}
     <CancelDocumentDialog document={cancelling} onClose={() => setCancelling(null)} onCancelled={() => { load(); onChanged?.(); }} />
     </>
   );
