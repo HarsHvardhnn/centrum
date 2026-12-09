@@ -224,7 +224,6 @@ const routes = createBrowserRouter([
           {
             element: <ProtectedRoute allowedRoles={["admin"]} />,
             children: [
-              { path: "/administracja/konta", element: <UserManagement /> },
               { path: "/administracja/uslugi", element: <ServicesManagement /> },
               { path: "/administracja/aktualnosci", element: <NewsManagement /> },
               { path: "/administracja/konfiguracja-ip", element: <IPConfigPage /> },
@@ -243,6 +242,8 @@ const routes = createBrowserRouter([
             element: <ProtectedRoute allowedRoles={["admin", "receptionist"]} />,
             children: [
               { path: "/lekarze", element: <BillingPage /> },
+              // Reception edits patient data here ("Zobacz dane pacjenta" / "Zobacz szczegóły"); the page hides admin-only actions.
+              { path: "/administracja/konta", element: <UserManagement /> },
               { path: "/lekarz/utworz", element: <Navigate to="/konto/nowy" replace /> },
               { path: "/wizyta/utworz", element: <AppointmentPage /> },
               { path: "/administracja/sms", element: <UserMessaging /> },
