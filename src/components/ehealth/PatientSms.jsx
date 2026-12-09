@@ -136,16 +136,19 @@ export default function PatientSms({ documentId, className = "", iconSize = 14, 
     return () => window.removeEventListener(CHANGED, load);
   }, [load, refreshKey]);
 
-  // The button comes back by itself when the one-minute pause is over.
+  // The same pause everywhere (the server's): the button comes back by itself when it is over.
   useEffect(() => {
     if (state?.reason !== "Wiadomość została już wysłana") return undefined;
-    const timer = setTimeout(load, RESEND_MS);
+    const wait = state.retryAfterSec ? state.retryAfterSec * 1000 + 500 : RESEND_MS;
+    const timer = setTimeout(load, wait);
     return () => clearTimeout(timer);
   }, [state, load]);
 
   if (!documentId) return null;
   if (statusOnly) return <StatusLine last={state?.last} />;
-  const reason = state ? state.reason : "Sprawdzam…";
+  const paused = state?.reason === "Wiadomość została już wysłana";
+  const pauseText = paused ? `Ponowna wysyłka możliwa za ${Math.max(1, Math.ceil((state.retryAfterSec || 60) / 60))} min` : "";
+  const reason = state ? (paused ? pauseText : state.reason) : "Sprawdzam…";
   return (
     <span className={inline ? "flex flex-wrap items-center gap-2" : `${block ? "flex w-full" : "inline-flex"} flex-col items-stretch gap-1`}>
       <span title={reason} className={inline ? "inline-flex" : "inline-flex flex-col"}>
@@ -153,7 +156,7 @@ export default function PatientSms({ documentId, className = "", iconSize = 14, 
           <Smartphone size={iconSize} /> {state?.last ? "Wyślij SMS ponownie" : "Wyślij SMS"}
         </button>
       </span>
-      {(showReason || /numeru telefonu/.test(state?.reason || "")) && state && !state.available && <span className={`text-[11px] ${/numeru telefonu/.test(state.reason || "") ? "font-semibold text-rose-700" : "font-normal text-amber-800"}`}>{state.reason}</span>}
+      {(showReason || paused || /numeru telefonu/.test(state?.reason || "")) && state && !state.available && <span className={`text-[11px] ${/numeru telefonu/.test(state.reason || "") ? "font-semibold text-rose-700" : "font-normal text-amber-800"}`}>{paused ? pauseText : state.reason}</span>}
       {!hideStatus && <StatusLine last={state?.last} />}
       {open && <SendWindow documentId={documentId} onClose={() => { setOpen(false); load(); }} />}
     </span>

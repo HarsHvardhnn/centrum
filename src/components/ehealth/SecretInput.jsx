@@ -48,7 +48,10 @@ export default function SecretInput({ value: given, onChange, reveal = true, cla
         ref={input}
         type="text"
         inputMode="text"
-        autoComplete="one-time-code"
+        // Not "one-time-code": Safari then offers the code of the last SMS (e.g. the patient's access code) for this field.
+        autoComplete="off"
+        name="cm7-secret-field"
+        aria-autocomplete="none"
         autoCorrect="off"
         autoCapitalize="off"
         spellCheck={false}

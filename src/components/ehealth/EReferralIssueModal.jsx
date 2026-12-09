@@ -1,4 +1,5 @@
 import PatientSms from "./PatientSms";
+import { useUser } from "../../context/userContext";
 import useEhealthDraft from "../../hooks/useEhealthDraft";
 import DraftNotice from "./DraftNotice";
 import ClearFormButton from "./ClearFormButton";
@@ -96,6 +97,8 @@ const EReferralIssueModal = ({
   const [checking, setChecking] = useState(false);
   const [historyVersion, setHistoryVersion] = useState(0);
   const { rows: resortRows, versionDate, error: resortError } = useResortCodes();
+  // Dictionary versions are for the administrator (P1 settings); doctors only see the list.
+  const isAdminUser = useUser()?.user?.role === "admin";
   const visitIcd = useMemo(() => visitDiagnosisRows(diagnoses), [diagnoses]);
   const visitIcd9 = useMemo(() => visitDiagnosisRows(visitProcedures), [visitProcedures]);
 
@@ -544,7 +547,7 @@ const EReferralIssueModal = ({
                 {targetOpen && (
                   <div className="absolute z-20 left-0 right-0 mt-1 bg-white border rounded-xl shadow-xl max-h-80 overflow-y-auto">
                     <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-white px-3 py-1.5 text-[10px] text-slate-500">
-                      <span>{resortError || `Wykaz kodów komórek (cz. VIII kodu resortowego)${versionDate ? `, wersja ${versionDate}` : ""} · ${targetBlocks.reduce((sum, b) => sum + b.rows.length, 0)} pozycji`}</span>
+                      <span>{resortError || (isAdminUser ? `Wykaz kodów komórek (cz. VIII kodu resortowego)${versionDate ? `, wersja ${versionDate}` : ""} · ${targetBlocks.reduce((sum, b) => sum + b.rows.length, 0)} pozycji` : "Wybierz komórkę z listy")}</span>
                       <button type="button" onMouseDown={(e) => { e.preventDefault(); setTargetOpen(false); }} className="font-semibold text-slate-500">Zamknij listę</button>
                     </div>
                     {targetBlocks.map((block) => {
