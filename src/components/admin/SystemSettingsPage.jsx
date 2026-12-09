@@ -75,7 +75,7 @@ const settingsCards = [
     description:
       "Definiowanie godzin dostępności, planowanie przerw oraz zarządzanie kalendarzem pracy lekarza",
     icon: Clock,
-    to: "/lekarz/ustawienia",
+    to: "/lekarz/harmonogram",
     roles: ["doctor"],
   },
   {

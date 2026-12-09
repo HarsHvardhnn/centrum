@@ -217,8 +217,8 @@ const Sidebar = () => {
               user?.role == "doctor" &&    <NavItem
               icon={<FiSettings className="text-xl text-teal-400" />}
               label="Harmonogram"
-              to={`/lekarz/ustawienia`}
-              isActive={currentPath === "/lekarz/ustawienia"}
+              to={`/lekarz/harmonogram`}
+              isActive={currentPath === "/lekarz/harmonogram"}
               isEnabled={true}
             />
     

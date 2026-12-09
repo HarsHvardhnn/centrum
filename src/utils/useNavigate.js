@@ -53,7 +53,7 @@ export const ROUTES = {
   ADMIN_ACCOUNTS: "/administracja/konta",
   ADMIN_SERVICES: "/administracja/uslugi",
   ADMIN_NEWS: "/administracja/aktualnosci",
-  DOCTOR_SETTINGS: "/lekarz/ustawienia",
+  DOCTOR_SETTINGS: "/lekarz/harmonogram",
   ADMIN_CALENDAR: "/administracja/kalendarz",
   HELP_CENTER: "/centrum-pomocy",
   ADMIN_DATA: "/administracja/dane",

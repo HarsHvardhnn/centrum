@@ -263,7 +263,8 @@ const routes = createBrowserRouter([
           {
             element: <ProtectedRoute allowedRoles={["doctor"]} />,
             children: [
-              { path: "/lekarz/ustawienia", element: <DoctorScheduleSettings /> },
+              { path: "/lekarz/harmonogram", element: <DoctorScheduleSettings /> },
+              { path: "/lekarz/ustawienia", element: <Navigate to="/lekarz/harmonogram" replace /> },
               { path: "/moje-ustawienia-e-zdrowie", element: <MyAccountRedirect /> },
               { path: "/moje-wzory-dokumentow", element: <ClinicDocumentTemplatesPage personal /> },
             ],
@@ -360,7 +361,7 @@ const routes = createBrowserRouter([
   },
   {
     path: "/doctor/settings",
-    element: <Navigate to="/lekarz/ustawienia" replace />,
+    element: <Navigate to="/lekarz/harmonogram" replace />,
   },
   {
     path: "/admin/profile",
