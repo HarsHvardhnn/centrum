@@ -401,6 +401,21 @@ const redirectToLoginAndClearSession = () => {
   endSession("axios-401");
 };
 
+/**
+ * An error object that reaches a component may be printed to the console: it must not carry the session token.
+ * The request has already been answered, so removing the header changes nothing.
+ */
+const withoutToken = (err) => {
+  for (const config of [err?.config, err?.response?.config]) {
+    const headers = config?.headers;
+    if (!headers) continue;
+    if (typeof headers.delete === "function") headers.delete("Authorization");
+    else delete headers.Authorization;
+  }
+  return err;
+};
+const describe = (error) => `${error?.config?.method?.toUpperCase() || ""} ${getRequestUrlPath(error?.config) || ""} → ${error?.response?.status || "brak odpowiedzi"}`.trim();
+
 // Response interceptor for handling responses
 axiosInstance.interceptors.response.use(
   (response) => {
@@ -415,7 +430,7 @@ axiosInstance.interceptors.response.use(
       // Server responded with a status other than 2xx
       if (error.response.status === 401) {
         if (isSessionEnding()) {
-          return Promise.reject(error);
+          return Promise.reject(withoutToken(error));
         }
 
         const urlPath = getRequestUrlPath(originalRequest);
@@ -424,17 +439,17 @@ axiosInstance.interceptors.response.use(
         if (urlPath.includes("/auth/refresh-token")) {
           console.error("Refresh token failed. Redirecting to login.");
           redirectToLoginAndClearSession();
-          return Promise.reject(error);
+          return Promise.reject(withoutToken(error));
         }
 
         // Wrong password / invalid OTP / etc. — not an expired access token
         if (isPublicAuthFailurePath(urlPath)) {
-          return Promise.reject(error);
+          return Promise.reject(withoutToken(error));
         }
 
         if (originalRequest._retry) {
           redirectToLoginAndClearSession();
-          return Promise.reject(error);
+          return Promise.reject(withoutToken(error));
         }
 
         originalRequest._retry = true;
@@ -444,13 +459,13 @@ axiosInstance.interceptors.response.use(
           originalRequest.headers.Authorization = `Bearer ${newToken}`;
           return axiosInstance(originalRequest);
         } catch (refreshError) {
-          console.error("Token refresh failed:", refreshError);
+          console.error("Token refresh failed:", describe(refreshError));
           redirectToLoginAndClearSession();
-          return Promise.reject(refreshError);
+          return Promise.reject(withoutToken(refreshError));
         }
       } else {
         // Other status codes handling (e.g., 500 server error)
-        console.error("API Error:", error.response);
+        console.error("API Error:", describe(error));
       }
     } else if (error.request) {
       // No response received from the server
@@ -460,7 +475,7 @@ axiosInstance.interceptors.response.use(
       console.error("Axios error:", error.message);
     }
 
-    return Promise.reject(error);
+    return Promise.reject(withoutToken(error));
   }
 );
 

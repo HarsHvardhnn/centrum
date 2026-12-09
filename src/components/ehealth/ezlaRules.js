@@ -47,9 +47,9 @@ export function startProblem({ from, icd, examDate, psychiatrist, psychiatristCo
     if (farBack) return "Bez rozpoznania psychiatrycznego (F) zwolnienie może zaczynać się najwyżej 3 dni przed dniem badania.";
     return "";
   }
-  if (farBack && psychiatrist === false) return "Dłużej niż 3 dni wstecz może wystawić tylko lekarz psychiatra.";
+  if (farBack && psychiatrist === false) return "Dłużej niż 3 dni wstecz od dnia wystawienia może wystawić tylko lekarz psychiatra.";
   if (farBack && psychiatrist !== true && psychiatristConfirmed !== true) {
-    return "Dłużej niż 3 dni wstecz może wystawić tylko lekarz psychiatra. Potwierdź, że jesteś lekarzem psychiatrą.";
+    return "Dłużej niż 3 dni wstecz od dnia wystawienia może wystawić tylko lekarz psychiatra. Potwierdź, że jesteś lekarzem psychiatrą.";
   }
   return "";
 }
@@ -66,7 +66,7 @@ export function willBeSplit({ from, to, today }) {
   return justificationNeeded(from, today) && Boolean(to) && to >= addDays(today, -3);
 }
 
-export const JUSTIFICATION_MISSING = "Zwolnienie zaczyna się więcej niż 3 dni wstecz – wpisz uzasadnienie (wymaga tego ZUS).";
+export const JUSTIFICATION_MISSING = "Zwolnienie zaczyna się więcej niż 3 dni wstecz od dnia wystawienia – wpisz uzasadnienie (wymaga tego ZUS).";
 
 export function hospitalProblem({ from, to, hospitalFrom, hospitalTo }) {
   if (!hospitalFrom || !hospitalTo) return "Pobyt w szpitalu: wpisz obie daty albo odznacz pobyt.";

@@ -44,6 +44,11 @@ export const ProtectedRoute = ({ allowedRoles, redirectPath = "/login" }) => {
     );
   }
 
+  // The account is still being read (F5, signing out): a short wait screen, never "not found".
+  if (!user.role) {
+    return <LoadingScreen />;
+  }
+
   // Check role-based access (admin can access everything)
   const hasRequiredRole =
     user.role === "admin" || !allowedRoles || allowedRoles.includes(user.role);

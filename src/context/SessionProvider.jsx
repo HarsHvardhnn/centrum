@@ -435,7 +435,7 @@ export function SessionProvider({ children }) {
       setJwtRemainingMs(token ? getMsUntilExpiry(token) : null);
       return true;
     } catch (error) {
-      console.error("Error refreshing token:", error);
+      console.error("Error refreshing token:", error?.response?.status || error?.message);
       if (isRefreshTokenMissingError(error)) {
         openCookiePrompt("refresh_missing");
         return false;

@@ -69,7 +69,7 @@ export const UserProvider = ({ children }) => {
             setIsAuthenticated(true);
             resetSessionEnding();
           } catch (error) {
-            console.error("Error verifying token:", error);
+            console.error("Error verifying token:", error?.response?.status || error?.message);
             clearAuthState();
           }
         } else {

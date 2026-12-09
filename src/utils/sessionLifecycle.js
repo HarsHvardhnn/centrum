@@ -1,5 +1,6 @@
 import { rememberPlace } from "./returnAfterLogin";
 import axios from "axios";
+import { getAccessToken } from "./jwtUtils";
 import { clearAllListState } from "../hooks/usePersistedListState";
 import { purgeBrowserDrafts } from "./formDraftStorage";
 import {
@@ -56,10 +57,12 @@ export async function endSession(_reason = "unknown", options = {}) {
 
   if (callApi) {
     try {
+      // The access token goes along so the server ends it too (it is refused afterwards, also if copied).
+      const token = getAccessToken();
       await axios.post(
         `${API_BASE}/auth/logout`,
         {},
-        { withCredentials: true, timeout: 8000 }
+        { withCredentials: true, timeout: 8000, ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}) }
       );
     } catch {
       /* best-effort — still clear local state */

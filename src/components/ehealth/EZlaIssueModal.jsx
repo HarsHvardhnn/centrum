@@ -3,6 +3,7 @@ import DraftNotice from "./DraftNotice";
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import IssueSummaryBar from "./IssueSummaryBar";
 import { formatPeriod } from "./ezlaFormat";
+import { ADDRESS_LIMITS, formatPostcode } from "../../utils/patientRules";
 import IssuePatientCard, { normalizePatient, patientForDocument, restoreDetails } from "./IssuePatientCard";
 import EZlaIssuedView from "./EZlaIssuedView";
 import EZlaHistoryModal, { buildLeaveCards } from "./EZlaHistoryModal";
@@ -709,11 +710,11 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
                     </label>
                   )}
                   <div className="grid grid-cols-2 gap-2">
-                    <Field label={form.stayAbroad ? "Kod pocztowy zagraniczny *" : "Kod pocztowy *"} value={form.postalCode} onChange={(v) => patch({ postalCode: v })} placeholder={form.stayAbroad ? "do 9 znaków" : "00-000"} error={errors.postalCode} />
-                    <Field label="Miejscowość *" value={form.city} onChange={(v) => patch({ city: v })} error={errors.city} />
-                    <Field label="Ulica *" value={form.street} onChange={(v) => patch({ street: v })} className="col-span-2" error={errors.street} />
-                    <Field label="Nr domu *" value={form.houseNumber} onChange={(v) => patch({ houseNumber: v })} error={errors.houseNumber} />
-                    <Field label="Nr lokalu" value={form.apartment} onChange={(v) => patch({ apartment: v })} />
+                    <Field label={form.stayAbroad ? "Kod pocztowy zagraniczny *" : "Kod pocztowy *"} value={form.postalCode} onChange={(v) => patch({ postalCode: form.stayAbroad ? v.slice(0, 9) : formatPostcode(v) })} placeholder={form.stayAbroad ? "do 9 znaków" : "00-000"} maxLength={form.stayAbroad ? 9 : 6} error={errors.postalCode} />
+                    <Field label="Miejscowość *" value={form.city} onChange={(v) => patch({ city: v })} maxLength={ADDRESS_LIMITS.city} error={errors.city} />
+                    <Field label="Ulica *" value={form.street} onChange={(v) => patch({ street: v })} maxLength={ADDRESS_LIMITS.street} className="col-span-2" error={errors.street} />
+                    <Field label="Nr domu *" value={form.houseNumber} onChange={(v) => patch({ houseNumber: v })} maxLength={ADDRESS_LIMITS.house} error={errors.houseNumber} />
+                    <Field label="Nr lokalu" value={form.apartment} onChange={(v) => patch({ apartment: v })} maxLength={ADDRESS_LIMITS.house} />
                   </div>
                   {form.stayAbroad && /^\d{2}-\d{3}$/.test(form.postalCode.trim()) && (
                     <p className="mt-2 text-xs text-amber-800">Ten kod pocztowy wygląda na polski. Sprawdź, czy wpisany jest adres za granicą.</p>
@@ -823,7 +824,7 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <Field label="Od *" type="date" value={form.startDate} onChange={(v) => patch({ startDate: v })} error={shownError("startDate")} />
-                      <button type="button" onClick={() => patch({ startDate: today })} className={`mt-1 ${quick}`}>Dziś</button>
+                      <button type="button" onClick={() => patch({ startDate: today })} className={`mt-1 ${quick}`} title="Ustawia datę „Od” na dzień wystawienia (dzisiaj)">Od dnia wystawienia</button>
                     </div>
                     <div>
                       <Field label="Do *" type="date" value={form.endDate} onChange={(v) => patch({ endDate: v })} error={shownError("endDate")} />
@@ -849,7 +850,7 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
                   )}
                   {asksPsychiatrist && (
                     <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
-                      <p>Dłużej niż 3 dni wstecz może wystawić tylko lekarz psychiatra.</p>
+                      <p>Dłużej niż 3 dni wstecz od dnia wystawienia może wystawić tylko lekarz psychiatra.</p>
                       <label className="mt-1 flex items-center gap-2 font-semibold">
                         <input type="checkbox" checked={form.psychiatristConfirmed} onChange={(e) => patch({ psychiatristConfirmed: e.target.checked })} />
                         Potwierdzam, że jestem lekarzem psychiatrą
@@ -1015,11 +1016,11 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
   );
 };
 
-function Field({ label, value, onChange, type = "text", placeholder, className = "", error = "" }) {
+function Field({ label, value, onChange, type = "text", placeholder, className = "", error = "", maxLength }) {
   return (
     <label className={`block text-xs font-semibold text-slate-600 ${className}`}>
       {label}
-      <input type={type} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className={`mt-1 w-full rounded-lg border px-2 py-2 text-sm font-normal text-slate-900 ${error ? "border-rose-400" : ""}`} />
+      <input type={type} value={value} placeholder={placeholder} maxLength={maxLength} onChange={(e) => onChange(e.target.value)} className={`mt-1 w-full rounded-lg border px-2 py-2 text-sm font-normal text-slate-900 ${error ? "border-rose-400" : ""}`} />
       {error ? <span className="mt-1 block font-normal text-rose-700">{error}</span> : null}
     </label>
   );

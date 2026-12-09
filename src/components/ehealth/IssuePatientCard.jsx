@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { X } from "lucide-react";
 import { toast } from "sonner";
 import patientService from "../../helpers/patientHelper";
-import { formatPostcode, isPoland, postcodeProblem, splitStreet } from "../../utils/patientRules";
+import { ADDRESS_LIMITS, formatPostcode, isPoland, postcodeProblem, splitStreet } from "../../utils/patientRules";
 import { birthFromPesel, emailProblem, nameProblem, peselProblem, phonePartsProblem } from "../../utils/contactRules";
 
 export function normalizePatient(patient) {
@@ -239,16 +239,16 @@ function PatientEditDialog({ patient, busy, canSaveRecord, peselOnlyWithRecord, 
           </label>
           <div className="col-span-2 grid grid-cols-4 gap-2">
             <label className="col-span-2 text-xs block">Ulica (jeśli jest)
-              <input value={form.street} onChange={set("street")} className="mt-1 w-full p-2 border rounded-lg" />
+              <input value={form.street} onChange={set("street")} maxLength={ADDRESS_LIMITS.street} className="mt-1 w-full p-2 border rounded-lg" />
             </label>
-            <Field label="Nr domu *" value={form.houseNumber} onChange={set("houseNumber")} />
-            <Field label="Nr lokalu" value={form.unitId} onChange={set("unitId")} />
+            <Field label="Nr domu *" value={form.houseNumber} onChange={set("houseNumber")} maxLength={ADDRESS_LIMITS.house} />
+            <Field label="Nr lokalu" value={form.unitId} onChange={set("unitId")} maxLength={ADDRESS_LIMITS.house} />
           </div>
           <label className="text-xs block">Kod pocztowy *
-            <input value={form.postalCode} inputMode="numeric" placeholder="00-000" onChange={(e) => setForm((prev) => ({ ...prev, postalCode: isPoland(patient?.country) ? formatPostcode(e.target.value) : e.target.value }))} className="mt-1 w-full p-2 border rounded-lg" />
+            <input value={form.postalCode} inputMode="numeric" placeholder="00-000" maxLength={isPoland(patient?.country) ? 6 : 10} onChange={(e) => setForm((prev) => ({ ...prev, postalCode: isPoland(patient?.country) ? formatPostcode(e.target.value) : e.target.value }))} className="mt-1 w-full p-2 border rounded-lg" />
             {form.postalCode && postcodeProblem(form.postalCode, patient?.country) ? <span className="mt-1 block text-rose-700">{postcodeProblem(form.postalCode, patient?.country)}</span> : null}
           </label>
-          <Field label="Miejscowość *" value={form.city} onChange={set("city")} />
+          <Field label="Miejscowość *" value={form.city} onChange={set("city")} maxLength={ADDRESS_LIMITS.city} />
           <div className="text-xs">Telefon
             <div className="mt-1 flex">
               <select aria-label="Numer kierunkowy kraju" value={form.phoneCode} onChange={(e) => setForm((prev) => ({ ...prev, phoneCode: e.target.value }))} className="w-24 shrink-0 rounded-l-lg border border-r-0 bg-slate-50 p-2">
@@ -276,10 +276,10 @@ function PatientEditDialog({ patient, busy, canSaveRecord, peselOnlyWithRecord, 
   );
 }
 
-function Field({ label, value, onChange, error = "" }) {
+function Field({ label, value, onChange, error = "", maxLength }) {
   return (
     <label className="text-xs block">{label}
-      <input value={value} onChange={onChange} className={`mt-1 w-full p-2 border rounded-lg ${error ? "border-rose-400" : ""}`} />
+      <input value={value} onChange={onChange} maxLength={maxLength} className={`mt-1 w-full p-2 border rounded-lg ${error ? "border-rose-400" : ""}`} />
       {error ? <span className="mt-1 block text-rose-700">{error}</span> : null}
     </label>
   );

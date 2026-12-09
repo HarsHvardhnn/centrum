@@ -6,6 +6,9 @@ export function formatPostcode(value) {
   return digits.length > 2 ? `${digits.slice(0, 2)}-${digits.slice(2)}` : digits;
 }
 
+/** Longest values the address fields accept (P1 / ZUS address lines are short). */
+export const ADDRESS_LIMITS = { street: 100, house: 10, city: 60 };
+
 export const isPoland = (country) => /^(polska|pl|poland)?$/i.test(String(country || "").trim());
 
 export function postcodeProblem(value, country) {

@@ -39,6 +39,46 @@ const EMPTY_FILTERS = {
   from: "", to: "", drug: "", icd10: "", pin: "", documentNumber: "", text: "", mine: false,
 };
 
+/** ICD-10 filter with suggestions from the dictionary, as in the issuing forms. */
+function IcdFilter({ label, field, value, onChange }) {
+  const [hits, setHits] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const latest = useRef(0);
+  useEffect(() => {
+    const q = String(value || "").trim();
+    if (!open || q.length < 2) {
+      setHits([]);
+      setBusy(false);
+      return undefined;
+    }
+    const mine = ++latest.current;
+    setBusy(true);
+    const timer = setTimeout(() => {
+      appointmentHelper.searchIcd10(q)
+        .then((rows) => { if (latest.current === mine) setHits(Array.isArray(rows) ? rows.slice(0, 10) : []); })
+        .catch(() => { if (latest.current === mine) setHits([]); })
+        .finally(() => { if (latest.current === mine) setBusy(false); });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [value, open]);
+  return (
+    <div className="relative">
+      <span className={label}>Rozpoznanie ICD-10 dokumentu</span>
+      <input value={value} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)} onChange={(e) => onChange(e.target.value)} placeholder="kod lub nazwa, np. K21" maxLength={80} className={`${field} w-full`} />
+      {open && String(value || "").trim().length >= 2 && (
+        <div className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border bg-white text-sm shadow-lg">
+          {busy ? <p className="px-3 py-2 text-gray-500">Szukam…</p> : hits.length === 0 ? <p className="px-3 py-2 text-gray-500">Brak wyników</p> : hits.map((row) => (
+            <button key={row.code} type="button" onMouseDown={(e) => { e.preventDefault(); onChange(row.code); setOpen(false); }} className="block w-full px-3 py-1.5 text-left hover:bg-teal-50">
+              <span className="mr-2 font-mono font-bold text-teal-800">{row.code}</span>{row.name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const EhealthHistoryPage = () => {
   const [searchParams] = useSearchParams();
   const { user } = useUser();
@@ -354,7 +394,7 @@ const EhealthHistoryPage = () => {
                 </ul>
               )}
             </div>
-            <div><span className={label}>Rozpoznanie ICD-10 dokumentu</span><input value={filters.icd10} onChange={(e) => patch({ icd10: e.target.value })} placeholder="kod, np. K21" className={`${field} w-full`} /></div>
+            <IcdFilter label={label} field={field} value={filters.icd10} onChange={(icd10) => patch({ icd10 })} />
             <div><span className={label}>Kod dostępu</span><input value={filters.pin} onChange={(e) => patch({ pin: e.target.value })} className={`${field} w-full`} /></div>
             </>)}
             <div><span className={label}>Numer dokumentu (lub jego końcówka)</span><input value={filters.documentNumber} onChange={(e) => patch({ documentNumber: e.target.value })} className={`${field} w-full`} /></div>

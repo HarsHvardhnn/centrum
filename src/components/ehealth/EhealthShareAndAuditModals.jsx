@@ -74,7 +74,7 @@ export function DocumentAccessModal({ doc, onClose, onChanged }) {
               </li>
             ))}
           </ul>
-          <h4 className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">Udostępnij lekarzowi</h4>
+          <h4 className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">Udostępnij osobie z personelu</h4>
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Szukaj lekarza…" className="mb-2 w-full rounded-lg border px-3 py-2 text-sm" />
           <ul className="space-y-1">
             {candidates.map((d) => (
