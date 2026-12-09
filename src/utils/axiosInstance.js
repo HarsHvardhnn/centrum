@@ -58,15 +58,6 @@ const axiosInstance = axios.create({
   baseURL: API_BASE, // address without a trailing slash
   timeout: 100000, // Timeout for requests
   withCredentials: true, // Enable sending cookies with requests
-  headers: {
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY',
-    'X-XSS-Protection': '1; mode=block',
-    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
-    'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
-    'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https:;"
-  }
 });
 
 // Request interceptor
@@ -512,15 +503,8 @@ const apiCaller = async (method, url, data = {}, isFormData = false) => {
     }
 
     // Set the proper headers for FormData requests
-    const headers = {
-      'X-Content-Type-Options': 'nosniff',
-      'X-Frame-Options': 'DENY',
-      'X-XSS-Protection': '1; mode=block',
-      'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
-      'Referrer-Policy': 'strict-origin-when-cross-origin',
-      'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
-      'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https:;"
-    };
+    // Only headers a request needs: security headers belong on responses and would force a CORS preflight.
+    const headers = {};
 
     if (isFormData || data instanceof FormData) {
       // For FormData, don't set Content-Type as the browser will set it with the boundary

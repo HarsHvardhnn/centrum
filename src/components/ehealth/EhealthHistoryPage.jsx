@@ -1,4 +1,5 @@
 import PatientSms from "./PatientSms";
+import EventNumber from "./EventNumber";
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import useEhealthRuntime from "../../hooks/useEhealthRuntime";
@@ -503,7 +504,7 @@ const EhealthHistoryPage = () => {
                       )}
                     </td>
                     <td className="p-3 text-xs max-w-xs">
-                      {row.status !== "draft" && row.error?.message ? <span className="text-red-700">{row.error.message}</span> : <span className="text-slate-400">—</span>}
+                      {row.status !== "draft" && row.error?.message ? <><span className="text-red-700">{row.error.message}</span><EventNumber value={row.error.eventId} /></> : <span className="text-slate-400">—</span>}
                     </td>
                     <td className="p-3">
                       {/* one fixed row: every button has its own place, so the rows line up */}
