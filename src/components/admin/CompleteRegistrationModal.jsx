@@ -7,6 +7,24 @@ import { PHONE_COUNTRY_CODES, FlagIcon } from "../../constants/phoneCountryCodes
 import IpadSessionPanel from "./IpadSessionPanel";
 
 /**
+ * Country code and national number. A number written with "+" or "00" carries its own code; a national number keeps
+ * the code saved with it (default +48), so "450…" is not read as Denmark +45.
+ */
+function splitPhone(rawPhone, knownCode) {
+  const raw = String(rawPhone || "").trim();
+  let digits = raw.replace(/\D/g, "");
+  const international = raw.startsWith("+") || raw.startsWith("00");
+  if (raw.startsWith("00")) digits = digits.slice(2);
+  if (international) {
+    const match = PHONE_COUNTRY_CODES.slice().sort((a, b) => b.code.length - a.code.length).find((c) => digits.startsWith(c.code.replace(/\D/g, "")));
+    if (match) return { phoneCode: match.code, phone: digits.slice(match.code.replace(/\D/g, "").length).slice(0, match.maxLength) };
+  }
+  const code = PHONE_COUNTRY_CODES.find((c) => c.code === knownCode) || PHONE_COUNTRY_CODES.find((c) => c.code === "+48");
+  return { phoneCode: code.code, phone: digits.slice(0, code.maxLength || 9) };
+}
+
+
+/**
  * Admin: Complete registration for a visit that has no patient yet.
  * Calls POST /api/appointments/:visitId/complete-registration.
  * Handles duplicate PESEL (GET by-pesel, "Załaduj dane istniejącego pacjenta") and peselWarning from response.
@@ -48,16 +66,7 @@ export default function CompleteRegistrationModal({ isOpen, onClose, appointment
   useEffect(() => {
     if (!isOpen) return;
     const reg = appointment?.registrationData || {};
-    const rawPhone = (reg.phone || "").trim();
-    let phoneCode = "+48";
-    let phoneDigits = rawPhone.replace(/\D/g, "");
-    const match = PHONE_COUNTRY_CODES.slice().sort((a, b) => b.code.length - a.code.length).find((c) => phoneDigits.startsWith(c.code.replace(/\D/g, "")));
-    if (match) {
-      phoneCode = match.code;
-      phoneDigits = phoneDigits.slice(match.code.replace(/\D/g, "").length).slice(0, match.maxLength);
-    } else {
-      phoneDigits = phoneDigits.slice(0, 9);
-    }
+    const { phoneCode, phone: phoneDigits } = splitPhone(reg.phone, reg.phoneCode);
     const dob = reg.dateOfBirth;
     const dateOfBirthStr = dob ? (typeof dob === "string" && dob.length >= 10 ? dob.slice(0, 10) : (new Date(dob).toISOString?.()?.slice(0, 10) ?? "")) : "";
     setFormData({
@@ -119,19 +128,7 @@ export default function CompleteRegistrationModal({ isOpen, onClose, appointment
     return () => { cancelled = true; };
   }, [isOpen, visitId, completeRegPesel, formData.isInternationalPatient]);
 
-  const parsePhoneForForm = (rawPhone) => {
-    const raw = (rawPhone || "").trim();
-    let phoneCode = "+48";
-    let phoneDigits = raw.replace(/\D/g, "");
-    const match = PHONE_COUNTRY_CODES.slice().sort((a, b) => b.code.length - a.code.length).find((c) => phoneDigits.startsWith(c.code.replace(/\D/g, "")));
-    if (match) {
-      phoneCode = match.code;
-      phoneDigits = phoneDigits.slice(match.code.replace(/\D/g, "").length).slice(0, match.maxLength);
-    } else {
-      phoneDigits = phoneDigits.slice(0, 9);
-    }
-    return { phoneCode, phone: phoneDigits };
-  };
+  const parsePhoneForForm = (rawPhone, knownCode) => splitPhone(rawPhone, knownCode);
 
   const handleLoadExisting = () => {
     const normalized = normalizePesel(completeRegPesel);
@@ -139,7 +136,7 @@ export default function CompleteRegistrationModal({ isOpen, onClose, appointment
     setLoadingFullPatient(true);
     patientService.getPatientDetailsByPesel(normalized).then((data) => {
       const patient = data?.patient ?? data;
-      const { phoneCode, phone } = parsePhoneForForm(patient.phone ?? patient.mobileNumber);
+      const { phoneCode, phone } = parsePhoneForForm(patient.phone ?? patient.mobileNumber, patient.phoneCode);
       const dob = patient.dateOfBirth ?? patient.dob;
       const dateStr = dob ? (typeof dob === "string" && dob.match(/^\d{4}-\d{2}-\d{2}/) ? dob.slice(0, 10) : new Date(dob).toISOString().slice(0, 10)) : "";
       setFormData({
