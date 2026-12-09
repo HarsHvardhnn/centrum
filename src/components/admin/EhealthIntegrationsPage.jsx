@@ -559,20 +559,6 @@ const EhealthIntegrationsPage = () => {
             </p>
           </div>
 
-          <div>
-            <label htmlFor="sms-test-number" className="block text-sm font-medium text-gray-700 mb-1">Numer testowy SMS</label>
-            <input
-              id="sms-test-number"
-              type="tel"
-              value={smsTestNumber}
-              onChange={(e) => setSmsTestNumber(e.target.value.replace(/[^\d+ ]/g, ""))}
-              placeholder="np. +48600123456"
-              className="w-full max-w-xs rounded-lg border border-gray-300 px-3 py-2 text-sm"
-            />
-            <p className="mt-1 text-xs text-gray-500">
-              W środowisku testowym i w trybie „Tylko sprawdzanie” każdy SMS o e-dokumencie trafia <strong>tylko na ten numer</strong>, nigdy do pacjenta. Bez niego SMS nie jest wysyłany. Na produkcji („Wystawianie na żywo”) SMS idzie na numer z kartoteki pacjenta. Zmiana zapisuje się przyciskiem „Zapisz”.
-            </p>
-          </div>
 
             </>
           )}

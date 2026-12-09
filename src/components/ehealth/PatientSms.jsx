@@ -36,11 +36,13 @@ function StatusLine({ last }) {
   if (!last) return null;
   const failed = last.status === "error" || last.status === "bounced";
   const state = { sending: "w trakcie wysyłki", sent: "wysłany", delivered: "doręczony", bounced: "niedoręczony", error: "niewysłany" }[last.status] || last.status;
+  const tone = failed ? "text-rose-700 font-semibold" : last.status === "sending" ? "text-slate-500" : "text-emerald-700 font-semibold";
   return (
-    <span className={`block text-[11px] font-normal ${failed ? "text-rose-700" : "text-slate-500"}`}>
-      {last.test && !production ? "TEST · " : ""}SMS: {state}{last.simulated && !production ? " (symulacja)" : ""} {dateTime(last.at)}
-      {last.by ? ` · ${last.by}` : ""}{last.recipientMasked ? ` · ${last.recipientMasked}` : ""}
+    <span className={`block text-[11px] ${tone}`}>
+      {last.simulated && !production ? "TEST · " : ""}SMS {state} {dateTime(last.at)}{last.recipientMasked ? ` na ${last.recipientMasked}` : ""}
+      {last.by ? ` · ${last.by}` : ""}
       {failed && last.error ? ` · ${last.error}` : ""}
+      {failed ? " – spróbuj ponownie." : ""}
     </span>
   );
 }
@@ -65,7 +67,7 @@ function SendWindow({ documentId, onClose }) {
     setError("");
     try {
       const res = await ehealthHelper.sendPatientSms(documentId);
-      toast.success(`${res.data.simulated ? "Symulacja – nic nie wysłano. " : `Wysłano ${res.data.test ? "testowy " : ""}SMS na `}${res.data.simulated ? "" : res.data.recipientMasked}`);
+      toast.success(res.data.simulated ? "Symulacja – nic nie wysłano." : `SMS wysłany na ${res.data.recipientMasked}`);
       window.dispatchEvent(new Event(CHANGED));
       onClose();
     } catch (err) {
@@ -81,7 +83,7 @@ function SendWindow({ documentId, onClose }) {
       <div className="flex w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white text-left shadow-2xl" role="dialog" aria-label="Wyślij SMS do pacjenta">
         <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
           <h3 className="mr-auto text-sm font-bold text-slate-900">Wyślij SMS do pacjenta</h3>
-          {data?.test && <span className="rounded-full border border-amber-400 bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">TEST</span>}
+          {data?.simulated && !production && <span className="rounded-full border border-amber-400 bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">TEST</span>}
           <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Zamknij"><X size={18} /></button>
         </div>
         <div className="space-y-2 p-4 text-xs text-slate-700">
@@ -90,10 +92,8 @@ function SendWindow({ documentId, onClose }) {
             <>
               <p><span className="font-semibold">Numer pacjenta:</span> <span className="font-mono">{data.recipient || "—"}</span></p>
               <p className="text-[11px] text-slate-500">Numer z kartoteki pacjenta – zmienisz go przez „Popraw dane” (zapis w karcie pacjenta) albo w kartotece.</p>
-              {data.test && !production && (
-                <p className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-900">
-                  Tryb testowy: SMS nie trafi do pacjenta, tylko na numer testowy {data.testRecipient || "(nieustawiony)"}.{data.simulated ? " Symulacja: nic nie zostanie wysłane." : ""}
-                </p>
+              {data.simulated && !production && (
+                <p className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-900">Symulacja: nic nie zostanie wysłane.</p>
               )}
               {data.text && (
                 <>
@@ -153,7 +153,7 @@ export default function PatientSms({ documentId, className = "", iconSize = 14, 
           <Smartphone size={iconSize} /> {state?.last ? "Wyślij SMS ponownie" : "Wyślij SMS"}
         </button>
       </span>
-      {showReason && state && !state.available && <span className="text-[11px] font-normal text-amber-800">{state.reason}</span>}
+      {(showReason || /numeru telefonu/.test(state?.reason || "")) && state && !state.available && <span className={`text-[11px] ${/numeru telefonu/.test(state.reason || "") ? "font-semibold text-rose-700" : "font-normal text-amber-800"}`}>{state.reason}</span>}
       {!hideStatus && <StatusLine last={state?.last} />}
       {open && <SendWindow documentId={documentId} onClose={() => { setOpen(false); load(); }} />}
     </span>

@@ -82,7 +82,7 @@ export default function CancelDocumentDialog({ document: doc, patientName, onClo
             Anulowano {formatDateTime(p.cancelledAt || done.updatedAt)}{p.cancelledByName ? ` · ${p.cancelledByName}` : ""}
             {p.cancellationReason ? ` · powód: ${[p.cancellationCode, p.cancellationReason].filter(Boolean).join(" – ")}` : ""}
           </p>
-          {kind === "prescription" && done.id && <PatientSms documentId={done.id} refreshKey="cancelled" statusOnly />}
+          {kind === "prescription" && done.id && <PatientSms documentId={done.id} refreshKey="cancelled" className="mx-auto inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700" />}
           <button type="button" onClick={() => { setDone(null); onClose?.(); }} className="rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-bold text-white">Zamknij</button>
         </div>
       </div>
@@ -141,7 +141,6 @@ export default function CancelDocumentDialog({ document: doc, patientName, onClo
       <div className="space-y-3 text-xs">
         <p className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-rose-900">
           <strong>Tej operacji nie można cofnąć.</strong> Dokument zostanie wycofany z {ezla ? "ZUS" : "P1"}.
-          {service === "prescription" && !["PA", "PF"].includes(payload.kind) ? " Pacjent dostanie SMS o anulowaniu." : ""}
         </p>
         {ezla && otherParts(payload.split, refs).map((part) => (
           <p key={part.number} role="status" className="rounded-xl border border-sky-300 bg-sky-50 p-3 text-sky-900">
