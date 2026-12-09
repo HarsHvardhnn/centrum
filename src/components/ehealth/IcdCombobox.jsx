@@ -184,6 +184,7 @@ export default function IcdCombobox({ visitDiagnoses = [], code, name, onChange,
         <input
           ref={inputRef}
           value={shown}
+          maxLength={80}
           onFocus={() => { setQuery(""); setOpen(true); }}
           onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
           onKeyDown={onKeyDown}

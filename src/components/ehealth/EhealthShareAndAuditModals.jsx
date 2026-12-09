@@ -62,7 +62,7 @@ export function DocumentAccessModal({ doc, onClose, onChanged }) {
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-4 text-sm">
           <p className="mb-3 text-xs text-slate-500">
-            Dokument jest widoczny tylko dla wystawiającego lekarza. Wskaż lekarzy, którym chcesz udzielić dostępu.
+            Dokument jest widoczny tylko dla wystawiającego lekarza. Wskaż osoby z personelu, którym chcesz udzielić dostępu.
           </p>
           <h4 className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">Mają dostęp</h4>
           {shared.length === 0 && <p className="mb-3 text-xs text-slate-400">Nikt poza wystawiającym.</p>}
@@ -75,7 +75,7 @@ export function DocumentAccessModal({ doc, onClose, onChanged }) {
             ))}
           </ul>
           <h4 className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">Udostępnij osobie z personelu</h4>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Szukaj lekarza…" className="mb-2 w-full rounded-lg border px-3 py-2 text-sm" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Szukaj osoby z personelu…" className="mb-2 w-full rounded-lg border px-3 py-2 text-sm" />
           <ul className="space-y-1">
             {candidates.map((d) => (
               <li key={d._id} className="flex items-center justify-between rounded-lg border px-3 py-1.5">
@@ -86,7 +86,7 @@ export function DocumentAccessModal({ doc, onClose, onChanged }) {
                 <button type="button" disabled={busy === String(d._id)} onClick={() => grant(d)} className="rounded-lg bg-[#1b766a] px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50">Udostępnij</button>
               </li>
             ))}
-            {candidates.length === 0 && <li className="text-xs text-slate-400">Brak lekarzy do wyboru.</li>}
+            {candidates.length === 0 && <li className="text-xs text-slate-400">Brak osób do wyboru.</li>}
           </ul>
         </div>
         <div className="flex justify-end border-t px-4 py-3">
@@ -105,7 +105,7 @@ const ACTION_LABELS = {
   preview: "Podgląd PDF",
   details: "Szczegóły techniczne",
   open_visit: "Przejście do wizyty",
-  share: "Udostępnienie lekarzowi",
+  share: "Udostępnienie osobie z personelu",
   unshare: "Cofnięcie dostępu",
   history_search: "Wyszukiwanie w historii",
   history: "Wyszukiwanie w historii",

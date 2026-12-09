@@ -1,4 +1,5 @@
 import axios from "axios";
+import { API_BASE } from "./apiBase";
 import { isSessionEnding, notifyAccessTokenRefreshed } from "./sessionEvents";
 import { endSession, AUTH_CHANNEL } from "./sessionLifecycle";
 
@@ -54,8 +55,7 @@ function persistRefreshTokenFromPayload(payload) {
 
 // Set up base URL and other configurations
 const axiosInstance = axios.create({
-  baseURL:
-    import.meta.env.VITE_REACT_APP_API_BASE_URL || "https://backend.centrummedyczne7.pl", // Use environment variable for base URL
+  baseURL: API_BASE, // address without a trailing slash
   timeout: 100000, // Timeout for requests
   withCredentials: true, // Enable sending cookies with requests
   headers: {

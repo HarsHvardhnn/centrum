@@ -41,12 +41,15 @@ const EMPTY_FILTERS = {
 
 /** ICD-10 filter with suggestions from the dictionary, as in the issuing forms. */
 function IcdFilter({ label, field, value, onChange }) {
+  // What is typed only drives the suggestions; the list below is filtered by a chosen code (or Enter), not by every letter.
+  const [text, setText] = useState(value || "");
+  useEffect(() => { setText(value || ""); }, [value]);
   const [hits, setHits] = useState([]);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const latest = useRef(0);
   useEffect(() => {
-    const q = String(value || "").trim();
+    const q = String(text || "").trim();
     if (!open || q.length < 2) {
       setHits([]);
       setBusy(false);
@@ -61,15 +64,18 @@ function IcdFilter({ label, field, value, onChange }) {
         .finally(() => { if (latest.current === mine) setBusy(false); });
     }, 300);
     return () => clearTimeout(timer);
-  }, [value, open]);
+  }, [text, open]);
   return (
     <div className="relative">
       <span className={label}>Rozpoznanie ICD-10 dokumentu</span>
-      <input value={value} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)} onChange={(e) => onChange(e.target.value)} placeholder="kod lub nazwa, np. K21" maxLength={80} className={`${field} w-full`} />
-      {open && String(value || "").trim().length >= 2 && (
+      <input value={text} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onChange={(e) => { setText(e.target.value); if (!e.target.value.trim()) onChange(""); }}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onChange(text.trim()); setOpen(false); } }}
+        placeholder="kod lub nazwa – wybierz z listy albo Enter" maxLength={80} className={`${field} w-full`} />
+      {open && String(text || "").trim().length >= 2 && (
         <div className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border bg-white text-sm shadow-lg">
           {busy ? <p className="px-3 py-2 text-gray-500">Szukam…</p> : hits.length === 0 ? <p className="px-3 py-2 text-gray-500">Brak wyników</p> : hits.map((row) => (
-            <button key={row.code} type="button" onMouseDown={(e) => { e.preventDefault(); onChange(row.code); setOpen(false); }} className="block w-full px-3 py-1.5 text-left hover:bg-teal-50">
+            <button key={row.code} type="button" onMouseDown={(e) => { e.preventDefault(); setText(row.code); onChange(row.code); setOpen(false); }} className="block w-full px-3 py-1.5 text-left hover:bg-teal-50">
               <span className="mr-2 font-mono font-bold text-teal-800">{row.code}</span>{row.name}
             </button>
           ))}
@@ -116,6 +122,7 @@ const EhealthHistoryPage = () => {
   const [denied, setDenied] = useState("");
   const reversedRange = Boolean(filters.from && filters.to && filters.from > filters.to);
   const requestRef = useRef(0);
+  const abortRef = useRef(null);
   const rowsRef = useRef([]);
 
   rowsRef.current = rows;
@@ -133,6 +140,10 @@ const EhealthHistoryPage = () => {
   const load = async (current = filters, append = false) => {
     if (current.from && current.to && current.from > current.to) { setRows([]); setTotal(0); return; }
     const requestId = ++requestRef.current;
+    // The previous list request is of no use any more: cancel it instead of waiting for it.
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     try {
       if (append) setLoadingMore(true); else setLoading(true);
       const res = await ehealthHelper.history({
@@ -143,7 +154,7 @@ const EhealthHistoryPage = () => {
         slim: "1",
         limit: PAGE,
         offset: append ? rowsRef.current.length : 0,
-      });
+      }, controller.signal);
       if (requestId !== requestRef.current) return;
       if (!res?.success) throw new Error(res?.error?.message || "Błąd historii");
       setRows((prev) => (append ? [...prev, ...(res.data || [])] : res.data || []));

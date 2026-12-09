@@ -362,7 +362,8 @@ const ehealthHelper = {
     return apiCaller("GET", `/api/ehealth/${pathFor(service)}/${id}`).then(unwrap);
   },
 
-  history(filters = {}) {
+  /** `signal` lets the page cancel a list request that a newer one replaces. */
+  history(filters = {}, signal) {
     const params = new URLSearchParams();
     [
       "visitId", "patientId", "service", "status", "doctorId", "from", "to", "q", "mine",
@@ -372,7 +373,8 @@ const ehealthHelper = {
       if (filters[key]) params.set(key, String(filters[key]));
     });
     const q = params.toString();
-    return apiCaller("GET", `/api/ehealth/history${q ? `?${q}` : ""}`).then(unwrap);
+    const url = `/api/ehealth/history${q ? `?${q}` : ""}`;
+    return (signal ? axiosInstance.get(url, { signal }) : apiCaller("GET", url)).then(unwrap);
   },
 
   referralReadout({ code, pesel, key }) {

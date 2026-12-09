@@ -1,4 +1,5 @@
 import axios from "axios";
+import { API_BASE } from "../utils/apiBase";
 
 const KIOSK_TOKEN_KEY = "kioskSessionToken";
 
@@ -11,7 +12,7 @@ function getAuthToken() {
 }
 
 const kioskApi = axios.create({
-  baseURL: import.meta.env.VITE_REACT_APP_API_BASE_URL || "https://backend.centrummedyczne7.pl",
+  baseURL: API_BASE,
   timeout: 180000,
   withCredentials: true,
   headers: { "Content-Type": "application/json" },

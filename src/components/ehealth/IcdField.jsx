@@ -118,6 +118,7 @@ const IcdField = ({
       )}
       <input
         value={query}
+        maxLength={80}
         onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
         onFocus={() => results.length > 0 && setOpen(true)}
         onBlur={() => setOpen(false)}

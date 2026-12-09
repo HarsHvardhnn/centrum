@@ -9,9 +9,7 @@ import {
   runAuthClearer,
 } from "./sessionEvents";
 
-const API_BASE =
-  import.meta.env.VITE_REACT_APP_API_BASE_URL ||
-  "https://backend.centrummedyczne7.pl";
+import { API_BASE } from "./apiBase";
 
 const AUTH_CHANNEL = "cm7-auth-refresh";
 
