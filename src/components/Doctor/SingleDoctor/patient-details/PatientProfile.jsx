@@ -207,10 +207,16 @@ const PatientProfile = ({ patient, setPatientData }) => {
               const raw = patient?.phone != null ? String(patient.phone).trim() : "";
               const noPhone = !raw || /_no_phone_/i.test(raw) || raw.replace(/\D/g, "").length < 6;
               if (noPhone) return "—";
-              return raw.startsWith("+") ? raw : `+${raw}`;
+              return formatPhoneWithCode(raw, patient.phoneCode);
             })()}
           </p>
         </div>
+        {patient.marketingConsent && (
+          <div className="flex flex-col">
+            <p className="text-xs text-gray-500">Zgoda marketingowa</p>
+            <p className="text-sm">{marketingLine(patient.marketingConsent)}</p>
+          </div>
+        )}
         <div className="flex flex-col">
           <p className="text-xs text-gray-500">PESEL</p>
           <p className="text-sm">{patient.govtId || patient.pesel || patient.PESEL || "Nie określono"}</p>
