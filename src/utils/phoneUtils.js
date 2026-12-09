@@ -133,3 +133,23 @@ export function displayPatientPhone(phone, emptyLabel = "—") {
   if (isPlaceholderPhone(phone)) return emptyLabel;
   return String(phone).trim();
 }
+/**
+ * "+48 730 953 325" from a code and a number, without doubling the code when the number already carries it
+ * ("+48730953325" or "48730953325" with code "+48"). Placeholders give `emptyLabel`.
+ */
+export function formatPhoneWithCode(phone, countryCode, emptyLabel = "—") {
+  if (isPlaceholderPhone(phone)) return emptyLabel;
+  const raw = String(phone).trim();
+  let digits = raw.replace(/\D/g, "");
+  let code = String(countryCode || "").trim();
+  const codeDigits = code.replace(/\D/g, "");
+  if (raw.startsWith("+") && !code) return raw;
+  if (codeDigits && digits.startsWith(codeDigits) && (raw.startsWith("+") || raw.startsWith("00") || digits.length > getRequiredPhoneLength(code))) {
+    digits = digits.slice(codeDigits.length);
+  } else if (!codeDigits && raw.startsWith("+48") && digits.length === 11) {
+    code = "+48";
+    digits = digits.slice(2);
+  }
+  const local = formatPhoneForDisplay(digits, code || "+48");
+  return code ? `${code} ${local}` : local;
+}

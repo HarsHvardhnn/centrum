@@ -1,4 +1,6 @@
 import React, { useEffect, useState, useMemo, useRef } from "react";
+import WebsiteBookingDetails from "../../components/Appointments/WebsiteBookingDetails";
+import { formatPhoneWithCode } from "../../utils/phoneUtils";
 import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import {
@@ -492,6 +494,7 @@ const PatientList = () => {
           source: data.source,
           consents: Array.isArray(data.consents) ? data.consents : [],
           patientData: data.patientData ?? null,
+          website: data.website ?? null,
         });
       } else {
         setConsentsError(data?.message || "Nie udało się pobrać zgód.");
@@ -1378,7 +1381,7 @@ const PatientList = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg max-w-lg w-full mx-4 max-h-[85vh] overflow-hidden flex flex-col">
             <div className="flex justify-between items-center border-b px-4 py-3">
-              <h3 className="text-lg font-medium text-gray-900">Zgody wizyty</h3>
+              <h3 className="text-lg font-medium text-gray-900">{consentsData?.website ? "Rezerwacja ze strony – szczegóły" : "Zgody wizyty"}</h3>
               <button
                 type="button"
                 onClick={() => {
@@ -1401,6 +1404,7 @@ const PatientList = () => {
               )}
               {!consentsLoading && !consentsError && consentsData && (
                 <>
+                  <WebsiteBookingDetails website={consentsData.website} />
                   {consentsData.patientData && (
                     <div className="mb-4 p-3 bg-gray-50 rounded-lg">
                       <h4 className="text-sm font-medium text-gray-800 mb-2">Dane pacjenta</h4>
@@ -1415,7 +1419,7 @@ const PatientList = () => {
                           <div><dt className="text-gray-500 inline">Nazwisko: </dt><dd className="inline text-gray-900">{consentsData.patientData.lastName}</dd></div>
                         )}
                         <div><dt className="text-gray-500 inline">E-mail: </dt><dd className="inline text-gray-900">{consentsData.patientData.email != null && String(consentsData.patientData.email).trim() !== "" ? consentsData.patientData.email : "—"}</dd></div>
-                        <div><dt className="text-gray-500 inline">Telefon: </dt><dd className="inline text-gray-900">{consentsData.patientData.phone != null && String(consentsData.patientData.phone).trim() !== "" && !/_no_phone_/i.test(String(consentsData.patientData.phone)) ? (consentsData.patientData.phoneCode ? `${consentsData.patientData.phoneCode} ${consentsData.patientData.phone}` : consentsData.patientData.phone) : "—"}</dd></div>
+                        <div><dt className="text-gray-500 inline">Telefon: </dt><dd className="inline text-gray-900">{formatPhoneWithCode(consentsData.patientData.phone, consentsData.patientData.phoneCode)}</dd></div>
                         <div><dt className="text-gray-500 inline">Płeć: </dt><dd className="inline text-gray-900">{consentsData.patientData.sex != null && String(consentsData.patientData.sex).trim() !== "" ? (consentsData.patientData.sex === "Male" ? "Mężczyzna" : consentsData.patientData.sex === "Female" ? "Kobieta" : consentsData.patientData.sex) : "—"}</dd></div>
                         <div><dt className="text-gray-500 inline">Data urodzenia: </dt><dd className="inline text-gray-900">{consentsData.patientData.dateOfBirth != null && String(consentsData.patientData.dateOfBirth).trim() !== "" ? (typeof consentsData.patientData.dateOfBirth === "string" && consentsData.patientData.dateOfBirth.match(/^\d{4}-\d{2}-\d{2}/) ? new Date(consentsData.patientData.dateOfBirth).toLocaleDateString("pl-PL") : consentsData.patientData.dateOfBirth) : "—"}</dd></div>
                         <div><dt className="text-gray-500 inline">PESEL / Nr dokumentu: </dt><dd className="inline text-gray-900">{consentsData.patientData.govtId != null && String(consentsData.patientData.govtId).trim() !== "" ? consentsData.patientData.govtId : "—"}</dd></div>
@@ -1432,7 +1436,7 @@ const PatientList = () => {
                           : consentsData.source}
                     </span>
                   </div>
-                  {consentsData.consents.length === 0 ? (
+                  {consentsData.website ? null : consentsData.consents.length === 0 ? (
                     <p className="text-gray-500">Brak zapisanych zgód.</p>
                   ) : (
                     <ul className="space-y-3">
