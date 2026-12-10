@@ -111,6 +111,9 @@ const ACTION_LABELS = {
   history_search: "Wyszukiwanie w historii",
   history: "Wyszukiwanie w historii",
   validate: "Sprawdzenie dokumentu",
+  check: "Sprawdzenie uprawnień (eWUŚ)",
+  search: "Wyszukiwanie w bazie leków",
+  "connection-mode": "Zmiana środowiska / trybu",
 };
 
 const csvCell = (value) => {
@@ -141,9 +144,17 @@ export function AuditLogModal({ onClose }) {
     return () => { cancelled = true; };
   }, [filters]);
 
-  const exportCsv = () => {
+  const exportCsv = async () => {
+    // The screen shows the latest 1000 entries; the export covers the whole chosen period.
+    let all = rows;
+    try {
+      const full = await ehealthHelper.auditLog({ ...filters, limit: 100000 });
+      all = full?.data || rows;
+    } catch {
+      toast.error("Nie udało się pobrać pełnego okresu – eksport zawiera tylko widoczne wpisy.");
+    }
     const header = ["Data i godzina", "Użytkownik", "Rola", "Akcja", "Usługa", "Numer dokumentu P1", "Pacjent", "Lekarz wystawiający", "Status", "Szczegóły"];
-    const lines = rows.map((r) => [
+    const lines = all.map((r) => [
       new Date(r.at).toLocaleString("pl-PL"),
       r.userName || r.userId,
       r.userRole,

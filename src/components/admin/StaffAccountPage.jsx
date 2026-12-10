@@ -80,8 +80,8 @@ function AccessTab({ doctorId, row, setRow, reload }) {
                   <td className="px-3 py-2 text-gray-800">{label}</td>
                   <td className="px-3 py-2">
                     <label className="inline-flex items-center gap-2">
-                      <input type="checkbox" checked={on} disabled={!!saving[service]} onChange={(e) => toggle(service, e.target.checked)} />
-                      <span className={on ? "text-emerald-700" : "text-gray-500"}>{on ? "włączony" : "wyłączony"}</span>
+                      <input type="checkbox" checked={on && !(service === "ezla" && row.medfileRole === "PIEL")} disabled={!!saving[service] || (service === "ezla" && row.medfileRole === "PIEL")} onChange={(e) => toggle(service, e.target.checked)} />
+                      <span className={on ? "text-emerald-700" : "text-gray-500"}>{service === "ezla" && row.medfileRole === "PIEL" ? "niedostępny dla pielęgniarek i położnych" : on ? "włączony" : "wyłączony"}</span>
                     </label>
                     {on && service !== "eligibility" && row.effectiveAccess && !row.effectiveAccess[service] && (
                       <p className="mt-1 text-xs text-amber-700">Włączony, ale zablokowany: {!row.issuesEDocuments ? "w zapisanych danych zawodowych nie ma zaznaczonego „Wystawia e-dokumenty” (zaznacz i zapisz konto)" : row.medfileRole === "PIEL" && service === "ezla" ? "pielęgniarka i położna nie wystawiają e-ZLA" : "zapisane kwalifikacje i uprawnienia tego nie pozwalają (zmień i zapisz konto)"}.</p>

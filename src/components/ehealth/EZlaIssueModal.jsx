@@ -11,6 +11,7 @@ import EZlaHistoryModal, { buildLeaveCards } from "./EZlaHistoryModal";
 import CancelDocumentDialog from "./CancelDocumentDialog";
 import { getIssueCellId } from "./issueCell";
 import { toast } from "sonner";
+import { apiCaller } from "../../utils/axiosInstance";
 import { AlertTriangle, Building2, CheckCircle2, FileCheck, History, Plus, Printer, RefreshCw, X } from "lucide-react";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import P1SignDialog from "./P1SignDialog";
@@ -1048,6 +1049,13 @@ const EZlaIssueModal = (props) => {
       return undefined;
     }
     let cancelled = false;
+    // The licence limit is checked as the module opens, so nobody fills in a whole form that cannot be sent.
+    apiCaller("GET", "/api/ehealth/me/license-status?service=ezla").then((res) => {
+      if (!cancelled && res?.data?.data?.allowed === false) {
+        toast.error(res.data.data.message || "Limit licencji e-ZLA wyczerpany.", { duration: 12000 });
+        onClose?.();
+      }
+    }).catch(() => {});
     Promise.all([signingRequired(), signingStored()]).then(([value, isStored]) => {
       if (cancelled) return;
       setRequired(value);

@@ -23,6 +23,17 @@ export default function ChangeRequestsPanel({ onCount }) {
     }
   };
 
+  const approve = async (row) => {
+    try {
+      await ehealthAdminHelper.approveLicense(row.doctorId, row.service);
+      await ehealthAdminHelper.closeChangeRequest(row.id);
+      toast.success("Zgoda udzielona – lekarz może już skorzystać z usługi w tym miesiącu.");
+      load();
+    } catch {
+      toast.error("Nie udało się udzielić zgody.");
+    }
+  };
+
   const open = (rows || []).filter((row) => row.status === "new").length;
   useEffect(() => { if (rows) onCount?.(open); }, [rows, open, onCount]);
   return (
@@ -31,7 +42,7 @@ export default function ChangeRequestsPanel({ onCount }) {
         Zgłoszenia zmian danych od lekarzy
         {open > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{open} do załatwienia</span>}
       </h3>
-      <p className="text-xs text-gray-500 mb-3">Lekarz zgłasza zmianę w „Moje konto → e-Zdrowie → Zgłoś zmianę danych”. Zgłoszenie jest zapisane tutaj niezależnie od e-maila.</p>
+      <p className="text-xs text-gray-500 mb-3">Lekarz zgłasza zmianę w „Moje konto → Moje dane → Zgłoś zmianę danych”. Tu trafiają też prośby o zgodę na przekroczenie limitu licencji. Zgłoszenie jest zapisane tutaj niezależnie od e-maila.</p>
       {rows === null ? (
         <p className="text-xs text-gray-500">Ładuję…</p>
       ) : rows.length === 0 ? (
@@ -49,9 +60,12 @@ export default function ChangeRequestsPanel({ onCount }) {
               <div className="mt-2 flex items-center gap-3 text-xs">
                 <a href={`/konto/${row.doctorId}`} className="text-teal-700 hover:underline">Otwórz kartę konta →</a>
                 {row.status === "new" ? (
-                  <button type="button" onClick={() => close(row.id)} className="rounded-lg border border-teal-700 px-2 py-1 font-semibold text-teal-800">Oznacz jako załatwione</button>
+                  <>
+                    {row.kind === "license" && <button type="button" onClick={() => approve(row)} className="rounded-lg bg-teal-700 px-2 py-1 font-semibold text-white">Udziel zgody</button>}
+                    <button type="button" onClick={() => close(row.id)} className="rounded-lg border border-teal-700 px-2 py-1 font-semibold text-teal-800">{row.kind === "license" ? "Odrzuć / załatwione" : "Oznacz jako załatwione"}</button>
+                  </>
                 ) : (
-                  <span>Załatwione{row.doneAt ? ` ${new Date(row.doneAt).toLocaleDateString("pl-PL", { timeZone: "Europe/Warsaw" })}` : ""}</span>
+                  <span>Załatwione{row.doneAt ? ` ${new Date(row.doneAt).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}` : ""}{row.doneByName ? ` · ${row.doneByName}` : ""}</span>
                 )}
               </div>
             </li>

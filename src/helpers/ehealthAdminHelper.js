@@ -33,8 +33,8 @@ const ehealthAdminHelper = {
     return response.data;
   },
 
-  async exportLicenses() {
-    const response = await apiCaller("GET", "/api/ehealth/admin/licenses/export");
+  async exportLicenses(month) {
+    const response = await apiCaller("GET", `/api/ehealth/admin/licenses/export${month ? `?month=${encodeURIComponent(month)}` : ""}`);
     return response.data;
   },
 

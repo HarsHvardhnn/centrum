@@ -189,32 +189,9 @@ const EhealthHistoryPage = () => {
     }).catch(() => setCategories([]));
   }, []);
 
-  // Drug picker: choose a specific medicine from the drug database.
-  useEffect(() => {
-    const term = filters.drug.trim();
-    if (term.length < 3) {
-      setDrugHits([]);
-      return undefined;
-    }
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      ehealthHelper.searchDrugs(term).then((res) => {
-        if (!cancelled) {
-          // one line per product: name, strength, form, pack; identical lines are shown once
-          const seen = new Set();
-          const lines = [];
-          for (const hit of Array.isArray(res?.data) ? res.data : []) {
-            const label = [hit.name, [hit.strength, hit.form, hit.package].filter(Boolean).join(", ")].filter(Boolean).join(" – ");
-            if (seen.has(label.toLowerCase())) continue;
-            seen.add(label.toLowerCase());
-            lines.push({ ...hit, label });
-          }
-          setDrugHits(lines.slice(0, 8));
-        }
-      }).catch(() => !cancelled && setDrugHits([]));
-    }, 250);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [filters.drug]);
+  // The history filter is plain text over the documents' own drug names: it never calls the Medfile drug database
+  // (every person who searched there counted as a paid Baza leków licence).
+  useEffect(() => { setDrugHits([]); }, [filters.drug]);
 
   const run = async (id, fn, okMessage) => {
     try {

@@ -114,6 +114,7 @@ const EhealthIntegrationsPage = () => {
   // Which environment's data is shown for editing; the active one is only what is saved (changed by its own confirmed button).
   const [viewEnv, setViewEnv] = useState("test");
   const [requestCount, setRequestCount] = useState(0);
+  const [csvMonth, setCsvMonth] = useState(() => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" }).slice(0, 7));
   const [replaceCerts, setReplaceCerts] = useState(false);
   // What is saved now: a switch to production or to live sending asks for a typed confirmation when it is saved.
   const savedMode = React.useRef({ environment: "test", live: false });
@@ -1002,16 +1003,17 @@ const EhealthIntegrationsPage = () => {
               <Save size={16} />
               Zapisz limity
             </button>
+            <input type="month" value={csvMonth} onChange={(e) => setCsvMonth(e.target.value)} className="rounded-lg border border-gray-300 px-2 py-2 text-sm" title="Miesiąc eksportu CSV" />
             <button
               type="button"
               onClick={async () => {
                 try {
-                  const csv = await ehealthAdminHelper.exportLicenses();
+                  const csv = await ehealthAdminHelper.exportLicenses(csvMonth);
                   const blob = new Blob([typeof csv === "string" ? csv : ""], { type: "text/csv" });
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement("a");
                   a.href = url;
-                  a.download = "medfile-licenses.csv";
+                  a.download = `medfile-licencje-${csvMonth}.csv`;
                   a.click();
                   URL.revokeObjectURL(url);
                 } catch (err) {
