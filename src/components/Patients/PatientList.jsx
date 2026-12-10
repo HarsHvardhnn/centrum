@@ -1773,8 +1773,9 @@ function LabAppointmentsContent({ clinic }) {
                             setShowCompleteRegModal(true);
                           } else if (!isVisitOnlyAppointment(appointment)) {
                             const patientId = appointment.patient.id || appointment.patient._id;
+                            // A doctor or nurse opens the patient, not the first visit: that one may belong to another doctor.
                             const visitId = appointment.isPatientListRow
-                              ? appointment.firstVisitAppointmentId
+                              ? (user?.role === "doctor" ? undefined : appointment.firstVisitAppointmentId)
                               : appointment.id;
                             if (user?.role === "receptionist") {
                               openVisitHistoryModal(patientId, getAppointmentPatientDisplayName(appointment));
@@ -1821,7 +1822,7 @@ function LabAppointmentsContent({ clinic }) {
                                   onClick={() => {
                                     const patientId = appointment.patient.id || appointment.patient._id;
                                     const visitId = appointment.isPatientListRow
-                                      ? appointment.firstVisitAppointmentId
+                                      ? (user?.role === "doctor" ? undefined : appointment.firstVisitAppointmentId)
                                       : (appointment.id || appointment._id);
                                     if (user?.role === "receptionist") {
                                       handleEditPatient(

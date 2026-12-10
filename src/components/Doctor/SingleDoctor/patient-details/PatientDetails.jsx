@@ -1649,7 +1649,16 @@ const PatientDetailsPage = () => {
   }
 
   if (error) {
-    return <div className="text-red-500 p-4 text-center">{error}</div>;
+    return (
+      <div className="mx-auto mt-10 max-w-md rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-sm" role="alert">
+        <p className="text-sm font-semibold text-rose-700">{error}</p>
+        {/innego lekarza/.test(error) && <p className="mt-2 text-xs text-slate-600">Ta wizyta należy do innego lekarza. Możesz otworzyć dane pacjenta albo wrócić do listy.</p>}
+        <div className="mt-4 flex justify-center gap-2">
+          <button type="button" onClick={() => window.history.back()} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700">Wróć</button>
+          {/innego lekarza/.test(error) && id && <a href={`/szczegoly-pacjenta/${id}`} className="rounded-lg bg-[#0D5C46] px-3 py-1.5 text-sm font-semibold text-white">Dane pacjenta</a>}
+        </div>
+      </div>
+    );
   }
 
   return (
