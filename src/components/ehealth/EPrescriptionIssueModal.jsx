@@ -250,6 +250,10 @@ const DOSE_PILLS = [
   { id: "3×1", frequency: "3", periodHours: "24", doseQuantity: "1", timeOfDay: "w trakcie posiłku" },
 ];
 
+/** Medicines taken once a week or less often: a daily quick button would write the wrong dosing. */
+const isWeeklyDrug = (drug) => /semaglutid|dulaglutid|tirzepatid|exenatid.*(lar|bydureon)|ozempic|trulicity|mounjaro|bydureon|etanercept|enbrel|alendron|risedron|metotreksat|methotrexat|adalimumab|humira|denosumab|prolia/i.test(`${drug?.activeSubstance || ""} ${drug?.substance || ""} ${drug?.name || ""}`);
+const WEEKLY_PILLS = [{ id: "1× w tygodniu", frequency: "1", periodHours: "168", doseQuantity: "1", timeOfDay: "" }];
+
 const FREQUENCIES = [
   { value: "", label: "— Wybierz —", hours: "24" },
   { value: "1", label: "1 x dziennie", hours: "24" },
@@ -1731,6 +1735,7 @@ function IngredientNameField({ value, onChange, onPick }) {
   useEffect(() => { setCursor(0); }, [term, open]);
 
   const choose = (row) => {
+    if (row.expired) toast.warning(`Pozwolenie na dopuszczenie do obrotu substancji „${row.name}” wygasło – sprawdź, czy można jej użyć.`);
     if (row.id) onPick(row);
     else onChange(row.name);
     setOpen(false);
@@ -2172,14 +2177,16 @@ function DrugCard({ item, index, form, diagnoses = [], entitlement = "", onChang
           onChange={(next) => onChange({ icd10Code: next.code, icd10Display: next.name, icd10Extra: next.extra })}
         />
       </div>
-      <Small label="Wskazanie refundacyjne" value={item.refundCode} onChange={(value) => onChange({ refundCode: value })} />
+      {(item.drug?.paymentLevels?.length || 0) > 1 || !item.drug?.paymentLevels ? (
+        <Small label="Wskazanie refundacyjne" value={item.refundCode} onChange={(value) => onChange({ refundCode: value })} />
+      ) : null}
 
       {form !== "recipe" && (
         <div className="bg-slate-50 rounded-xl border border-slate-200 p-3 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs font-bold text-slate-800">Dawkowanie *{item.annual ? " · stały schemat (maks. 360 dni)" : ""}</div>
             <div className="flex flex-wrap gap-1.5">
-              {DOSE_PILLS.map((pill) => {
+              {(isWeeklyDrug(item.drug) ? WEEKLY_PILLS : DOSE_PILLS).map((pill) => {
                 const active = String(item.frequency) === pill.frequency && item.periodHours === pill.periodHours && String(item.doseQuantity) === pill.doseQuantity && (item.timeOfDay || "") === pill.timeOfDay;
                 return (
                   <button key={pill.id} type="button" onClick={() => {
@@ -2250,7 +2257,7 @@ function DrugCard({ item, index, form, diagnoses = [], entitlement = "", onChang
                   {TIMES_OF_DAY.map((time) => <option key={time || "none"} value={time}>{time || "— brak —"}</option>)}
                 </select>
               </label>
-              <label className="text-[10px] font-semibold text-slate-600">Czas kuracji / dni *{rpw ? " · maks. 90 dni (Rpw)" : ""}
+              <label className="text-[10px] font-semibold text-slate-600">Czas kuracji / dni{rpw ? " · maks. 90 dni (Rpw)" : ""}
                 <input type="number" min="1" step="1" max={dayLimit} value={item.durationDays || ""} onChange={(e) => {
                   const durationDays = rpw && Number(e.target.value) > 90 ? "90" : e.target.value;
                   applyStructured({ durationDays });

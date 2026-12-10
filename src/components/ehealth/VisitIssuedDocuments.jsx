@@ -38,6 +38,20 @@ const needsPrintout = (row) =>
   row.service === "ezla" && ["submitted", "issued"].includes(row.status) && !isAttempt(row)
   && (row.payload?.doNotSend || (row.payload?.payers || []).some((p) => p.hasPue === false));
 
+/**
+ * The last day a prescription can be filled: 365 days for an annual one, 7 for an antibiotic taken by mouth or
+ * injected, otherwise 30, counted from the day of issue or from "Data realizacji od" when that is later.
+ */
+function validUntilOf(item, issuedAt) {
+  const issued = String(issuedAt || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(issued)) return "";
+  const from = item.realizationFrom && String(item.realizationFrom) > issued ? String(item.realizationFrom).slice(0, 10) : issued;
+  const days = item.annual ? 365 : item.drug?.shortValidity ? 7 : 30;
+  const end = new Date(`${from}T12:00:00Z`);
+  end.setUTCDate(end.getUTCDate() + days);
+  return end.toLocaleDateString("pl-PL", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
 function summaryOf(row) {
   const payload = row.payload || {};
   if (row.service === "prescription") {
@@ -47,7 +61,8 @@ function summaryOf(row) {
         const name = item.drug?.name || item.recipeText || item.name || "";
         if (!name) return "";
         const type = [item.category || item.drug?.kdlek || "", item.annual ? "roczna" : ""].filter(Boolean).join(", ");
-        return `${name}${item.quantity ? ` (${item.quantity} op.)` : ""}${type ? ` · ${type}` : ""}`;
+        const until = validUntilOf(item, row.createdAt ? new Date(row.createdAt).toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" }) : "");
+        return `${name}${item.quantity ? ` (${item.quantity} op.)` : ""}${type ? ` · ${type}` : ""}${until ? ` · ważna do ${until}` : ""}`;
       })
       .filter(Boolean)
       .join(", ");
