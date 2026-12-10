@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, FileSpreadsheet, FileCode, Printer, X } from "lucide-react";
 import { toast } from "sonner";
 import clinicFlowHelper from "../../helpers/clinicFlowHelper";
+import { todayWarsaw } from "../../utils/dateUtils";
 
-const FILE_STAMP = () => new Date().toISOString().slice(0, 10);
+const FILE_STAMP = () => todayWarsaw();
 
 function saveBlob(blob, filename) {
   const url = URL.createObjectURL(blob);

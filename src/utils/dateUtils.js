@@ -89,3 +89,7 @@ export function formatDateForInput(date) {
   
   return dateObj.toISOString().split('T')[0];
 }
+/** Today's calendar day (YYYY-MM-DD) in Polish time; `new Date().toISOString()` would give the UTC day, one day behind after midnight. */
+export function todayWarsaw() {
+  return new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" });
+}

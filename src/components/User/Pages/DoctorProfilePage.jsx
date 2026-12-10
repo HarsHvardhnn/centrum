@@ -8,6 +8,7 @@ import NotFound404 from '../../UtilComponents/NotFound';
 import Doctors from '../Doctors';
 import doctorService from '../../../helpers/doctorHelper';
 import { useUser } from '../../../context/userContext';
+import { todayWarsaw } from "../../../utils/dateUtils";
 
 const DoctorProfilePage = () => {
   const { doctorSlug } = useParams();
@@ -22,7 +23,7 @@ const DoctorProfilePage = () => {
   // Booking modal states
   const [showBookingModal, setShowBookingModal] = useState(false);
   const [selectedDate, setSelectedDate] = useState(
-    new Date().toISOString().split("T")[0]
+    todayWarsaw()
   );
   const [weekOffset, setWeekOffset] = useState(0);
   const [availableSlots, setAvailableSlots] = useState([]);
@@ -130,11 +131,11 @@ const DoctorProfilePage = () => {
         setAvailableSlots(nextAvailableResponse.data.availableSlots);
       } else {
         // If no available date found, use current date
-        setSelectedDate(new Date().toISOString().split("T")[0]);
+        setSelectedDate(todayWarsaw());
         // Fetch slots for current date
         await fetchAvailableSlots(
           doctorId,
-          new Date().toISOString().split("T")[0]
+          todayWarsaw()
         );
       }
     } catch (error) {

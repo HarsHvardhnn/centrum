@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { apiCaller } from "../../utils/axiosInstance";
 import { useUser } from "../../context/userContext";
 import { generateDoctorProfileUrl } from "../../utils/slugUtils";
+import { todayWarsaw } from "../../utils/dateUtils";
 
 export default function Doctors({
   selectedDoctorId,
@@ -48,7 +49,7 @@ export default function Doctors({
   }, [selectedDoctorId, doctors]);
   const [doctorProfile, setDoctorProfile] = useState(null);
   const [selectedDate, setSelectedDate] = useState(
-    new Date().toISOString().split("T")[0]
+    todayWarsaw()
   );
   const [weekOffset, setWeekOffset] = useState(0);
   const [availableSlots, setAvailableSlots] = useState([]);
@@ -268,11 +269,11 @@ export default function Doctors({
         setAvailableSlots(nextAvailableResponse.data.availableSlots);
       } else {
         // If no available date found, use current date
-        setSelectedDate(new Date().toISOString().split("T")[0]);
+        setSelectedDate(todayWarsaw());
         // Fetch slots for current date
         await fetchAvailableSlots(
           doctor.id,
-          new Date().toISOString().split("T")[0]
+          todayWarsaw()
         );
       }
     } catch (error) {

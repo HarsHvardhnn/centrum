@@ -1,6 +1,7 @@
 import { apiCaller } from '../utils/axiosInstance';
 import { axiosInstance } from '../utils/axiosInstance';
 import { translateStatus } from '../utils/statusHelper';
+import { todayWarsaw } from "../utils/dateUtils";
 
 // Generate report with filters
 export const generateReport = async (filters) => {
@@ -151,7 +152,7 @@ export const exportReportToPDF = async (filters) => {
     const url2 = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url2;
-    a.download = `raport-${new Date().toISOString().split('T')[0]}.pdf`;
+    a.download = `raport-${todayWarsaw()}.pdf`;
     
     // Append to body, click, and cleanup
     document.body.appendChild(a);

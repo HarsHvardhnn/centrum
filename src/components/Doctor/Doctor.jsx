@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { useLoader } from "../../context/LoaderContext";
 import { readListState, writeListState, useListScrollRestore } from "../../hooks/usePersistedListState";
 import { format } from "date-fns";
+import { todayWarsaw } from "../../utils/dateUtils";
 
 const formatDoctorName = (name) =>
   typeof name === "object" && name !== null
@@ -142,7 +143,7 @@ const BillingPage = () => {
           createdDoctor.experience || `${doctorData.experience} lat`,
         image: createdDoctor.image || doctorData.profilePicture,
         visitType: "Konsultacja",
-        date: new Date().toISOString().split("T")[0],
+        date: todayWarsaw(),
         email: createdDoctor.email || doctorData.email,
         phone: createdDoctor.phone || doctorData.phone,
         qualifications:

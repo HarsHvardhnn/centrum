@@ -15,6 +15,7 @@ import {
   getRadiologistVisitTypeFields,
 } from "../../utils/radiologistVisitHelper";
 import IpadSessionPanel from "./IpadSessionPanel";
+import { todayWarsaw } from "../../utils/dateUtils";
 
 function ReceptionAppointmentForm({ onClose, onComplete, doctorId, availableServices = [], isLoadingServices = false }) {
   const { services: contextServices, loading: contextLoading } = useServices();
@@ -33,7 +34,7 @@ function ReceptionAppointmentForm({ onClose, onComplete, doctorId, availableServ
     isInternational: false,
     selectedDoctor: doctorId ? { _id: doctorId } : null,
     selectedSlot: null,
-    selectedDate: new Date().toISOString().split("T")[0],
+    selectedDate: todayWarsaw(),
     isWalkin: false,
     needsAttention: false,
     markAsArrived: false,
@@ -209,7 +210,7 @@ function ReceptionAppointmentForm({ onClose, onComplete, doctorId, availableServ
           toast.error("Ten lekarz nie ma dostępnych terminów w ciągu najbliższych 30 dni.");
           setAppointmentData(prev => ({
             ...prev,
-            selectedDate: new Date().toISOString().split("T")[0],
+            selectedDate: todayWarsaw(),
           }));
           setAvailableSlots([]);
         }
@@ -663,7 +664,7 @@ function ReceptionAppointmentForm({ onClose, onComplete, doctorId, availableServ
                     value={appointmentData.selectedDate}
                     onChange={handleDateChange}
                     className="w-full md:w-1/2 p-2 border border-gray-200 bg-white rounded-lg focus:outline-none focus:ring-1 focus:ring-teal-500"
-                    min={appointmentData.isBackdated ? undefined : new Date().toISOString().split('T')[0]}
+                    min={appointmentData.isBackdated ? undefined : todayWarsaw()}
                   />
                 </div>
               </div>

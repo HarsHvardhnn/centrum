@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMultiStepForm } from "../MultiStepForm";
 import PatientSearchField from "./PatientSearchField";
 import DoctorSelectionWithSlots from "../admin/DoctorsAppointments";
+import { todayWarsaw } from "../../utils/dateUtils";
 const PatientSelectionStep = () => {
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [appointmentData, setAppointmentData] = useState({
@@ -10,7 +11,7 @@ const PatientSelectionStep = () => {
     isInternational: false,
     selectedDoctor: null,
     selectedSlot: null,
-    selectedDate: new Date().toISOString().split("T")[0], // Today's date in YYYY-MM-DD format
+    selectedDate: todayWarsaw(), // Today's date in YYYY-MM-DD format
     isWalkin: false,
     needsAttention: false,
     markAsArrived: false,

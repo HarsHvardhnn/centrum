@@ -52,6 +52,7 @@ import { readListState, writeListState, useSkipFirstEffect, useListScrollRestore
 import { formatPersonName } from "../../utils/formatPersonName";
 import { formatClinicDate } from "../../utils/dateUtils";
 import { doctorVisitsPath } from "../../utils/useNavigate";
+import { todayWarsaw } from "../../utils/dateUtils";
 
 const MedicalDashboard = () => {
   const { user } = useUser();
@@ -407,7 +408,7 @@ const PatientList = () => {
   const [statusFilter, setStatusFilter] = useState(savedDashList.statusFilter || "all");
   /** Date for the list (YYYY-MM-DD); default today. */
   const [selectedDate, setSelectedDate] = useState(
-    savedDashList.selectedDate || new Date().toISOString().split("T")[0]
+    savedDashList.selectedDate || todayWarsaw()
   );
   /** When true, show only patient-less (visit-only) appointments. */
   const [patientLessOnly, setPatientLessOnly] = useState(!!savedDashList.patientLessOnly);
@@ -821,7 +822,7 @@ const PatientList = () => {
     }
   };
 
-  const isToday = selectedDate === new Date().toISOString().split("T")[0];
+  const isToday = selectedDate === todayWarsaw();
 
   return (
     <>

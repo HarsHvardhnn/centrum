@@ -52,6 +52,7 @@ import { loadPatientEditFormData, mapListPatientToEditStub } from "../../utils/m
 import { formatPersonName } from "../../utils/formatPersonName";
 import { formatClinicDate } from "../../utils/dateUtils";
 import { doctorVisitsPath } from "../../utils/useNavigate";
+import { todayWarsaw } from "../../utils/dateUtils";
 
 /** Formats appointment `created_at` / `createdAt` for "Utworzono przez: … (DD.MM.YYYY, HH:MM)" */
 function formatAppointmentCreatedAt(appointment) {
@@ -200,7 +201,7 @@ function LabAppointmentsContent({ clinic }) {
       return savedList.dateRange;
     }
     if (clinic) {
-      return { startDate: new Date().toISOString().split("T")[0], endDate: null };
+      return { startDate: todayWarsaw(), endDate: null };
     }
     return { startDate: null, endDate: null };
   });
@@ -714,7 +715,7 @@ function LabAppointmentsContent({ clinic }) {
     } else {
       // Only set today's date as default for clinic cases
       if (clinic) {
-        const today = new Date().toISOString().split('T')[0];
+        const today = todayWarsaw();
         setDateRange({
           startDate: today,
           endDate: null,
@@ -1380,7 +1381,7 @@ function LabAppointmentsContent({ clinic }) {
                         type="button"
                         onClick={() => {
                           setStatusFilter(clinic ? "booked" : "All");
-                          setDateRange({ startDate: clinic ? new Date().toISOString().split("T")[0] : null, endDate: null });
+                          setDateRange({ startDate: clinic ? todayWarsaw() : null, endDate: null });
                           setDoctorFilterId(clinic && user?.role === "doctor" && user?.id ? user.id : "");
                           setPatientLessOnly(false);
                           setConsultationMode("all");

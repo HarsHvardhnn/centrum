@@ -8,6 +8,7 @@ import { useSpecializations } from "../../context/SpecializationContext";
 import { FaCalendarAlt, FaShare } from "react-icons/fa";
 import { useUser } from "../../context/userContext";
 import { useSearchParams, useLocation } from "react-router-dom";
+import { todayWarsaw } from "../../utils/dateUtils";
 
 export default function BookAppointment({
   page,
@@ -196,7 +197,7 @@ export default function BookAppointment({
           updateUrlWithSelections(newDoctorId, values.specialization, nextAvailableResponse.data.nextAvailableDate, "");
         } else {
           // If no available date found, use current date
-          const currentDate = new Date().toISOString().split("T")[0];
+          const currentDate = todayWarsaw();
           setFieldValue("date", currentDate);
           // Fetch slots for current date
           await fetchAvailableSlots(newDoctorId, currentDate);
@@ -540,7 +541,7 @@ export default function BookAppointment({
                     type="date"
                     onChange={(e) => handleDateChangeWithUpdate(e, values.doctor, setFieldValue, values)}
                     className="p-2.5 sm:p-3 text-sm sm:text-base outline-none w-full bg-white border border-[#062b47] text-[#062b47] placeholder:text-[#062b47] rounded"
-                    min={new Date().toISOString().split('T')[0]}
+                    min={todayWarsaw()}
                     disabled={!values.doctor}
                   />
                   <ErrorMessage

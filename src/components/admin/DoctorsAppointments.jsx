@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import doctorService from "../../helpers/doctorHelper";
 import { useSpecializations } from "../../context/SpecializationContext";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
+import { todayWarsaw } from "../../utils/dateUtils";
 
 /** When set (e.g. logged-in doctor’s doc id), only that doctor appears in the list. */
 function doctorMatchesAllowedId(doctor, allowedDoctorId) {
@@ -236,7 +237,7 @@ const DoctorSelectionWithSlots = ({
     onSlotSelect?.(slot);
   };
 
-  const todayKey = new Date().toISOString().split("T")[0];
+  const todayKey = todayWarsaw();
   const canGoPreviousDay =
     Boolean(onDateChange && selectedDate) &&
     (isBackdated || selectedDate > todayKey);

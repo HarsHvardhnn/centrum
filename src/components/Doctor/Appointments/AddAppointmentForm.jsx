@@ -20,6 +20,7 @@ import {
   RADIOLOGIST_VISIT_TYPE_LABEL,
   getRadiologistVisitTypeFields,
 } from "../../../utils/radiologistVisitHelper";
+import { todayWarsaw } from "../../../utils/dateUtils";
 
 /**
  * AppointmentFormModal - Component for adding new appointments
@@ -69,7 +70,7 @@ function AppointmentFormModal({
   const [firstTimePeselCheckLoading, setFirstTimePeselCheckLoading] = useState(false);
   const [firstTimePeselWarningFromApi, setFirstTimePeselWarningFromApi] = useState(null);
   const [appointmentData, setAppointmentData] = useState(() => {
-    const today = new Date().toISOString().split("T")[0];
+    const today = todayWarsaw();
     const isDefaultDateInPast = today < today; // This will always be false, but keeping for consistency
     
     // If skipDoctorSelection is true and we have doctorInfo, use it
@@ -211,7 +212,7 @@ function AppointmentFormModal({
         const response = await apiCaller("GET", `/api/sms-consent/${patient._id}`);
         if (response && response.data && response.data.success) {
           // Check if selected date is in the past
-          const today = new Date().toISOString().split("T")[0];
+          const today = todayWarsaw();
           const isSelectedDateInPast = appointmentData.selectedDate < today;
           
           // If date is in past, always set SMS consent to false regardless of fetched value
@@ -224,7 +225,7 @@ function AppointmentFormModal({
       } catch (error) {
         console.error("Error fetching SMS consent status:", error);
         // Check if selected date is in the past
-        const today = new Date().toISOString().split("T")[0];
+        const today = todayWarsaw();
         const isSelectedDateInPast = appointmentData.selectedDate < today;
         
         // Default based on date: false for past dates, true for future dates
@@ -483,7 +484,7 @@ function AppointmentFormModal({
           toast.error("Ten lekarz nie ma dostępnych terminów w ciągu najbliższych 30 dni.");
           setAppointmentData(prev => ({
             ...prev,
-            selectedDate: new Date().toISOString().split("T")[0],
+            selectedDate: todayWarsaw(),
           }));
           setAvailableSlots([]);
         }
@@ -653,7 +654,7 @@ function AppointmentFormModal({
 
   const handleDateChange = (e) => {
     const selectedDate = e.target.value;
-    const today = new Date().toISOString().split("T")[0];
+    const today = todayWarsaw();
     const isSelectedDateInPast = selectedDate < today;
     
     setAppointmentData(prev => ({
@@ -716,7 +717,7 @@ function AppointmentFormModal({
 
   // Effect to handle SMS consent on component mount and when date changes
   useEffect(() => {
-    const today = new Date().toISOString().split("T")[0];
+    const today = todayWarsaw();
     const isSelectedDateInPast = appointmentData.selectedDate < today;
     
     // Always set SMS consent to false for past dates, but allow user to manually check it
@@ -731,7 +732,7 @@ function AppointmentFormModal({
 
   // Effect to check initial date on component mount
   useEffect(() => {
-    const today = new Date().toISOString().split("T")[0];
+    const today = todayWarsaw();
     const isSelectedDateInPast = appointmentData.selectedDate < today;
     
     if (isSelectedDateInPast) {
@@ -1948,7 +1949,7 @@ function AppointmentFormModal({
               Zgoda na SMS pozwala na automatyczne wysyłanie przypomnień o wizytach i ważnych informacji.
             </p>
             {(() => {
-              const today = new Date().toISOString().split("T")[0];
+              const today = todayWarsaw();
               const isSelectedDateInPast = appointmentData.selectedDate < today;
               
               if (isSelectedDateInPast) {

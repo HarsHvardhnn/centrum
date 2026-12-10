@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import clinicFlowHelper from "../../helpers/clinicFlowHelper";
 import { SERVICE_LABELS } from "./ehealthStatus";
+import { todayWarsaw } from "../../utils/dateUtils";
 
 const shell = "fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/50 p-4";
 
@@ -158,7 +159,7 @@ export function AuditLogModal({ onClose }) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `dziennik-p1-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `dziennik-p1-${todayWarsaw()}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };

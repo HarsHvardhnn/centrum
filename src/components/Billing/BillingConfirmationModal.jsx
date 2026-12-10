@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import ServiceSelectionModal from "../Doctor/SingleDoctor/patient-details/ServiceSelectionModal";
 import { useUser } from "../../context/userContext";
 import { formatPersonName } from "../../utils/formatPersonName";
+import { todayWarsaw } from "../../utils/dateUtils";
 
 function toDateInputValue(value) {
   const date = value ? new Date(value) : new Date();
@@ -423,7 +424,7 @@ const BillingConfirmationModal = ({
                   if (returnPath) {
                     navigate(returnPath);
                   } else if (location.pathname === "/administracja/rozliczenia") {
-                    const today = new Date().toISOString().split("T")[0];
+                    const today = todayWarsaw();
                     navigate(`/pacjenci?date=${today}`);
                   } else {
                     navigate(`/administracja/rozliczenia/?appointment=${appointmentId}&step=edit`);

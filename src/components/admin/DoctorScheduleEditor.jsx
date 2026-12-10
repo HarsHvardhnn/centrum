@@ -4,6 +4,7 @@ import { useLoader } from "../../context/LoaderContext";
 import { Calendar, Clock, Plus, Trash2, Edit, X, Save, Calendar as CalendarIcon, Copy, CopyCheck } from "lucide-react";
 import { toast } from "sonner";
 import { apiCaller } from "../../utils/axiosInstance";
+import { todayWarsaw } from "../../utils/dateUtils";
 
 const DoctorScheduleManager = ({ isModal = false, doctorId, onClose }) => {
   const { showLoader, hideLoader } = useLoader();
@@ -15,7 +16,7 @@ const DoctorScheduleManager = ({ isModal = false, doctorId, onClose }) => {
   const [schedules, setSchedules] = useState([]);
   const [exceptions, setExceptions] = useState([]);
   const [bookedAppointments, setBookedAppointments] = useState([]);
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(todayWarsaw());
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [viewMode, setViewMode] = useState('calendar'); // 'calendar' or 'list'
 
@@ -30,14 +31,14 @@ const DoctorScheduleManager = ({ isModal = false, doctorId, onClose }) => {
 
   // Form states for daily schedule
   const [scheduleForm, setScheduleForm] = useState({
-    date: new Date().toISOString().split('T')[0],
+    date: todayWarsaw(),
     timeBlocks: [{ startTime: "09:00", endTime: "17:00", isActive: true }],
     notes: ""
   });
 
   // Form states for exceptions
   const [exceptionForm, setExceptionForm] = useState({
-    date: new Date().toISOString().split('T')[0],
+    date: todayWarsaw(),
     type: "vacation",
     title: "",
     description: "",
@@ -492,7 +493,7 @@ const DoctorScheduleManager = ({ isModal = false, doctorId, onClose }) => {
   // Reset forms
   const resetScheduleForm = () => {
     // Get today's date in YYYY-MM-DD format
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayWarsaw();
     
     setScheduleForm({
       date: today,
@@ -504,7 +505,7 @@ const DoctorScheduleManager = ({ isModal = false, doctorId, onClose }) => {
 
   const resetExceptionForm = () => {
     // Get today's date in YYYY-MM-DD format
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayWarsaw();
     
     setExceptionForm({
       date: today,
@@ -1427,7 +1428,7 @@ const DoctorScheduleManager = ({ isModal = false, doctorId, onClose }) => {
                 name="date"
                 value={scheduleForm.date}
                 onChange={handleScheduleFormChange}
-                min={new Date().toISOString().split('T')[0]} // Prevent selecting past dates
+                min={todayWarsaw()} // Prevent selecting past dates
                 className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-teal-500"
                 required
               />
@@ -1590,7 +1591,7 @@ const DoctorScheduleManager = ({ isModal = false, doctorId, onClose }) => {
                 name="date"
                 value={exceptionForm.date}
                 onChange={handleExceptionFormChange}
-                min={new Date().toISOString().split('T')[0]} // Prevent selecting past dates
+                min={todayWarsaw()} // Prevent selecting past dates
                 className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-teal-500"
                 required
               />

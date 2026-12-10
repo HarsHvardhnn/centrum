@@ -19,6 +19,7 @@ import {
 } from '../../helpers/reportsHelper';
 import { readListState, writeListState } from '../../hooks/usePersistedListState';
 import { displayPatientPhone } from '../../utils/phoneUtils';
+import { todayWarsaw } from "../../utils/dateUtils";
 
 const ReportsDashboard = () => {
   const { user } = useUser();
@@ -261,7 +262,7 @@ const ReportsDashboard = () => {
               />
               <button
                 onClick={() => {
-                  const today = new Date().toISOString().split('T')[0];
+                  const today = todayWarsaw();
                   setFilters(prev => ({ ...prev, startDate: today }));
                 }}
                 className="px-3 py-2 bg-teal-100 hover:bg-teal-200 text-teal-700 rounded-md text-sm font-medium transition-colors whitespace-nowrap"
