@@ -271,7 +271,7 @@ export default function DoctorDetailPage() {
         <div className="flex items-center gap-3">
         {user?.role === "admin" && (
           <button
-            onClick={() => navigate(`/konto/${router.id}`)}
+            onClick={() => navigate(`/konto/${doctorData?.id || router.id}`)}
             className="py-2.5 px-4 rounded-lg text-[#2b8a8a] border border-[#80c5c5] hover:bg-[#80c5c5]/10 transition-colors text-sm font-medium"
           >
             Edytuj konto lekarza

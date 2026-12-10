@@ -105,7 +105,7 @@ const DoctorListing = ({ doctors = [], onManageSchedule }) => {
               <RoleAccess allowedRoles={["admin"]}>
                 <button
                   type="button"
-                  onClick={() => navigate(`/konto/${doctor.id}`)}
+                  onClick={() => navigate(`/konto/${doctor._id || doctor.id}`)}
                   className="inline-flex items-center gap-1.5 border border-teal-600 text-teal-700 hover:bg-teal-50 text-sm font-medium py-2 px-3 rounded-lg transition-colors"
                 >
                   <Pencil size={16} />
