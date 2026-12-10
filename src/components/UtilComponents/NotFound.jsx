@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { HeartPulse, Globe } from "lucide-react";
+import { Globe } from "lucide-react";
 import { useNavigation } from "../../utils/useNavigate";
 
 const translations = {
@@ -126,16 +126,6 @@ export default function NotFound404() {
           <Globe className="h-5 w-5 text-teal-500" />
           <span className="text-teal-500">{t.language}</span>
         </button>
-      </div>
-
-      {/* Hospital Logo */}
-      <div className="fixed top-6 left-6 flex items-center z-10">
-        <div className="bg-teal-500 rounded-full p-3">
-          <HeartPulse className="h-6 w-6 text-white" />
-        </div>
-        <span className="ml-3 text-teal-500 font-medium text-xl">
-          Northern Central Clinic
-        </span>
       </div>
 
       {/* Main Content */}
