@@ -111,6 +111,9 @@ const EhealthIntegrationsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeEnvironment, setActiveEnvironment] = useState("test");
+  // Which environment's data is shown for editing; the active one is only what is saved (changed by its own confirmed button).
+  const [viewEnv, setViewEnv] = useState("test");
+  const [requestCount, setRequestCount] = useState(0);
   const [replaceCerts, setReplaceCerts] = useState(false);
   // What is saved now: a switch to production or to live sending asks for a typed confirmation when it is saved.
   const savedMode = React.useRef({ environment: "test", live: false });
@@ -160,8 +163,8 @@ const EhealthIntegrationsPage = () => {
   });
   const [uploadingCerts, setUploadingCerts] = useState(false);
 
-  const envForm = activeEnvironment === "production" ? production : test;
-  const setEnvForm = activeEnvironment === "production" ? setProduction : setTest;
+  const envForm = viewEnv === "production" ? production : test;
+  const setEnvForm = viewEnv === "production" ? setProduction : setTest;
 
   const loadAll = async () => {
     try {
@@ -180,6 +183,7 @@ const EhealthIntegrationsPage = () => {
       }
       const d = settingsRes.data;
       setActiveEnvironment(d.activeEnvironment || "test");
+      setViewEnv(d.activeEnvironment || "test");
       savedMode.current = { environment: d.activeEnvironment || "test", live: Boolean(d.liveSendEnabled) };
       setTest({
         ...emptyEnv(),
@@ -235,15 +239,33 @@ const EhealthIntegrationsPage = () => {
 
   useEffect(() => {
     loadAll();
+    ehealthAdminHelper.getChangeRequests().then((res) => setRequestCount((Array.isArray(res?.data) ? res.data : []).filter((row) => row.status === "new").length)).catch(() => {});
   }, []);
 
-  const handleSaveCredentials = async () => {
+  // Changing the active environment is its own step: a typed confirmation, then it is saved at once (and logged by the server).
+  const switchEnvironment = async (env) => {
+    if (env === "production") {
+      const typed = window.prompt("Przełączasz połączenie na PRODUKCJĘ. Zmiana zostanie zapisana w dzienniku zmian (kto i kiedy). Wpisz PRODUKCJA, aby potwierdzić:");
+      if (String(typed || "").trim().toUpperCase() !== "PRODUKCJA") {
+        toast.error("Środowisko nie zostało zmienione – brak potwierdzenia.");
+        return;
+      }
+    } else if (!window.confirm("Przełączyć aktywne środowisko na Test?")) {
+      return;
+    }
+    setActiveEnvironment(env);
+    await handleSaveCredentials(env);
+  };
+
+  const handleSaveCredentials = async (envOverride) => {
+    const confirmedEnv = typeof envOverride === "string";
+    const targetEnvironment = confirmedEnv ? envOverride : activeEnvironment;
     const problems = validateEntity(envForm.org || {});
     if (problems.length) {
       toast.error(problems.join(" "));
       return;
     }
-    const toProduction = activeEnvironment === "production" && savedMode.current.environment !== "production";
+    const toProduction = !confirmedEnv && targetEnvironment === "production" && savedMode.current.environment !== "production";
     const toLive = liveSendEnabled && !savedMode.current.live;
     if (toProduction || toLive) {
       const typed = window.prompt(`${toProduction ? "Przełączasz połączenie na PRODUKCJĘ. " : ""}${toLive ? "Włączasz wystawianie NA ŻYWO (dokumenty trafią do pacjentów i do P1). " : ""}Zmiana zostanie zapisana w dzienniku zmian (kto i kiedy). Wpisz PRODUKCJA, aby potwierdzić:`);
@@ -255,7 +277,7 @@ const EhealthIntegrationsPage = () => {
     try {
       showLoader();
       const payload = {
-        activeEnvironment,
+        activeEnvironment: targetEnvironment,
         facilityTlsStatus,
         facilityWssStatus,
         ewusMfaConfigured,
@@ -281,6 +303,8 @@ const EhealthIntegrationsPage = () => {
       if (!res?.success) {
         throw new Error(res?.error?.message || "Save failed");
       }
+      savedMode.current = { environment: res.data.activeEnvironment || targetEnvironment, live: Boolean(res.data.liveSendEnabled) };
+      setActiveEnvironment(savedMode.current.environment);
       toast.success("Ustawienia zapisane");
       setSmsTestNumber(res.data.smsTestNumber || "");
       setTest((prev) => ({ ...prev, secret: "", hasSecret: res.data.test?.hasSecret, secretMasked: res.data.test?.secretMasked }));
@@ -469,6 +493,16 @@ const EhealthIntegrationsPage = () => {
         </button>
         <button
           type="button"
+          onClick={() => setTab("requests")}
+          className={`px-3 py-2 text-sm font-medium border-b-2 -mb-px ${
+            tab === "requests" ? "border-teal-700 text-teal-800" : "border-transparent text-gray-600 hover:text-gray-900"
+          }`}
+        >
+          Zgłoszenia zmian
+          {requestCount > 0 && <span className="ml-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-[11px] font-bold text-white">{requestCount}</span>}
+        </button>
+        <button
+          type="button"
           onClick={() => setTab("errors")}
           className={`px-3 py-2 text-sm font-medium border-b-2 -mb-px ${
             tab === "errors" ? "border-teal-700 text-teal-800" : "border-transparent text-gray-600 hover:text-gray-900"
@@ -488,25 +522,38 @@ const EhealthIntegrationsPage = () => {
             <>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Środowisko</label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {["test", "production"].map((env) => (
                 <button
                   key={env}
                   type="button"
-                  onClick={() => setActiveEnvironment(env)}
+                  onClick={() => setViewEnv(env)}
                   className={`px-4 py-2 rounded-lg text-sm ${
-                    activeEnvironment === env
+                    viewEnv === env
                       ? "bg-teal-700 text-white"
                       : "bg-gray-100 text-gray-700"
                   }`}
                 >
-                  {env === "test" ? "Test" : "Produkcja"}
+                  {env === "test" ? "Dane: Test" : "Dane: Produkcja"}
                 </button>
               ))}
             </div>
             <p className="mt-1 text-xs text-gray-500">
-              Aktywne środowisko używane do połączenia: <strong>{activeEnvironment}</strong>
+              Przyciski wybierają tylko, którego środowiska dane edytujesz. Niczego nie przełączają.
             </p>
+            <p className="mt-2 text-sm text-gray-800">
+              Aktywne środowisko (zapisane): <strong>{savedMode.current.environment === "production" ? "PRODUKCJA" : "Test"}</strong>
+              {viewEnv !== activeEnvironment && <span className="ml-2 rounded bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">oglądasz dane innego środowiska</span>}
+            </p>
+            {viewEnv !== savedMode.current.environment && (
+              <button
+                type="button"
+                onClick={() => switchEnvironment(viewEnv)}
+                className={`mt-2 rounded-lg px-4 py-2 text-sm font-semibold text-white ${viewEnv === "production" ? "bg-red-600" : "bg-teal-700"}`}
+              >
+                {viewEnv === "production" ? "Przełącz aktywne środowisko na PRODUKCJĘ…" : "Przełącz aktywne środowisko na Test…"}
+              </button>
+            )}
           </div>
 
           <div>
@@ -568,6 +615,10 @@ const EhealthIntegrationsPage = () => {
               </button>
               {liveSendEnabled && <span className="rounded bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">NA ŻYWO</span>}
             </div>
+            <p className="mt-2 text-sm text-gray-800">
+              Zapisany tryb: <strong>{savedMode.current.live ? "NA ŻYWO" : "Tylko sprawdzanie"}</strong>
+              {liveSendEnabled !== savedMode.current.live && <span className="ml-2 rounded bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">zmiana niezapisana – kliknij „Zapisz” i wpisz PRODUKCJA</span>}
+            </p>
             <p className="mt-1 text-xs text-gray-500">
               Domyślnie „Tylko sprawdzanie”: dokument jest weryfikowany, ale nic nie trafia do pacjenta. Zmiana zapisuje się przyciskiem „Zapisz”.
             </p>
@@ -1092,10 +1143,10 @@ const EhealthIntegrationsPage = () => {
               </table>
             </div>
           </div>
-          <ChangeRequestsPanel />
 
             </>
           )}
+          {tab === "requests" && <ChangeRequestsPanel onCount={setRequestCount} />}
           {tab === "errors" && (
             <>
           <div className="pt-4 space-y-2">
@@ -1110,8 +1161,9 @@ const EhealthIntegrationsPage = () => {
             <h3 className="text-sm font-semibold text-gray-800 pt-2">Audyt konfiguracji</h3>
             {configAudit.slice(0, 10).map((row, index) => (
               <div key={`${row.action}-${index}`} className="text-xs text-gray-600">
-                {row.at ? new Date(row.at).toLocaleString("pl-PL") : ""} · {row.action}
+                {row.at ? new Date(row.at).toLocaleString("pl-PL") : ""} · {row.action === "connection-mode" ? "Zmiana połączenia" : row.action === "data-change-request" ? "Zgłoszenie zmiany danych" : row.action}
                 {row.service ? ` · ${row.service}` : ""}
+                {row.action === "connection-mode" && row.before && row.after ? ` · środowisko: ${row.before.activeEnvironment} → ${row.after.activeEnvironment}; tryb: ${row.before.liveSendEnabled ? "na żywo" : "tylko sprawdzanie"} → ${row.after.liveSendEnabled ? "na żywo" : "tylko sprawdzanie"}` : ""}
               </div>
             ))}
           </div>

@@ -5,7 +5,7 @@ import ehealthAdminHelper from "../../helpers/ehealthAdminHelper";
 const MAIL_LABELS = { sent: "e-mail wysłany", failed: "e-mail nie został wysłany", pending: "e-mail w drodze", none: "brak adresu administratora" };
 
 /** The doctors' "Zgłoś zmianę danych" requests: what they asked for, from whom, and whether it is dealt with. */
-export default function ChangeRequestsPanel() {
+export default function ChangeRequestsPanel({ onCount }) {
   const [rows, setRows] = useState(null);
 
   const load = useCallback(() => {
@@ -24,6 +24,7 @@ export default function ChangeRequestsPanel() {
   };
 
   const open = (rows || []).filter((row) => row.status === "new").length;
+  useEffect(() => { if (rows) onCount?.(open); }, [rows, open, onCount]);
   return (
     <div className="pt-6">
       <h3 className="text-sm font-semibold text-gray-800 mb-1">
@@ -44,6 +45,7 @@ export default function ChangeRequestsPanel() {
                 <span className="text-[11px] text-gray-500">{new Date(row.createdAt).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })} · {MAIL_LABELS[row.mail] || row.mail}</span>
               </div>
               <p className="mt-1 whitespace-pre-wrap break-words">{row.message}</p>
+              {row.mail === "failed" && <p className="mt-1 text-xs font-semibold text-rose-700">Powód: {row.mailError || "brak szczegółów (zgłoszenie sprzed zapisywania powodu)"}</p>}
               <div className="mt-2 flex items-center gap-3 text-xs">
                 <a href={`/konto/${row.doctorId}`} className="text-teal-700 hover:underline">Otwórz kartę konta →</a>
                 {row.status === "new" ? (
