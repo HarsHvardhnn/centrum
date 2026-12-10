@@ -33,7 +33,7 @@ function needsEmployerPrint(row) {
 
 const btn = "block w-full rounded border border-gray-300 px-2 py-1 text-center text-xs text-gray-800 hover:bg-gray-50 disabled:opacity-50";
 /** A fixed place in the button row (empty when the button does not apply). */
-const Slot = ({ children }) => <div className="w-[96px] shrink-0">{children}</div>;
+const Slot = ({ children, wide }) => <div className={wide ? "min-w-[96px] shrink-0" : "w-[96px] shrink-0"}>{children}</div>;
 
 const EMPTY_FILTERS = {
   patient: "", service: "", status: "", visitFrom: "", visitTo: "", visitType: "", visitCategory: "", visitDoctorId: "",
@@ -508,13 +508,13 @@ const EhealthHistoryPage = () => {
                     </td>
                     <td className="p-3">
                       {/* one fixed row: every button has its own place, so the rows line up */}
-                      <div className="flex items-start gap-1 text-xs">
+                      <div className="flex flex-wrap items-start gap-1 text-xs">
                         <Slot>{canPrint(row) && <button type="button" className={btn} onClick={() => setPreviewDoc(row)}>Podgląd PDF</button>}</Slot>
                         <Slot>{canPrint(row) && row.status !== "cancelled" && <button type="button" disabled={busy} className={btn} onClick={() => run(row.id, () => ehealthHelper.printDocument(row.service, row.id))}>Drukuj</button>}</Slot>
-                        <Slot>{["prescription", "referral"].includes(row.service) && (row.ownedByMe || isAdmin || isReception) && (
+                        <Slot wide>{["prescription", "referral"].includes(row.service) && (row.ownedByMe || isAdmin || isReception) && (
                           <PatientSms documentId={row.id} refreshKey={row.status} cancelNotice={row.status === "cancelled"} iconSize={12} className={`inline-flex items-center gap-1 ${btn}`} />
                         )}</Slot>
-                        <Slot>{(row.ownedByMe || isAdmin) && row.service !== "eligibility" && (
+                        <Slot>{(row.ownedByMe || isAdmin) && row.service !== "eligibility" && !["cancelled", "failed", "draft"].includes(row.status) && (
                           <button type="button" title="Udostępnij dokument personelowi przychodni" className={btn} onClick={() => setAccessDoc(row)}>
                             Udostępnij{row.sharedWith?.length ? ` (${row.sharedWith.length})` : ""}
                           </button>
