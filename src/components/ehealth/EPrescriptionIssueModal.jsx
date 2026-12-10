@@ -137,6 +137,25 @@ const RECIPE_TEMPLATES = [
 
 const DOSAGE_CHIPS = ["2 x dziennie cienką warstwą", "1 x dziennie na noc", "Do przemywania zmian", "przez 14 dni"];
 
+/** Quick directions, units and package types that make sense for each form of a compounded drug. */
+const FORM_KIND = (form) => (/Suppositoria|Czopki/.test(form) ? "czopki" : /Pulveres|Proszki/.test(form) ? "proszki" : /Guttae|Krople/.test(form) ? "krople" : /Solutio|Roztwór|Suspensio|Zawiesina/.test(form) ? "plyn" : "skora");
+const CHIPS_BY_KIND = {
+  skora: ["2 x dziennie cienką warstwą", "1 x dziennie na noc", "Do przemywania zmian", "przez 14 dni"],
+  plyn: ["Do przemywania zmian", "2 x dziennie przemywać", "1 x dziennie na noc", "przez 14 dni"],
+  krople: ["3 x dziennie po 5 kropli", "2 x dziennie po 10 kropli", "1 x dziennie na noc", "przez 14 dni"],
+  proszki: ["1 proszek 2 x dziennie", "1 proszek 3 x dziennie", "Rozpuścić w szklance wody", "przez 14 dni"],
+  czopki: ["1 czopek 2 x dziennie", "1 czopek na noc", "Wprowadzać doodbytniczo", "przez 14 dni"],
+};
+const UNITS_BY_KIND = { skora: ["g", "mg", "ml"], plyn: ["ml", "g", "mg"], krople: ["ml", "krople", "g", "mg"], proszki: ["g", "mg"], czopki: ["g", "mg"] };
+const PACK_TYPES_BY_KIND = {
+  skora: ["Tuba", "Tuba z maścią", "Pudełko z tworzywa"],
+  plyn: ["Butelka z ciemnego szkła", "Butelka z tworzywa"],
+  krople: ["Butelka z zakraplaczem", "Butelka z ciemnego szkła"],
+  proszki: ["Pudełko z tworzywa", "Saszetki"],
+  czopki: ["Pudełko z tworzywa"],
+};
+const dosageChipsFor = (form) => CHIPS_BY_KIND[FORM_KIND(form || RECIPE_FORMS[0])];
+
 function emptyIngredient(amount = "1,0", modifier = "none") {
   return {
     key: `ing-${Date.now()}-${Math.random().toString(16).slice(2)}`,
@@ -148,6 +167,7 @@ function emptyIngredient(amount = "1,0", modifier = "none") {
 }
 
 function recipeDefaultsForForm(form) {
+  if (/Guttae|Krople/.test(form)) return { recipePackageType: "Butelka z zakraplaczem", recipeSummary: "M.f. guttae" };
   if (/Solutio|Roztwór|Krople|Guttae|Suspensio|Zawiesina/.test(form)) {
     return { recipePackageType: "Butelka z ciemnego szkła", recipeSummary: /Suspensio|Zawiesina/.test(form) ? "M.f. suspensio" : "M.f. solutio" };
   }
@@ -1452,7 +1472,7 @@ export default function EPrescriptionIssueModal({
                   item={items[0] || blankRecipe(diagnoses)}
                   diagnoses={visitDiagnoses(diagnoses)}
                   onChange={(patch) => setItems((prev) => [syncRecipeItem(prev[0] || blankRecipe(diagnoses), patch)])}
-                  onClear={() => setItems([blankRecipe(diagnoses)])}
+                  onClear={() => setItems([{ ...blankRecipe(diagnoses), dosage: "" }])}
                 />
               ) : header.form === "Rp" && items.length >= 5 ? (
                 <div className="border border-amber-200 bg-amber-50 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
@@ -1769,7 +1789,7 @@ function IngredientNameField({ value, onChange, onPick }) {
                 })}
                 {searching && <li className="px-3 py-2 text-[11px] text-slate-500">Szukam w bazie surowców…</li>}
                 {!searching && failed && <li className="px-3 py-2 text-[11px] text-slate-400">Nie udało się przeszukać bazy. Możesz zostawić wpisaną nazwę.</li>}
-                {!searching && !failed && hitsState.key === foldText(term) && dictionary.length === 0 && <li className="px-3 py-2 text-[11px] text-slate-400">Brak w bazie — możesz zostawić wpisaną nazwę.</li>}
+                {!searching && !failed && hitsState.key === foldText(term) && dictionary.length === 0 && <li className="px-3 py-2 text-[11px] text-slate-400">Brak w RPL – wpisz nazwę jako tekst (zostanie na recepcie tak, jak ją wpisano).</li>}
               </ul>
             </>
           )}
@@ -1795,7 +1815,7 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
     } else if (next.includes(chip)) {
       next = next.replace(chip, "").replace(/\s+/g, " ").trim();
     } else {
-      DOSAGE_CHIPS.filter((row) => row !== "przez 14 dni").forEach((row) => { next = next.replace(row, "").trim(); });
+      dosageChipsFor(item.recipeForm).filter((row) => row !== "przez 14 dni").forEach((row) => { next = next.replace(row, "").trim(); });
       next = next ? `${chip} ${next}`.replace(/\s+/g, " ").trim() : chip;
     }
     onChange({ dosage: next });
@@ -1922,7 +1942,7 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
                     <span className={`md:col-span-2 h-8 flex items-center bg-white border rounded-lg overflow-hidden ${String(ingredient.name || "").trim() && !(asNumber(ingredient.amount) > 0) ? "border-red-500 bg-red-50/40" : "border-slate-300"}`}>
                       <input value={ingredient.amount || ""} onChange={(e) => updateIngredient(ingredient.key, { amount: e.target.value })} className="w-full px-2 text-right font-medium outline-none" />
                       <select value={ingredient.unit || "g"} onChange={(e) => updateIngredient(ingredient.key, { unit: e.target.value })} className="h-full bg-slate-50 border-l border-slate-200 px-1 font-semibold">
-                        {["g", "mg", "ml", "krople"].map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+                        {[...new Set([...(UNITS_BY_KIND[FORM_KIND(item.recipeForm || RECIPE_FORMS[0])]), ingredient.unit || "g"])].map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                       </select>
                     </span>
                     <button type="button" disabled={ingredients.length <= 1} onClick={() => onChange({ ingredients: ingredients.filter((row) => row.key !== ingredient.key) })} className="md:col-span-1 justify-self-center text-slate-400 hover:text-rose-600 disabled:opacity-40" aria-label="Usuń składnik">
@@ -1941,7 +1961,7 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-bold uppercase tracking-wider text-slate-800">Dawkowanie (D.S.): *</span>
               <div className="flex flex-wrap gap-1.5">
-                {DOSAGE_CHIPS.map((chip) => {
+                {dosageChipsFor(item.recipeForm).map((chip) => {
                   const active = String(item.dosage || "").includes(chip);
                   return (
                     <button key={chip} type="button" onClick={() => applyChip(chip)} className={`px-2.5 py-1 rounded-md border ${active ? "bg-[#0D5C46] text-white border-[#0D5C46]" : "bg-white text-slate-700 border-slate-200"}`}>{chip}</button>
@@ -1959,10 +1979,7 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
                 <label className="block space-y-1">
                   <span className="font-bold text-slate-700">Rodzaj opakowania aptecznego:</span>
                   <select value={item.recipePackageType || "Pudełko z tworzywa"} onChange={(e) => onChange({ recipePackageType: e.target.value })} className="w-full p-2 bg-white border border-slate-300 rounded-lg">
-                    <option>Pudełko z tworzywa</option>
-                    <option>Tuba z maścią</option>
-                    <option>Tuba</option>
-                    <option>Butelka z ciemnego szkła</option>
+                    {[...new Set([...PACK_TYPES_BY_KIND[FORM_KIND(item.recipeForm || RECIPE_FORMS[0])], item.recipePackageType || ""])].filter(Boolean).map((type) => <option key={type}>{type}</option>)}
                   </select>
                 </label>
                 <label className="block space-y-1">
@@ -2143,7 +2160,7 @@ function DrugCard({ item, index, form, diagnoses = [], entitlement = "", onChang
           <select value={item.payment} onChange={(e) => onChange({ payment: e.target.value })} className="mt-1 w-full p-2 border rounded-lg font-medium">
             {payments.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
-          {levels?.length === 1 && <span className="mt-1 block text-[11px] font-normal text-slate-500">Lek bez refundacji – tylko 100%.</span>}
+          {levels?.length === 1 && <span className="mt-1 block text-[11px] font-normal text-slate-500">{category === "Rpw" ? "Poziomy odpłatności bierzemy ze słownika leków (Medfile / lista refundacyjna): dla tego opakowania słownik nie podaje refundacji, więc jest tylko 100%. Jeśli lek jest refundowany we wskazaniu, które znasz, zgłoś nam numer EAN – sprawdzimy dane." : "Lek bez refundacji – tylko 100%."}</span>}
         </label>
         <IcdPicker
           label={ICD_LABEL}
