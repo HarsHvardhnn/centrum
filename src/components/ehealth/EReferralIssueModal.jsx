@@ -125,9 +125,15 @@ const EReferralIssueModal = ({
     setForm(fromPayload({}));
     setDetails(normalizePatient(patient));
     setErrors([]);
+    setNotice(null);
     setMissing({});
     setChecked("");
   };
+
+  // The red P1 box describes the form as it was checked: after any change to the form it no longer applies.
+  useEffect(() => {
+    setNotice(null);
+  }, [form]);
 
   // Corrected patient data: the old "Uzupełnij" messages no longer apply; the next check lists what is left.
   useEffect(() => {
@@ -329,7 +335,7 @@ const EReferralIssueModal = ({
       } else {
         const rule = /\(reguła ([^)]+)\)\s*$/.exec(info.message || "");
         const text = String(info.message || "").replace(/\s*\(reguła [^)]+\)\s*$/, "").replace(/^(P1:\s*)+/i, "").trim();
-        setNotice({ title: "P1 nie przyjęło dokumentu", text, code: rule?.[1] || info.code, eventId: info.eventId });
+        setNotice({ title: "P1 nie przyjęło dokumentu", text, code: info.providerCode || rule?.[1] || info.code, eventId: info.eventId });
       }
     } finally {
       setChecking(false);
@@ -426,6 +432,7 @@ const EReferralIssueModal = ({
                 {result.payload?.cancelledByName ? ` · ${result.payload.cancelledByName}` : ""}{result.payload?.cancellationReason ? ` · powód: ${result.payload.cancellationReason}` : ""}
               </p>
               <button type="button" onClick={() => setHistoryOpen(true)} className="mt-3 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700">Historia e-skierowań</button>
+              {result.id && <div className="mt-3"><PatientSms documentId={result.id} refreshKey={result.status} cancelNotice emptyLabel="Informacja o anulowaniu: niewysłana" className="mx-auto inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700" /></div>}
             </>
           )}
           {!accepted && result.status !== "cancelled" && <p className="text-sm text-amber-900">{result.error?.message || "Kod dostępu pojawi się dopiero po przyjęciu dokumentu przez P1."}</p>}

@@ -512,7 +512,7 @@ const EhealthHistoryPage = () => {
                         <Slot>{canPrint(row) && <button type="button" className={btn} onClick={() => setPreviewDoc(row)}>Podgląd PDF</button>}</Slot>
                         <Slot>{canPrint(row) && row.status !== "cancelled" && <button type="button" disabled={busy} className={btn} onClick={() => run(row.id, () => ehealthHelper.printDocument(row.service, row.id))}>Drukuj</button>}</Slot>
                         <Slot>{["prescription", "referral"].includes(row.service) && (row.ownedByMe || isAdmin || isReception) && (
-                          <PatientSms documentId={row.id} refreshKey={row.status} statusOnly={row.status === "cancelled"} iconSize={12} className={`inline-flex items-center gap-1 ${btn}`} />
+                          <PatientSms documentId={row.id} refreshKey={row.status} cancelNotice={row.status === "cancelled"} iconSize={12} className={`inline-flex items-center gap-1 ${btn}`} />
                         )}</Slot>
                         <Slot>{(row.ownedByMe || isAdmin) && row.service !== "eligibility" && (
                           <button type="button" title="Udostępnij dokument personelowi przychodni" className={btn} onClick={() => setAccessDoc(row)}>

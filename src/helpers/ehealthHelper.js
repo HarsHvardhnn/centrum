@@ -32,6 +32,7 @@ export function unwrapEhealthError(err) {
     code: nested?.code || data?.code || "UNKNOWN",
     offline,
     eventId: nested?.eventId || "",
+    providerCode: nested?.providerCode || "",
     retryable: Boolean(nested?.retryable),
   };
 }

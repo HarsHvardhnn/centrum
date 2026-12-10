@@ -226,7 +226,7 @@ const VisitIssuedDocuments = ({ service, visitId, patientId, refreshKey = 0, onC
                 <PatientSms documentId={row.id} refreshKey={row.status} iconSize={11} inline className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md border border-gray-200 bg-white px-2 text-[11px] text-gray-700 hover:bg-gray-50 disabled:opacity-50" />
               </div>
             )}
-            {cancelled && row.service === "prescription" && (
+            {cancelled && ["prescription", "referral"].includes(row.service) && (
               <div className="mt-1.5"><PatientSms documentId={row.id} refreshKey={row.status} iconSize={11} inline cancelNotice emptyLabel="Informacja o anulowaniu: niewysłana" className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md border border-gray-200 bg-white px-2 text-[11px] text-gray-700 hover:bg-gray-50 disabled:opacity-50" /></div>
             )}
             {cancelled && row.payload?.cancelledAt && (

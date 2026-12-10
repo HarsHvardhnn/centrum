@@ -177,10 +177,10 @@ export default function ReferralHistoryModal({ open, version = 0, patientId, pat
                 {row.error?.message && group !== "cancelled" && (
                   <p className="mt-1 text-xs text-rose-700">{row.error.message}{row.error.eventId ? <span className="text-slate-400"> (zdarzenie {row.error.eventId})</span> : null}</p>
                 )}
-                {(code || group === "cancelled") && <div className="mt-1"><PatientSms documentId={row.id} refreshKey={row.status} statusOnly /></div>}
+                {(code || group === "cancelled") && <div className="mt-1"><PatientSms documentId={row.id} refreshKey={row.status} statusOnly cancelNotice={group === "cancelled"} emptyLabel={group === "cancelled" ? "Informacja o anulowaniu: niewysłana" : ""} /></div>}
                 <div className="mt-3 flex flex-wrap justify-end gap-2">
                   {canPrint(row) && <button type="button" onClick={() => act(ehealthHelper.previewDocument("referral", row.id))} className={button}><Printer size={14} /> Podgląd / wydruk</button>}
-                  {code && <PatientSms documentId={row.id} refreshKey={row.status} hideStatus className={button} />}
+                  {(code || group === "cancelled") && <PatientSms documentId={row.id} refreshKey={row.status} hideStatus cancelNotice={group === "cancelled"} className={button} />}
                   {canCancel(row) && <button type="button" onClick={() => onCancelDocument?.(row)} className={`${button} !border-rose-200 !text-rose-700`}><Ban size={14} /> Anuluj</button>}
                   <button type="button" onClick={() => onDuplicate(row)} className={button}><Copy size={14} /> Powiel</button>
                 </div>

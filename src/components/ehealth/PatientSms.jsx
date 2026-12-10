@@ -124,10 +124,12 @@ function SendWindow({ documentId, onClose }) {
 export default function PatientSms({ documentId, className = "", iconSize = 14, statusOnly = false, hideStatus = false, showReason = false, refreshKey = "", block = false, inline = false, cancelNotice = false, emptyLabel = "" }) {
   const [state, setState] = useState(null);
   const [open, setOpen] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const [askedAt, setAskedAt] = useState(() => Date.now());
 
   const load = useCallback(() => {
     if (!documentId) return;
-    askStatus(String(documentId)).then(setState);
+    askStatus(String(documentId)).then((answer) => { setAskedAt(Date.now()); setState(answer); });
   }, [documentId]);
 
   useEffect(() => {
@@ -144,10 +146,18 @@ export default function PatientSms({ documentId, className = "", iconSize = 14, 
     return () => clearTimeout(timer);
   }, [state, load]);
 
+  // While the pause runs the time left counts down.
+  useEffect(() => {
+    if (state?.reason !== "Wiadomość została już wysłana") return undefined;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [state]);
+
   if (!documentId) return null;
   if (statusOnly) return <StatusLine last={state?.last} cancelNotice={cancelNotice} emptyLabel={emptyLabel} />;
   const paused = state?.reason === "Wiadomość została już wysłana";
-  const pauseText = paused ? `Ponowna wysyłka możliwa za ${Math.max(1, Math.ceil((state.retryAfterSec || 60) / 60))} min` : "";
+  const wait = Math.max(1, Math.ceil((state?.retryAfterSec || 60) - Math.max(0, now - askedAt) / 1000));
+  const pauseText = paused ? `Ponowna wysyłka możliwa za ${wait < 60 ? `${wait} s` : `${Math.ceil(wait / 60)} min`}` : "";
   const reason = state ? (paused ? pauseText : state.reason) : "Sprawdzam…";
   return (
     <span className={inline ? "flex flex-wrap items-center gap-2" : `${block ? "flex w-full" : "inline-flex"} flex-col items-stretch gap-1`}>
