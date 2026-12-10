@@ -46,7 +46,8 @@ function summaryOf(row) {
       .map((item) => {
         const name = item.drug?.name || item.recipeText || item.name || "";
         if (!name) return "";
-        return item.quantity ? `${name} (${item.quantity} op.)` : name;
+        const type = [item.category || item.drug?.kdlek || "", item.annual ? "roczna" : ""].filter(Boolean).join(", ");
+        return `${name}${item.quantity ? ` (${item.quantity} op.)` : ""}${type ? ` · ${type}` : ""}`;
       })
       .filter(Boolean)
       .join(", ");

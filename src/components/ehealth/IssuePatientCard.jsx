@@ -187,11 +187,11 @@ export default function IssuePatientCard({ patient, patientId, onChange, onSaved
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Dane pacjenta na dokumencie</div>
-          <dl className="mt-1 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+          <dl className="mt-1 grid grid-cols-[5.25rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
             <dt className="text-slate-500">Pacjent</dt>
-            <dd className="font-bold text-sm text-slate-900 break-words">{card.name || "—"}</dd>
+            <dd className="font-bold text-sm text-slate-900 whitespace-nowrap truncate" title={card.name || ""}>{card.name || "—"}</dd>
             <dt className="text-slate-500">PESEL</dt>
-            <dd className="text-slate-800 break-all">{card.pesel || "—"}</dd>
+            <dd className="text-slate-800 whitespace-nowrap">{card.pesel || "—"}</dd>
             <dt className="text-slate-500">Data urodzenia</dt>
             <dd className="text-slate-800 whitespace-nowrap">{polishDay(card.birthDate || birthFromPesel(card.pesel)) || "—"}</dd>
             <dt className="text-slate-500">Adres</dt>
@@ -199,7 +199,7 @@ export default function IssuePatientCard({ patient, patientId, onChange, onSaved
             <dt className="text-slate-500">Telefon</dt>
             <dd className="text-slate-800 whitespace-nowrap">{card.phone ? formatPhoneWithCode(card.phone, card.phoneCode, "brak") : "brak"}</dd>
             <dt className="text-slate-500">E-mail</dt>
-            <dd className="text-slate-800 break-all">{card.email || "brak"}</dd>
+            <dd className="text-slate-800 whitespace-nowrap truncate" title={card.email || ""}>{card.email || "brak"}</dd>
           </dl>
           {sexWarning(card.pesel, card) && <p role="alert" className="mt-1 rounded-lg border border-amber-300 bg-amber-50 p-1.5 text-[11px] text-amber-900">{sexWarning(card.pesel, card)}</p>}
           {!card.phone && !card.email && sendsCode && <p className="mt-1 text-[11px] text-amber-800">Brak telefonu i e-maila pacjenta – uzupełnij je w kartotece, aby wysłać kod.</p>}
