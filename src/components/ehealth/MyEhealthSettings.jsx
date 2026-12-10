@@ -64,7 +64,7 @@ function CertificateStatus({ zus, onOpen }) {
       ) : (
         <p className="mt-1 text-xs text-gray-600">Bez wgranego certyfikatu plik i hasło podajesz przy podpisie.</p>
       )}
-      <p className="mt-2 text-xs text-gray-500">Hasła nie przechowujemy, dlatego jego poprawność potwierdza się dopiero przy podpisie.</p>
+      <p className="mt-2 text-xs text-gray-500">Hasło nie jest zapisywane w postaci jawnej – CM7Med trzyma tylko jego zabezpieczony skrót, służący do sprawdzenia hasła przy podpisie.</p>
     </div>
   );
 }
@@ -98,6 +98,23 @@ export default function MyEhealthSettings({ embedded = false, onOpenData, only =
   const [tab, setTab] = useState(only || "ready");
   const [busy, setBusy] = useState(false);
   const [pa, setPa] = useState(null);
+  // What is wrong in the address form: every problem at once, each field marked in red.
+  const [paErr, setPaErr] = useState({});
+  const paProblems = (a) => {
+    const found = {};
+    if (!String(a.street || "").trim()) found.street = "Podaj ulicę.";
+    if (!String(a.house || "").trim()) found.house = "Podaj numer domu.";
+    if (!/^\d{2}-\d{3}$/.test(String(a.zip || "").trim())) found.zip = "Kod pocztowy: 00-000.";
+    if (!String(a.city || "").trim()) found.city = "Podaj miejscowość.";
+    if (!/^(\+?48)?\d{9}$/.test(String(a.phone || "").replace(/[\s-]/g, ""))) found.phone = "Telefon: +48 i 9 cyfr.";
+    return found;
+  };
+  const savePa = () => {
+    const found = paProblems(pa);
+    setPaErr(found);
+    if (Object.keys(found).length) return;
+    run(() => ehealthAdminHelper.putMyPaAddress(pa), "Zapisano adres.");
+  };
   const [zusFile, setZusFile] = useState(null);
   const [zusPin, setZusPin] = useState("");
   const [actionPin, setActionPin] = useState("");
@@ -265,7 +282,8 @@ export default function MyEhealthSettings({ embedded = false, onOpenData, only =
             ) : (
               <div className="space-y-2">
                 <label className="block text-xs text-gray-600">Co zmienić
-                  <textarea className={inp} rows={3} value={changeText} onChange={(e) => setChangeText(e.target.value)} placeholder="np. dodać specjalizację, poprawić numer PWZ" />
+                  <textarea className={inp} rows={3} maxLength={2000} value={changeText} onChange={(e) => setChangeText(e.target.value)} placeholder="np. dodać specjalizację, poprawić numer PWZ" />
+                  <span className={`mt-1 block text-[11px] ${changeText.trim().length < 5 ? "text-amber-700" : "text-gray-400"}`}>{changeText.trim().length < 5 ? "Opisz zmianę – co najmniej 5 znaków." : `${changeText.trim().length}/2000`}</span>
                 </label>
                 <div className="flex gap-2">
                   <button
@@ -275,7 +293,7 @@ export default function MyEhealthSettings({ embedded = false, onOpenData, only =
                       try {
                         setBusy(true);
                         await ehealthAdminHelper.sendMyChangeRequest(changeText.trim());
-                        toast.success("Zgłoszenie wysłane do administratora.");
+                        toast.success("Wysłano do administratora.");
                         setChangeOpen(false);
                         setChangeText("");
                       } catch (err) {
@@ -303,7 +321,7 @@ export default function MyEhealthSettings({ embedded = false, onOpenData, only =
           )}
           <Card
             title="Certyfikat ZUS"
-            hint="Wgrywasz go raz. Plik i hasło trafiają do Medfile i tam zostają — CM7Med nie przechowuje pliku ani hasła. Potem przy każdym podpisie i anulowaniu (e-recepta, e-skierowanie, e-ZLA) wpisujesz tylko hasło."
+            hint="Wgrywasz go raz. Plik i hasło trafiają do Medfile i tam zostają — CM7Med nie przechowuje pliku certyfikatu, a hasło tylko w postaci zabezpieczonego skrótu (nie da się go odczytać). Potem przy każdym podpisie i anulowaniu (e-recepta, e-skierowanie, e-ZLA) wpisujesz tylko hasło."
           >
             {p.zus.stored && !replacing ? (
               <>
@@ -396,14 +414,17 @@ export default function MyEhealthSettings({ embedded = false, onOpenData, only =
             <p className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">Wyłączone przez administratora. Gdy administrator włączy tę opcję, uzupełnisz tu adres i telefon.</p>
           )}
           <fieldset disabled={!p.pa.allowed || busy} className={`grid grid-cols-6 gap-2 ${p.pa.allowed ? "" : "opacity-50"}`}>
-            <input className={`${inp} col-span-6 sm:col-span-3`} placeholder="Ulica" value={pa.street} onChange={(e) => setPa({ ...pa, street: e.target.value })} />
-            <input className={`${inp} col-span-3 sm:col-span-1`} placeholder="Nr domu" value={pa.house} onChange={(e) => setPa({ ...pa, house: e.target.value })} />
+            <input className={`${inp} col-span-6 sm:col-span-3${paErr.street ? " !border-red-500 bg-red-50/40" : ""}`} placeholder="Ulica" title={paErr.street || ""} value={pa.street} onChange={(e) => setPa({ ...pa, street: e.target.value })} />
+            <input className={`${inp} col-span-3 sm:col-span-1${paErr.house ? " !border-red-500 bg-red-50/40" : ""}`} placeholder="Nr domu" title={paErr.house || ""} value={pa.house} onChange={(e) => setPa({ ...pa, house: e.target.value })} />
             <input className={`${inp} col-span-3 sm:col-span-2`} placeholder="Lokal" value={pa.unit} onChange={(e) => setPa({ ...pa, unit: e.target.value })} />
-            <input className={`${inp} col-span-2`} placeholder="00-000" value={pa.zip} onChange={(e) => setPa({ ...pa, zip: e.target.value })} />
-            <input className={`${inp} col-span-4`} placeholder="Miejscowość" value={pa.city} onChange={(e) => setPa({ ...pa, city: e.target.value })} />
-            <input className={`${inp} col-span-6`} placeholder="Telefon (+48 i 9 cyfr)" value={pa.phone} onChange={(e) => setPa({ ...pa, phone: e.target.value })} />
+            <input className={`${inp} col-span-2${paErr.zip ? " !border-red-500 bg-red-50/40" : ""}`} placeholder="00-000" title={paErr.zip || ""} value={pa.zip} onChange={(e) => setPa({ ...pa, zip: e.target.value })} />
+            <input className={`${inp} col-span-4${paErr.city ? " !border-red-500 bg-red-50/40" : ""}`} placeholder="Miejscowość" title={paErr.city || ""} value={pa.city} onChange={(e) => setPa({ ...pa, city: e.target.value })} />
+            <input className={`${inp} col-span-6${paErr.phone ? " !border-red-500 bg-red-50/40" : ""}`} placeholder="Telefon (+48 i 9 cyfr)" title={paErr.phone || ""} value={pa.phone} onChange={(e) => setPa({ ...pa, phone: e.target.value })} />
           </fieldset>
-          <button type="button" disabled={!p.pa.allowed || busy} onClick={() => run(() => ehealthAdminHelper.putMyPaAddress(pa), "Zapisano adres.")} className="rounded-lg bg-teal-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">Zapisz</button>
+          {Object.keys(paErr).length > 0 && (
+            <ul role="alert" className="list-disc pl-5 text-xs font-semibold text-rose-700">{Object.values(paErr).map((message) => <li key={message}>{message}</li>)}</ul>
+          )}
+          <button type="button" disabled={!p.pa.allowed || busy} onClick={savePa} className="rounded-lg bg-teal-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">Zapisz</button>
         </Card>
       )}
 

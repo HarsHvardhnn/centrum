@@ -34,6 +34,9 @@ export default function ErrorLogTable() {
   const retry = async (g) => {
     const fn = RETRY[g.service];
     if (!fn) return toast.error("Tego dokumentu nie da się ponowić z tego miejsca.");
+    // A refusal for wrong data does not go away by sending the same document again; a technical failure (no connection, P1 down) does.
+    const technical = ["UNAVAILABLE", "UNKNOWN", "NETWORK", ""].includes(g.code || "") || /niedostępn|spróbuj ponownie|po stronie systemu/i.test(g.message || "");
+    if (!technical && !window.confirm("Ten dokument został odrzucony z powodu błędu w danych. Ponowienie wyśle go jeszcze raz bez zmian i prawdopodobnie znów zostanie odrzucony. Wysłać ponownie?")) return;
     try {
       setBusy(g.key);
       const res = await fn(g.retryDocumentId);

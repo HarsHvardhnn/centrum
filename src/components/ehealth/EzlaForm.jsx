@@ -157,7 +157,7 @@ const EzlaForm = ({ busy, patientId, onIssue, initialPayload, diagnoses = [] }) 
   return (
     <div className="space-y-3 text-sm">
       <div className="p-3 rounded-lg bg-amber-50 text-amber-800 text-sm">
-        Certyfikat ZUS jest w Medfile — CM7MED nie przechowuje PIN ani pliku PFX. Zwolnienie nie wyjdzie, dopóki ten certyfikat nie jest wgrany.
+        Certyfikat ZUS jest w Medfile — CM7MED nie przechowuje pliku PFX ani jawnego hasła (tylko zabezpieczony skrót). Zwolnienie nie wyjdzie, dopóki ten certyfikat nie jest wgrany.
       </div>
       <label className="block">
         Instytucja ubezpieczenia

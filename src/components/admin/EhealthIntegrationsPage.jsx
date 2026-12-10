@@ -1,3 +1,4 @@
+import ChangeRequestsPanel from "./ChangeRequestsPanel";
 import EwusAccountForm from "../ehealth/EwusAccountForm";
 import DoctorEwusPanel from "../ehealth/DoctorEwusPanel";
 import CellsPanel from "../ehealth/CellsPanel";
@@ -110,6 +111,9 @@ const EhealthIntegrationsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeEnvironment, setActiveEnvironment] = useState("test");
+  const [replaceCerts, setReplaceCerts] = useState(false);
+  // What is saved now: a switch to production or to live sending asks for a typed confirmation when it is saved.
+  const savedMode = React.useRef({ environment: "test", live: false });
   const [test, setTest] = useState(emptyEnv());
   const [production, setProduction] = useState(emptyEnv());
   const [facilityTlsStatus, setFacilityTlsStatus] = useState("missing");
@@ -176,6 +180,7 @@ const EhealthIntegrationsPage = () => {
       }
       const d = settingsRes.data;
       setActiveEnvironment(d.activeEnvironment || "test");
+      savedMode.current = { environment: d.activeEnvironment || "test", live: Boolean(d.liveSendEnabled) };
       setTest({
         ...emptyEnv(),
         ...d.test,
@@ -237,6 +242,15 @@ const EhealthIntegrationsPage = () => {
     if (problems.length) {
       toast.error(problems.join(" "));
       return;
+    }
+    const toProduction = activeEnvironment === "production" && savedMode.current.environment !== "production";
+    const toLive = liveSendEnabled && !savedMode.current.live;
+    if (toProduction || toLive) {
+      const typed = window.prompt(`${toProduction ? "Przełączasz połączenie na PRODUKCJĘ. " : ""}${toLive ? "Włączasz wystawianie NA ŻYWO (dokumenty trafią do pacjentów i do P1). " : ""}Zmiana zostanie zapisana w dzienniku zmian (kto i kiedy). Wpisz PRODUKCJA, aby potwierdzić:`);
+      if (String(typed || "").trim().toUpperCase() !== "PRODUKCJA") {
+        toast.error("Zmiana nie została zapisana – brak potwierdzenia.");
+        return;
+      }
     }
     try {
       showLoader();
@@ -669,7 +683,7 @@ const EhealthIntegrationsPage = () => {
 
           <div className="border border-gray-100 rounded-lg p-4 space-y-3">
             <p className="text-sm font-medium text-gray-800">
-              Certyfikaty P1 (TLS + WSS) — pliki produkcyjne, wysyłka do API
+              Certyfikaty P1 (TLS + WSS) — {[certInfo.tls, certInfo.wss].some((c) => /CC P1 SubCA/i.test(c?.issuer || "")) ? "pliki testowe (wystawca testowy P1)" : [certInfo.tls, certInfo.wss].some(Boolean) ? "pliki produkcyjne" : "wgraj pliki TLS i WSS"}
             </p>
             <p className="text-xs text-gray-500">
               Pliki i hasła nie są zapisywane w CM7MED. Przed wysyłką sprawdzamy hasło, klucz i ważność każdego pliku; poniżej zostają tylko jawne dane certyfikatu.
@@ -696,7 +710,10 @@ const EhealthIntegrationsPage = () => {
                 );
               })}
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+            {facilityTlsStatus === "present" && facilityWssStatus === "present" && !replaceCerts && (
+              <button type="button" onClick={() => setReplaceCerts(true)} className="rounded-lg border border-teal-700 px-3 py-1.5 text-xs font-semibold text-teal-800">Wymień pliki</button>
+            )}
+            <div className={`grid grid-cols-1 md:grid-cols-4 gap-3 ${facilityTlsStatus === "present" && facilityWssStatus === "present" && !replaceCerts ? "hidden" : ""}`}>
               <label className="text-xs text-gray-600">
                 TLS .p12
                 <input type="file" className="block mt-1 text-sm" onChange={(e) => setTlsFile(e.target.files?.[0] || null)} />
@@ -725,6 +742,7 @@ const EhealthIntegrationsPage = () => {
             <button
               type="button"
               disabled={uploadingCerts}
+              className={`text-sm text-teal-700 hover:underline ${facilityTlsStatus === "present" && facilityWssStatus === "present" && !replaceCerts ? "hidden" : ""}`}
               onClick={async () => {
                 if (!tlsFile || !wssFile || !tlsPassword || !wssPassword) {
                   toast.error("Wskaż pliki TLS i WSS oraz hasło do każdego z nich");
@@ -748,6 +766,7 @@ const EhealthIntegrationsPage = () => {
                   if (res.data?.certificates) setCertInfo({ tls: res.data.certificates.tls || null, wss: res.data.certificates.wss || null });
                   setTlsPassword("");
                   setWssPassword("");
+                  setReplaceCerts(false);
                   toast.success("Certyfikaty P1 wysłane do API");
                 } catch (err) {
                   toast.error(err?.response?.data?.error?.message || err?.response?.data?.message || err.message || "Nie udało się wysłać certyfikatów P1");
@@ -755,7 +774,6 @@ const EhealthIntegrationsPage = () => {
                   setUploadingCerts(false);
                 }
               }}
-              className="text-sm text-teal-700 hover:underline"
             >
               {uploadingCerts ? "Wysyłam…" : "Wyślij TLS + WSS do API"}
             </button>
@@ -976,7 +994,7 @@ const EhealthIntegrationsPage = () => {
                     ))}
                     <th className="py-2 px-2 font-medium whitespace-nowrap">Certyfikat ZUS</th>
                     <th className="py-2 px-2 font-medium whitespace-nowrap">Konto eWUŚ</th>
-                    <th className="py-2 pl-2 font-medium">Użycie w miesiącu</th>
+                    <th className="py-2 pl-2 font-medium min-w-[14rem]">Użycie w miesiącu</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1042,7 +1060,7 @@ const EhealthIntegrationsPage = () => {
                           <span className="rounded bg-emerald-50 px-2 py-0.5 text-emerald-700">konto uzupełnione</span>
                         )}
                       </td>
-                      <td className="py-2 pl-2 text-gray-600">
+                      <td className="py-2 pl-2 text-gray-600 min-w-[14rem] whitespace-normal break-words">
                         {doctor.usage?.length
                           ? doctor.usage.map((row) => (
                               <div key={row.service} className="text-xs">
@@ -1074,6 +1092,7 @@ const EhealthIntegrationsPage = () => {
               </table>
             </div>
           </div>
+          <ChangeRequestsPanel />
 
             </>
           )}

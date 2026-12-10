@@ -66,6 +66,16 @@ const ehealthAdminHelper = {
     return response.data;
   },
 
+  async getChangeRequests() {
+    const response = await apiCaller("GET", "/api/ehealth/admin/change-requests");
+    return response.data;
+  },
+
+  async closeChangeRequest(id) {
+    const response = await apiCaller("PUT", `/api/ehealth/admin/change-requests/${id}/done`, {});
+    return response.data;
+  },
+
   async getErrorLog() {
     const response = await apiCaller("GET", "/api/ehealth/admin/error-log");
     return response.data;

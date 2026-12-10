@@ -623,7 +623,7 @@ export default function AddDoctorForm({ isOpen, onClose, onAddDoctor, initialDat
                     </div>
                     )}
                     <div>
-                      <label className="block text-xs font-medium text-gray-700 mb-1">Specjalizacje (lista ministerialna)</label>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">Specjalizacje do dokumentów P1 (lista ministerialna)</label>
                       <SpecialtyPicker
                         role={values.medfileRole}
                         value={values.medfileQualifications}

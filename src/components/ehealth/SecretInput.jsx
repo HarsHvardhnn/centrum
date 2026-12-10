@@ -66,9 +66,10 @@ export default function SecretInput({ value: given, onChange, reveal = true, cla
         onChange={change}
         onCopy={(e) => !show && e.preventDefault()}
         onCut={(e) => !show && e.preventDefault()}
-        className={`${className} ${reveal ? "pr-11" : ""}`}
+        className={`${className} ${reveal && value ? "pr-11" : ""}`}
       />
-      {reveal && (
+      {/* The eye works only for text typed now: a saved secret is never shown, so with an empty field there is nothing to reveal. */}
+      {reveal && value && (
         <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Ukryj hasło" : "Pokaż hasło"} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-500">
           {show ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>

@@ -1,0 +1,61 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import ehealthAdminHelper from "../../helpers/ehealthAdminHelper";
+
+const MAIL_LABELS = { sent: "e-mail wysłany", failed: "e-mail nie został wysłany", pending: "e-mail w drodze", none: "brak adresu administratora" };
+
+/** The doctors' "Zgłoś zmianę danych" requests: what they asked for, from whom, and whether it is dealt with. */
+export default function ChangeRequestsPanel() {
+  const [rows, setRows] = useState(null);
+
+  const load = useCallback(() => {
+    ehealthAdminHelper.getChangeRequests().then((res) => setRows(Array.isArray(res?.data) ? res.data : [])).catch(() => setRows([]));
+  }, []);
+  useEffect(load, [load]);
+
+  const close = async (id) => {
+    try {
+      await ehealthAdminHelper.closeChangeRequest(id);
+      toast.success("Zgłoszenie oznaczone jako załatwione.");
+      load();
+    } catch {
+      toast.error("Nie udało się zmienić statusu.");
+    }
+  };
+
+  const open = (rows || []).filter((row) => row.status === "new").length;
+  return (
+    <div className="pt-6">
+      <h3 className="text-sm font-semibold text-gray-800 mb-1">
+        Zgłoszenia zmian danych od lekarzy
+        {open > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{open} do załatwienia</span>}
+      </h3>
+      <p className="text-xs text-gray-500 mb-3">Lekarz zgłasza zmianę w „Moje konto → e-Zdrowie → Zgłoś zmianę danych”. Zgłoszenie jest zapisane tutaj niezależnie od e-maila.</p>
+      {rows === null ? (
+        <p className="text-xs text-gray-500">Ładuję…</p>
+      ) : rows.length === 0 ? (
+        <p className="text-xs text-gray-500">Brak zgłoszeń.</p>
+      ) : (
+        <ul className="space-y-2">
+          {rows.map((row) => (
+            <li key={row.id} className={`rounded-lg border p-3 text-sm ${row.status === "done" ? "border-gray-200 bg-gray-50 text-gray-500" : "border-amber-200 bg-amber-50/50 text-gray-800"}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold">{row.doctorName || "—"}{row.npwz ? ` · PWZ ${row.npwz}` : ""}</span>
+                <span className="text-[11px] text-gray-500">{new Date(row.createdAt).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })} · {MAIL_LABELS[row.mail] || row.mail}</span>
+              </div>
+              <p className="mt-1 whitespace-pre-wrap break-words">{row.message}</p>
+              <div className="mt-2 flex items-center gap-3 text-xs">
+                <a href={`/konto/${row.doctorId}`} className="text-teal-700 hover:underline">Otwórz kartę konta →</a>
+                {row.status === "new" ? (
+                  <button type="button" onClick={() => close(row.id)} className="rounded-lg border border-teal-700 px-2 py-1 font-semibold text-teal-800">Oznacz jako załatwione</button>
+                ) : (
+                  <span>Załatwione{row.doneAt ? ` ${new Date(row.doneAt).toLocaleDateString("pl-PL", { timeZone: "Europe/Warsaw" })}` : ""}</span>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

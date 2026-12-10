@@ -59,7 +59,7 @@ export default function SpecializationDropdown({
   return (
     <div>
       <label className="block text-sm font-medium text-gray-700 mb-1">
-        Specjalizacja*
+        Specjalizacja* (na stronę WWW)
       </label>
 
       {/* Dropdown container */}

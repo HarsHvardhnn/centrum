@@ -167,7 +167,7 @@ export default function EwusAccountForm({ scope = "facility", doctorId, onSaved 
               <SecretInput
                 className={input}
                
-                placeholder={stored.hasPassword ? "••••••••••••" : ""}
+                placeholder={stored.hasPassword ? "zapisane – nie jest wyświetlane" : ""}
                 value={secrets.password}
                 onChange={(secret) => setSecrets({ ...secrets, password: secret })}
               />
@@ -199,7 +199,7 @@ export default function EwusAccountForm({ scope = "facility", doctorId, onSaved 
               <SecretInput
                 className={input}
                
-                placeholder={stored.hasTotp ? "••••••••••••" : "klucz z konfiguracji aplikacji uwierzytelniającej NFZ"}
+                placeholder={stored.hasTotp ? "zapisany – nie jest wyświetlany" : "klucz z konfiguracji aplikacji uwierzytelniającej NFZ"}
                 value={secrets.totpSecret}
                 onChange={(secret) => setSecrets({ ...secrets, totpSecret: secret })}
               />
