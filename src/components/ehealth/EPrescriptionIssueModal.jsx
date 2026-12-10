@@ -166,6 +166,38 @@ function recipeLines(item) {
     });
 }
 
+const isLiquidForm = (form) => /Solutio|Roztwór|Suspensio|Zawiesina|Guttae|Krople/.test(String(form || ""));
+
+/** The unit the base of the compounded drug is counted in: millilitres for liquids, grams for the rest. */
+const recipeBaseUnit = (form) => (isLiquidForm(form) ? "ml" : "g");
+
+/** The directions a doctor starts from for each form; replaced when the form changes. */
+function defaultRecipeDosage(form) {
+  if (/Suppositoria|Czopki/.test(form)) return "Wprowadzać doodbytniczo 1 czopek 2 x dziennie przez 7 dni";
+  if (/Pulveres|Proszki/.test(form)) return "Rozpuścić 1 proszek w szklance wody i przyjmować 2 x dziennie przez 7 dni";
+  if (/Guttae|Krople/.test(form)) return "Stosować 5 kropli 3 x dziennie przez 7 dni";
+  if (/Solutio|Roztwór|Suspensio|Zawiesina/.test(form)) return "Przemywać zmienione chorobowo miejsca 1 x dziennie na noc";
+  return "Smarować chorobowo zmienione miejsca na skórze 2 x dziennie przez 14 dni";
+}
+
+const asNumber = (value) => Number(String(value ?? "").replace(",", ".").trim());
+
+/** The total of the composition in g / ml: the "ad" amount when there is one, otherwise the sum of the amounts. */
+function recipeTotal(item) {
+  const rows = (Array.isArray(item?.ingredients) ? item.ingredients : []).filter((row) => String(row?.name || "").trim() && Number.isFinite(asNumber(row.amount)) && asNumber(row.amount) > 0);
+  const inBase = (row) => (row.unit === "mg" ? asNumber(row.amount) / 1000 : row.unit === "krople" ? NaN : asNumber(row.amount));
+  const ad = rows.find((row) => row.modifier === "ad" || row.modifier === "aa ad");
+  if (ad) return inBase(ad);
+  const parts = rows.map(inBase);
+  return parts.length && parts.every(Number.isFinite) ? parts.reduce((a, b) => a + b, 0) : NaN;
+}
+
+/** The limit of the chosen package in g / ml ("do 100 g", "Płyn do 200 ml"); null for pieces. */
+function recipePackLimit(item) {
+  const match = /do\s+(\d+(?:[.,]\d+)?)\s*(g|ml)\b/i.exec(String(item?.recipePackaging || ""));
+  return match ? asNumber(match[1]) : null;
+}
+
 function recipeDrugName(item) {
   const form = String(item?.recipeForm || "Maść").split(" ")[0];
   // "Czopki (do 6 szt.)", not "Czopki (Czopki do 6 szt.)".
@@ -203,8 +235,29 @@ const FREQUENCIES = [
   { value: "1", label: "1 x dziennie", hours: "24" },
   { value: "2", label: "2 x dziennie", hours: "24" },
   { value: "3", label: "3 x dziennie", hours: "24" },
+  { value: "4", label: "4 x dziennie", hours: "24" },
+  { value: "h8", label: "co 8 godzin", hours: "8", frequency: "1" },
+  { value: "h12", label: "co 12 godzin", hours: "12", frequency: "1" },
   { value: "48", label: "co 2 dni", hours: "48", frequency: "1" },
+  { value: "168", label: "1 x w tygodniu", hours: "168", frequency: "1" },
+  { value: "720", label: "1 x w miesiącu", hours: "720", frequency: "1" },
 ];
+
+/** The dropdown row of a dosing: the "ile razy" together with its period. */
+function frequencyRowValue(item) {
+  const times = String(item.frequency || "");
+  const hours = String(item.periodHours || "24");
+  const own = FREQUENCIES.find((row) => row.frequency && String(row.hours) === hours && times === row.frequency);
+  return own ? own.value : times;
+}
+
+/** "co 8 godzin", "1 x w tygodniu"…: how the frequency reads in the dosage line; "" for the daily ones. */
+function periodText(item) {
+  const times = Number(item.frequency);
+  const hours = String(item.periodHours || "24");
+  if (times !== 1) return "";
+  return { "8": "co 8 godzin", "12": "co 12 godzin", "48": "co 2 dni", "168": "1 x w tygodniu", "720": "1 x w miesiącu" }[hours] || "";
+}
 
 const TIMES_OF_DAY = ["", "rano", "rano (przed posiłkiem)", "rano (po posiłku)", "wieczorem", "wieczorem (przed snem)", "rano i wieczorem", "rano i wieczorem (po posiłku)", "w trakcie posiłku"];
 
@@ -457,7 +510,7 @@ function composeDosage(item) {
   const times = Number(item.frequency);
   const dose = String(item.doseQuantity || "").trim();
   const parts = [];
-  if (item.periodHours === "48" && times === 1) parts.push("co 2 dni");
+  if (periodText(item)) parts.push(periodText(item));
   else if (times === 1) parts.push("1 x dziennie");
   else if (times > 1) parts.push(`${times} x dziennie`);
   if (dose) parts.push(`po ${dose} ${doseWords(item.doseUnit || "tabl.", dose)}`);
@@ -668,6 +721,11 @@ function review(header, items, patient) {
           blocking.push(`${ad.name}: ilość po „ad” musi być większa niż ilość pozostałych składników.`);
         }
       });
+      const packLimit = recipePackLimit(item);
+      const total = recipeTotal(item);
+      if (packLimit !== null && Number.isFinite(total) && total > packLimit + 0.0001) {
+        blocking.push(`Skład (${String(Math.round(total * 100) / 100).replace(".", ",")} ${recipeBaseUnit(item.recipeForm)}) jest większy niż wybrane opakowanie (${item.recipePackaging}) – zmniejsz ilości albo wybierz większe opakowanie.`);
+      }
       const last = named[named.length - 1];
       if (last && last.modifier === "aa") blocking.push(`${last.name}: „aa” wymaga kolejnego składnika po nim.`);
       if (!String(item.recipeForm || "").trim()) blocking.push("Wybierz postać leku recepturowego.");
@@ -998,6 +1056,19 @@ export default function EPrescriptionIssueModal({
   };
   const patchItem = (key, patch) => setItems((prev) => prev.map((item) => (item.key === key ? { ...item, ...patch } : item)));
 
+  // The drug just added is brought into view and its first field is focused: with several drugs it would be below the screen.
+  const scrollToDrug = useRef("");
+  useEffect(() => {
+    const key = scrollToDrug.current;
+    if (!key) return;
+    const card = Array.from(document.querySelectorAll("[data-drug-key]")).find((node) => node.getAttribute("data-drug-key") === key);
+    if (!card) return;
+    scrollToDrug.current = "";
+    card.scrollIntoView({ behavior: "smooth", block: "start" });
+    const field = card.querySelector("input:not([disabled]):not([type=hidden]), textarea, select");
+    if (field) setTimeout(() => field.focus({ preventScroll: true }), 250);
+  }, [items, tabs]);
+
   const addDrug = (picked) => {
     // "Z historii wizyt" keeps an old copy of the drug; the dictionary result on screen is the full one.
     const drug = picked.paymentLevels ? picked : { ...picked, ...catalog.find((row) => row.ean && row.ean === picked.ean) };
@@ -1028,6 +1099,7 @@ export default function EPrescriptionIssueModal({
         return;
       }
       const item = newItem(klass);
+      scrollToDrug.current = item.key;
       if (!items.length) {
         setHeader((prev) => ({ ...prev, form: klass }));
         setTabs((prev) => prev.map((tab) => (tab.id !== activeTab?.id ? tab : { ...tab, form: klass, items: [item] })));
@@ -1063,6 +1135,7 @@ export default function EPrescriptionIssueModal({
     }
     const item = newItem(header.form);
     warnAlready();
+    scrollToDrug.current = item.key;
     setItems((prev) => [...prev, item]);
     setQuery("");
     setCatalog([]);
@@ -1530,19 +1603,52 @@ const COMMON_RAW_MATERIALS = [
 ];
 
 const ingredientCache = new Map();
+let commonRowsPromise = null;
+
+/** "Najczęstsze surowce" as RPL rows with their dictionary ids; a name the dictionary does not return stays a plain name. */
+function loadCommonRawMaterials() {
+  if (!commonRowsPromise) {
+    commonRowsPromise = Promise.all(COMMON_RAW_MATERIALS.map(async (name) => {
+      try {
+        const res = await ehealthHelper.searchDrugs(name.split(/[\s°]/)[0], "ingredient");
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        const key = foldText(name);
+        const hit = rows.find((row) => foldText(row.name) === key) || rows.find((row) => foldText(row.name).startsWith(key.split(/[\s°%]/)[0]));
+        return hit ? { ...hit, quick: true } : { name, quick: true };
+      } catch {
+        return { name, quick: true };
+      }
+    })).then((rows) => {
+      if (!rows.some((row) => row.id)) commonRowsPromise = null;
+      return rows;
+    });
+  }
+  return commonRowsPromise;
+}
 
 function foldText(text) {
   return String(text || "").toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
 
 function IngredientNameField({ value, onChange, onPick }) {
-  const [hits, setHits] = useState([]);
+  const [hitsState, setHitsState] = useState({ key: "", rows: [] });
+  const [commonRows, setCommonRows] = useState(() => COMMON_RAW_MATERIALS.map((name) => ({ name, quick: true })));
   const [searching, setSearching] = useState(false);
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const [cursor, setCursor] = useState(0);
   const boxRef = useRef(null);
   const term = String(value || "").trim();
+  // Results belong to the text they were asked for: an answer to an older text is never shown for the current one.
+  const hits = hitsState.key === foldText(term) ? hitsState.rows : [];
+  const setHits = (rows, key) => setHitsState({ key, rows });
+
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    loadCommonRawMaterials().then((rows) => { if (alive) setCommonRows(rows); });
+    return () => { alive = false; };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -1553,14 +1659,14 @@ function IngredientNameField({ value, onChange, onPick }) {
 
   useEffect(() => {
     if (!open || term.length < 2) {
-      setHits([]);
+      setHits([], "");
       setSearching(false);
       setFailed(false);
       return undefined;
     }
     const key = foldText(term);
     if (ingredientCache.has(key)) {
-      setHits(ingredientCache.get(key));
+      setHits(ingredientCache.get(key), key);
       setSearching(false);
       setFailed(false);
       return undefined;
@@ -1573,10 +1679,10 @@ function IngredientNameField({ value, onChange, onPick }) {
         const res = await ehealthHelper.searchDrugs(term, "ingredient");
         const rows = Array.isArray(res?.data) ? res.data : [];
         ingredientCache.set(key, rows);
-        if (!cancelled) setHits(rows);
+        if (!cancelled) setHits(rows, key);
       } catch {
         if (!cancelled) {
-          setHits([]);
+          setHits([], key);
           setFailed(true);
         }
       } finally {
@@ -1591,8 +1697,8 @@ function IngredientNameField({ value, onChange, onPick }) {
 
   const quick = useMemo(() => {
     const q = foldText(term);
-    return COMMON_RAW_MATERIALS.filter((name) => !q || foldText(name).includes(q)).map((name) => ({ name, quick: true }));
-  }, [term]);
+    return commonRows.filter((row) => !q || foldText(row.name).includes(q));
+  }, [term, commonRows]);
   const seen = new Set(quick.map((row) => foldText(row.name)));
   const dictionary = hits.filter((row) => {
     const key = `${foldText(row.name)}|${row.producer || ""}|${row.id}`;
@@ -1605,8 +1711,8 @@ function IngredientNameField({ value, onChange, onPick }) {
   useEffect(() => { setCursor(0); }, [term, open]);
 
   const choose = (row) => {
-    if (row.quick) onChange(row.name);
-    else onPick(row);
+    if (row.id) onPick(row);
+    else onChange(row.name);
     setOpen(false);
   };
 
@@ -1645,7 +1751,7 @@ function IngredientNameField({ value, onChange, onPick }) {
           )}
           {term.length >= 2 && (
             <>
-              <div className="sticky top-0 border-b border-t border-slate-100 bg-slate-50 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">Baza surowców RPL (Medfile)</div>
+              <div className="sticky top-0 border-b border-t border-slate-100 bg-slate-50 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">Baza surowców RPL</div>
               <ul className="divide-y divide-slate-100">
                 {dictionary.map((drug, j) => {
                   const i = quick.length + j;
@@ -1663,7 +1769,7 @@ function IngredientNameField({ value, onChange, onPick }) {
                 })}
                 {searching && <li className="px-3 py-2 text-[11px] text-slate-500">Szukam w bazie surowców…</li>}
                 {!searching && failed && <li className="px-3 py-2 text-[11px] text-slate-400">Nie udało się przeszukać bazy. Możesz zostawić wpisaną nazwę.</li>}
-                {!searching && !failed && dictionary.length === 0 && <li className="px-3 py-2 text-[11px] text-slate-400">Brak w bazie — możesz zostawić wpisaną nazwę.</li>}
+                {!searching && !failed && hitsState.key === foldText(term) && dictionary.length === 0 && <li className="px-3 py-2 text-[11px] text-slate-400">Brak w bazie — możesz zostawić wpisaną nazwę.</li>}
               </ul>
             </>
           )}
@@ -1693,6 +1799,28 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
       next = next ? `${chip} ${next}`.replace(/\s+/g, " ").trim() : chip;
     }
     onChange({ dosage: next });
+  };
+
+  const changeForm = (form) => {
+    const before = item.recipeForm || RECIPE_FORMS[0];
+    const patch = { recipeForm: form, recipePackaging: recipePacks(form)[0], ...recipeDefaultsForForm(form) };
+    const template = RECIPE_TEMPLATES.find((row) => row.name === item.recipeTemplate);
+    const unit = recipeBaseUnit(form);
+    if (template && template.form !== form) {
+      // The composition and directions came with the template of another form: they are not carried over.
+      patch.recipeTemplate = "";
+      patch.ingredients = [emptyIngredient("1,0", "none"), { ...emptyIngredient("100,0", "ad"), unit }];
+      if (!String(item.dosage || "").trim() || item.dosage === template.dosage) patch.dosage = defaultRecipeDosage(form);
+      toast.warning(`Zmieniono postać z szablonu „${template.name}”. Skład i dawkowanie szablonu zostały usunięte – uzupełnij je dla postaci: ${form}.`);
+    } else if (recipeBaseUnit(before) !== unit) {
+      // Same composition, other kind of base: the base is counted in the unit of the new form.
+      patch.ingredients = ingredients.map((row) => ((row.modifier === "ad" || row.modifier === "aa ad") && row.unit === recipeBaseUnit(before) ? { ...row, unit } : row));
+      if (item.dosage === defaultRecipeDosage(before)) patch.dosage = defaultRecipeDosage(form);
+      toast.warning(`Zmieniono postać leku na: ${form}. Sprawdź jednostki składników, opakowanie i dawkowanie.`);
+    } else if (item.dosage === defaultRecipeDosage(before)) {
+      patch.dosage = defaultRecipeDosage(form);
+    }
+    onChange(patch);
   };
 
   const loadTemplate = (name) => {
@@ -1736,7 +1864,7 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
             <label className="md:col-span-4 block space-y-1">
               <span className="font-bold text-slate-700">Postać leku recepturowego: *</span>
-              <select value={item.recipeForm || RECIPE_FORMS[0]} onChange={(e) => onChange({ recipeForm: e.target.value, recipePackaging: recipePacks(e.target.value)[0], ...recipeDefaultsForForm(e.target.value) })} className="w-full p-2 border border-slate-300 rounded-lg font-medium">
+              <select value={item.recipeForm || RECIPE_FORMS[0]} onChange={(e) => changeForm(e.target.value)} className="w-full p-2 border border-slate-300 rounded-lg font-medium">
                 {RECIPE_FORMS.map((form) => <option key={form} value={form}>{form}</option>)}
               </select>
             </label>
@@ -1791,7 +1919,7 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
                     <select value={ingredient.modifier || "none"} onChange={(e) => updateIngredient(ingredient.key, { modifier: e.target.value })} className="md:col-span-3 p-2 bg-white border border-slate-300 rounded-lg">
                       {RECIPE_MODIFIERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                     </select>
-                    <span className="md:col-span-2 h-8 flex items-center bg-white border border-slate-300 rounded-lg overflow-hidden">
+                    <span className={`md:col-span-2 h-8 flex items-center bg-white border rounded-lg overflow-hidden ${String(ingredient.name || "").trim() && !(asNumber(ingredient.amount) > 0) ? "border-red-500 bg-red-50/40" : "border-slate-300"}`}>
                       <input value={ingredient.amount || ""} onChange={(e) => updateIngredient(ingredient.key, { amount: e.target.value })} className="w-full px-2 text-right font-medium outline-none" />
                       <select value={ingredient.unit || "g"} onChange={(e) => updateIngredient(ingredient.key, { unit: e.target.value })} className="h-full bg-slate-50 border-l border-slate-200 px-1 font-semibold">
                         {["g", "mg", "ml", "krople"].map((unit) => <option key={unit} value={unit}>{unit}</option>)}
@@ -1821,7 +1949,7 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
                 })}
               </div>
             </div>
-            <input value={item.dosage || ""} onChange={(e) => onChange({ dosage: e.target.value })} placeholder="np. Smarować chorobowo zmienione miejsca na skórze 2 x dziennie przez 14 dni" className="w-full p-2 border border-slate-300 rounded-lg font-medium" />
+            <input value={item.dosage || ""} onChange={(e) => onChange({ dosage: e.target.value })} placeholder="np. Smarować chorobowo zmienione miejsca na skórze 2 x dziennie przez 14 dni" className={`w-full p-2 border rounded-lg font-medium ${String(item.dosage || "").trim().length < 3 ? "border-red-500 bg-red-50/40" : "border-slate-300"}`} />
             <button type="button" onClick={() => setOptionsOpen((open) => !open)} className="inline-flex items-center gap-1 font-semibold text-slate-600">
               {optionsOpen ? <ChevronUp size={14} /> : <Plus size={14} />}
               {optionsOpen ? "Ukryj opcje dodatkowe" : "Opcje dodatkowe (M.f. / rodzaj opakowania / uwaga dla farmaceuty)"}
@@ -1907,10 +2035,19 @@ function DrugCard({ item, index, form, diagnoses = [], entitlement = "", onChang
     onChange({ ...patch, dosage: next.dosage });
   };
 
-  const frequencyValue = item.periodHours === "48" && String(item.frequency) === "1" ? "48" : (item.frequency || "");
+  const frequencyValue = frequencyRowValue(item);
+  // A field that stops the signature is marked red, as in e-skierowanie.
+  const bad = (re) => problems.some((problem) => re.test(problem));
+  const empty = (value) => !String(value ?? "").trim();
+  const redIf = (flag) => (flag ? " border-red-500 bg-red-50/40" : "");
+  const needsScheme = Boolean(item.annual) || (item.payment && item.payment !== "100%");
+  const badQuantity = empty(item.quantity) || bad(/opakowa|Ilość nie pasuje/i);
+  const badFrequency = needsScheme && !/doraźnie/i.test(item.dosage || "") && empty(item.frequency);
+  const badDose = (needsScheme && empty(item.doseQuantity)) || bad(/^Dawka musi|jednostce z opakowania/i);
+  const badDosage = !rpw && String(item.dosage || "").trim().length < 3;
 
   return (
-    <article className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 text-sm">
+    <article data-drug-key={item.key} className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 text-sm">
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
         <div className="flex items-start gap-3 min-w-0">
           <span className="w-7 h-7 rounded-full bg-[#0D5C46]/10 text-[#0D5C46] font-bold text-xs flex items-center justify-center shrink-0">{index + 1}</span>
@@ -1996,7 +2133,7 @@ function DrugCard({ item, index, form, diagnoses = [], entitlement = "", onChang
 
       <div className="grid sm:grid-cols-3 gap-2">
         <label className="text-xs font-semibold text-slate-700">Liczba opakowań *
-          <select value={item.quantity || ""} onChange={(e) => onChange({ ...(rpw ? syncRpwQuantity(item, e.target.value) : { quantity: e.target.value }), ...durationPatchForQuantity(item, e.target.value, { rpw }) })} className="mt-1 w-full p-2 border rounded-lg font-medium">
+          <select value={item.quantity || ""} onChange={(e) => onChange({ ...(rpw ? syncRpwQuantity(item, e.target.value) : { quantity: e.target.value }), ...durationPatchForQuantity(item, e.target.value, { rpw }) })} className={`mt-1 w-full p-2 border rounded-lg font-medium${redIf(badQuantity)}`}>
             <option value="">— Wybierz liczbę opakowań —</option>
             {packs.map((qty) => <option key={qty} value={qty}>{qty} op.</option>)}
             {item.quantity && !packs.includes(Number(item.quantity)) && <option value={item.quantity}>{item.quantity} op.</option>}
@@ -2074,12 +2211,12 @@ function DrugCard({ item, index, form, diagnoses = [], entitlement = "", onChang
                 <select value={frequencyValue} onChange={(e) => {
                   const chosen = FREQUENCIES.find((row) => row.value === e.target.value);
                   applyStructured({ frequency: chosen?.frequency || chosen?.value || "", periodHours: chosen?.hours || "24" });
-                }} className="mt-1 h-8 w-full border rounded-lg px-2 text-xs">
+                }} className={`mt-1 h-8 w-full border rounded-lg px-2 text-xs${redIf(badFrequency)}`}>
                   {FREQUENCIES.map((row) => <option key={row.label} value={row.value}>{row.value === "" ? row.label : row.label}</option>)}
                 </select>
               </label>
               <label className="text-[10px] font-semibold text-slate-600">Dawka jednorazowa *
-                <span className="mt-1 h-8 flex items-center border rounded-lg px-2 bg-white">
+                <span className={`mt-1 h-8 flex items-center border rounded-lg px-2 bg-white${redIf(badDose)}`}>
                   <input aria-label="Dawka" inputMode="decimal" value={item.doseQuantity || ""} onChange={(e) => applyStructured({ doseQuantity: e.target.value })} className="w-full min-w-0 text-xs outline-none" />
                   {units.length ? (
                     <select aria-label="Jednostka dawki" value={item.doseUnit || ""} onChange={(e) => applyStructured({ doseUnit: e.target.value })} className="max-w-[7.5rem] bg-transparent text-[11px] text-slate-600 outline-none">
@@ -2100,13 +2237,13 @@ function DrugCard({ item, index, form, diagnoses = [], entitlement = "", onChang
                 <input type="number" min="1" step="1" max={dayLimit} value={item.durationDays || ""} onChange={(e) => {
                   const durationDays = rpw && Number(e.target.value) > 90 ? "90" : e.target.value;
                   applyStructured({ durationDays });
-                }} className={`mt-1 h-8 w-full border rounded-lg px-2 text-xs ${daysWrong ? "border-red-500" : ""}`} />
+                }} className={`mt-1 h-8 w-full border rounded-lg px-2 text-xs ${daysWrong || (needsScheme && empty(item.durationDays)) ? "border-red-500 bg-red-50/40" : ""}`} />
               </label>
             </div>
           )}
           <div className="bg-white rounded-lg border border-slate-200 p-2 flex flex-col sm:flex-row sm:items-center gap-2">
             <span className="text-xs text-slate-500 whitespace-nowrap">Zapis na recepcie:</span>
-            <input value={item.dosage || ""} onChange={(e) => onChange({ dosage: e.target.value })} placeholder="np. 1 x dziennie po 1 tabl. (wieczorem) przez 30 dni" className="flex-1 px-2 py-1 text-xs font-semibold border border-slate-200 rounded-md" />
+            <input value={item.dosage || ""} onChange={(e) => onChange({ dosage: e.target.value })} placeholder="np. 1 x dziennie po 1 tabl. (wieczorem) przez 30 dni" className={`flex-1 px-2 py-1 text-xs font-semibold border rounded-md ${badDosage ? "border-red-500 bg-red-50/40" : "border-slate-200"}`} />
             <span title={lasts === null ? "Liczone z opakowań i dawkowania; dla tej jednostki albo bez dawkowania nie można wyliczyć" : "Liczba opakowań × zawartość ÷ dawka na dobę"} className={`text-[11px] font-semibold px-2 py-1 rounded-md whitespace-nowrap ${problems.length ? "text-red-700 bg-red-100" : notes.length ? "text-amber-900 bg-amber-100" : "text-[#0D5C46] bg-[#0D5C46]/10"}`}>Wystarczy na: {lasts === null ? "—" : `${lasts} dni`}</span>
           </div>
         </div>
@@ -2367,7 +2504,9 @@ function IssuedBatch({ rows, patient, onCancelled, onClose, onAnother, onFix }) 
                     <p className="text-xs font-semibold text-sky-900">Antybiotyk: recepta ważna 7 dni od {row.items.some((item) => item.realizationFrom) ? "daty realizacji od" : "daty wystawienia"}.</p>
                   )}
                   {cancelled && <p className="text-xs text-rose-700">Ta e-recepta została anulowana i nie można jej zrealizować.{row.result?.payload?.cancellationReason ? ` Powód: ${row.result.payload.cancellationReason}` : ""}</p>}
-                  {cancelled && <PatientSms documentId={row.result.id} refreshKey={row.result.status} statusOnly />}
+                  {row.result?.id && (cancelled
+                    ? <span className="mt-1 block" onClick={(e) => e.stopPropagation()}><PatientSms inline cancelNotice emptyLabel="Informacja o anulowaniu: niewysłana" documentId={row.result.id} refreshKey={row.result.status} iconSize={12} className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700" /></span>
+                    : <PatientSms statusOnly emptyLabel="SMS: niewysłany" documentId={row.result.id} refreshKey={row.result.status} />)}
                 </button>
               );
             })}

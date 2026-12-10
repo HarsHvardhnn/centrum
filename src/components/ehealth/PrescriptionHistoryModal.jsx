@@ -30,12 +30,19 @@ export default function PrescriptionHistoryModal({ open, patientId, patientName,
     let cancelled = false;
     setLoading(true);
     setError("");
+    setSelected({});
     ehealthHelper.prescriptionHistory({ patientId, range }).then((res) => {
       if (cancelled) return;
       const clinic = res?.data?.clinic || [];
       const p1 = res?.data?.p1 || [];
-      setPackages([...clinic, ...p1]);
+      const all = [...clinic, ...p1];
+      setPackages(all);
       setP1Error(res?.data?.p1Error || "");
+      // The latest prescription that is still valid is chosen to continue from; a refused or cancelled one never is.
+      const latest = all
+        .filter((pack) => !["cancelled", "failed", "retry", "draft", "rejected", "needs_signature"].includes(pack.status) && Array.isArray(pack.drugs) && pack.drugs.length)
+        .sort((a, b) => String(b.createdAt || b.date || "").localeCompare(String(a.createdAt || a.date || "")))[0];
+      setSelected(latest ? Object.fromEntries(latest.drugs.map((drug, index) => [`${latest.id}-${index}`, drug])) : {});
     }).catch((err) => {
       if (cancelled) return;
       setPackages([]);
@@ -151,7 +158,7 @@ export default function PrescriptionHistoryModal({ open, patientId, patientName,
                       </div>
                     )}
                   </div>
-                  <button type="button" onClick={() => togglePackage(pack)} disabled={pack.status === "cancelled"} title={pack.status === "cancelled" ? "Recepta anulowana – nie można jej powtórzyć" : undefined} className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-200 text-[#0D5C46] bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-40">
+                  <button type="button" onClick={() => togglePackage(pack)} disabled={["cancelled", "failed", "retry", "rejected"].includes(pack.status)} title={pack.status === "cancelled" ? "Recepta anulowana – nie można jej powtórzyć" : ["failed", "retry", "rejected"].includes(pack.status) ? "Recepta nie została wystawiona" : undefined} className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-200 text-[#0D5C46] bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-40">
                     {allOn ? "Odznacz wszystkie" : "Powtórz wszystkie"}
                   </button>
                 </div>
@@ -169,7 +176,7 @@ export default function PrescriptionHistoryModal({ open, patientId, patientName,
                             {drug.annual ? " · 365 dni" : ""}
                           </div>
                         </div>
-                        <button type="button" onClick={() => toggle(key, drug)} disabled={pack.status === "cancelled"} className={`disabled:cursor-not-allowed disabled:opacity-40 shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border inline-flex items-center gap-1 ${on ? "bg-[#0D5C46] text-white border-[#0D5C46]" : "bg-white text-slate-700 border-slate-200"}`}>
+                        <button type="button" onClick={() => toggle(key, drug)} disabled={["cancelled", "failed", "retry", "rejected"].includes(pack.status)} className={`disabled:cursor-not-allowed disabled:opacity-40 shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold border inline-flex items-center gap-1 ${on ? "bg-[#0D5C46] text-white border-[#0D5C46]" : "bg-white text-slate-700 border-slate-200"}`}>
                           {on ? <Check size={14} /> : <RotateCcw size={14} />}
                           {on ? "Wybrano" : "Powtórz lek"}
                         </button>

@@ -31,15 +31,15 @@ function askStatus(id) {
 const dateTime = (value) =>
   new Date(value).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-function StatusLine({ last }) {
+function StatusLine({ last, cancelNotice = false, emptyLabel = "" }) {
   const { production } = useEhealthRuntime();
-  if (!last) return null;
+  if (!last) return emptyLabel ? <span className="block text-[11px] font-normal text-slate-500">{emptyLabel}</span> : null;
   const failed = last.status === "error" || last.status === "bounced";
   const state = { sending: "w trakcie wysyłki", sent: "wysłany", delivered: "doręczony", bounced: "niedoręczony", error: "niewysłany" }[last.status] || last.status;
   const tone = failed ? "text-rose-700 font-semibold" : last.status === "sending" ? "text-slate-500" : "text-emerald-700 font-semibold";
   return (
     <span className={`block text-[11px] ${tone}`}>
-      {last.simulated && !production ? "TEST · " : ""}SMS {state} {dateTime(last.at)}{last.recipientMasked ? ` na ${last.recipientMasked}` : ""}
+      {last.simulated && !production ? "TEST · " : ""}{cancelNotice ? "Informacja o anulowaniu" : "SMS"} {cancelNotice ? { sent: "wysłana", delivered: "doręczona", bounced: "niedoręczona", error: "niewysłana", sending: "w trakcie wysyłki" }[last.status] || state : state} {dateTime(last.at)}{last.recipientMasked ? ` na ${last.recipientMasked}` : ""}
       {last.by ? ` · ${last.by}` : ""}
       {failed && last.error ? ` · ${last.error}` : ""}
       {failed ? " – spróbuj ponownie." : ""}
@@ -121,7 +121,7 @@ function SendWindow({ documentId, onClose }) {
  * „Wyślij SMS” with the last status of the document's message. The server sends through the SMS gateway; nothing
  * opens on the doctor's own phone. `statusOnly` shows just the status, `hideStatus` just the button.
  */
-export default function PatientSms({ documentId, className = "", iconSize = 14, statusOnly = false, hideStatus = false, showReason = false, refreshKey = "", block = false, inline = false }) {
+export default function PatientSms({ documentId, className = "", iconSize = 14, statusOnly = false, hideStatus = false, showReason = false, refreshKey = "", block = false, inline = false, cancelNotice = false, emptyLabel = "" }) {
   const [state, setState] = useState(null);
   const [open, setOpen] = useState(false);
 
@@ -145,19 +145,19 @@ export default function PatientSms({ documentId, className = "", iconSize = 14, 
   }, [state, load]);
 
   if (!documentId) return null;
-  if (statusOnly) return <StatusLine last={state?.last} />;
+  if (statusOnly) return <StatusLine last={state?.last} cancelNotice={cancelNotice} emptyLabel={emptyLabel} />;
   const paused = state?.reason === "Wiadomość została już wysłana";
   const pauseText = paused ? `Ponowna wysyłka możliwa za ${Math.max(1, Math.ceil((state.retryAfterSec || 60) / 60))} min` : "";
   const reason = state ? (paused ? pauseText : state.reason) : "Sprawdzam…";
   return (
     <span className={inline ? "flex flex-wrap items-center gap-2" : `${block ? "flex w-full" : "inline-flex"} flex-col items-stretch gap-1`}>
       <span title={reason} className={inline ? "inline-flex" : "inline-flex flex-col"}>
-        <button type="button" disabled={!state?.available} onClick={(e) => { e.stopPropagation(); setOpen(true); }} className={`${className} disabled:cursor-not-allowed disabled:opacity-40`}>
-          <Smartphone size={iconSize} /> {state?.last ? "Wyślij SMS ponownie" : "Wyślij SMS"}
+        <button type="button" disabled={!state?.available} onClick={(e) => { e.stopPropagation(); setOpen(true); }} className={`${className} whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40`}>
+          <Smartphone size={iconSize} /> {cancelNotice ? (state?.last ? "Wyślij SMS o anulowaniu ponownie" : "Wyślij SMS o anulowaniu") : state?.last ? "Wyślij SMS ponownie" : "Wyślij SMS"}
         </button>
       </span>
       {(showReason || paused || /numeru telefonu/.test(state?.reason || "")) && state && !state.available && <span className={`text-[11px] ${/numeru telefonu/.test(state.reason || "") ? "font-semibold text-rose-700" : "font-normal text-amber-800"}`}>{paused ? pauseText : state.reason}</span>}
-      {!hideStatus && <StatusLine last={state?.last} />}
+      {!hideStatus && <StatusLine last={state?.last} cancelNotice={cancelNotice} emptyLabel={emptyLabel} />}
       {open && <SendWindow documentId={documentId} onClose={() => { setOpen(false); load(); }} />}
     </span>
   );

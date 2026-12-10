@@ -1,4 +1,5 @@
 import { mapPatientPhoneToFormFields } from "../../utils/mapPatientToEditForm";
+import { formatPhoneWithCode } from "../../utils/phoneUtils";
 import { PHONE_COUNTRY_CODES } from "../../constants/phoneCountryCodes";
 import React, { useState } from "react";
 import { X } from "lucide-react";
@@ -6,6 +7,13 @@ import { toast } from "sonner";
 import patientService from "../../helpers/patientHelper";
 import { ADDRESS_LIMITS, formatPostcode, isPoland, postcodeProblem, splitStreet } from "../../utils/patientRules";
 import { birthFromPesel, emailProblem, nameProblem, peselProblem, phonePartsProblem } from "../../utils/contactRules";
+
+/** The stored phone, or "" when it is empty, only a country code, or the technical "no phone" placeholder. */
+export function cleanPhone(raw) {
+  const text = String(raw ?? "").trim();
+  if (!text || /_no_phone_/i.test(text) || text.replace(/\D/g, "").length < 6) return "";
+  return text;
+}
 
 export function normalizePatient(patient) {
   const street = String(patient?.street || "").trim();
@@ -22,6 +30,7 @@ export function normalizePatient(patient) {
   const line = [streetOnly, [houseNumber, unitId].filter(Boolean).join("/")].filter(Boolean).join(" ");
   return {
     ...(patient || {}),
+    phone: cleanPhone(patient?.phone),
     street: streetOnly,
     houseNumber,
     unitId,
@@ -57,7 +66,7 @@ export function patientForDocument(patient) {
     unitId: patient?.unitId || "",
     postalCode: patient?.postalCode || "",
     city: patient?.city || "",
-    phone: patient?.phone || "",
+    phone: cleanPhone(patient?.phone),
     email: patient?.email || "",
   };
 }
@@ -178,11 +187,22 @@ export default function IssuePatientCard({ patient, patientId, onChange, onSaved
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Dane pacjenta na dokumencie</div>
-          <p className="mt-1 text-sm font-bold text-slate-900 break-words">{card.name || "—"}</p>
-          <p className="mt-1 text-xs text-slate-700 break-all">PESEL {card.pesel || "—"} · ur. {polishDay(card.birthDate || birthFromPesel(card.pesel)) || "—"}</p>
+          <dl className="mt-1 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+            <dt className="text-slate-500">Pacjent</dt>
+            <dd className="font-bold text-sm text-slate-900 break-words">{card.name || "—"}</dd>
+            <dt className="text-slate-500">PESEL</dt>
+            <dd className="text-slate-800 break-all">{card.pesel || "—"}</dd>
+            <dt className="text-slate-500">Data urodzenia</dt>
+            <dd className="text-slate-800 whitespace-nowrap">{polishDay(card.birthDate || birthFromPesel(card.pesel)) || "—"}</dd>
+            <dt className="text-slate-500">Adres</dt>
+            <dd className="text-slate-800 break-words whitespace-pre-wrap">{address}</dd>
+            <dt className="text-slate-500">Telefon</dt>
+            <dd className="text-slate-800 whitespace-nowrap">{card.phone ? formatPhoneWithCode(card.phone, card.phoneCode, "brak") : "brak"}</dd>
+            <dt className="text-slate-500">E-mail</dt>
+            <dd className="text-slate-800 break-all">{card.email || "brak"}</dd>
+          </dl>
           {sexWarning(card.pesel, card) && <p role="alert" className="mt-1 rounded-lg border border-amber-300 bg-amber-50 p-1.5 text-[11px] text-amber-900">{sexWarning(card.pesel, card)}</p>}
-          <p className="mt-1 text-xs text-slate-800 break-words whitespace-pre-wrap">{address}</p>
-          <p className="mt-1 text-xs text-slate-600 break-all">{[card.phone, card.email].filter(Boolean).join(" · ") || (sendsCode ? "Brak telefonu i e-maila pacjenta – uzupełnij je w kartotece, aby wysłać kod." : "Brak telefonu i e-maila pacjenta.")}</p>
+          {!card.phone && !card.email && sendsCode && <p className="mt-1 text-[11px] text-amber-800">Brak telefonu i e-maila pacjenta – uzupełnij je w kartotece, aby wysłać kod.</p>}
         </div>
         <button type="button" onClick={() => setOpen(true)} className="shrink-0 text-xs font-semibold text-[#0D5C46]">
           Popraw dane
