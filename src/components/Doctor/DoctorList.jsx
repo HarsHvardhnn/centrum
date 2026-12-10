@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Calendar, ChevronRight, Eye } from "lucide-react";
+import { ArrowLeft, ArrowRight, Calendar, ChevronRight, Eye, Pencil } from "lucide-react";
 import RoleAccess from "../UtilComponents/RoleAccess";
 
 const DoctorListing = ({ doctors = [], onManageSchedule }) => {
@@ -102,6 +102,16 @@ const DoctorListing = ({ doctors = [], onManageSchedule }) => {
                 <Eye size={16} />
                 Szczegóły
               </button>
+              <RoleAccess allowedRoles={["admin"]}>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/konto/${doctor.id}`)}
+                  className="inline-flex items-center gap-1.5 border border-teal-600 text-teal-700 hover:bg-teal-50 text-sm font-medium py-2 px-3 rounded-lg transition-colors"
+                >
+                  <Pencil size={16} />
+                  Edytuj konto
+                </button>
+              </RoleAccess>
             </div>
           </div>
         ))
