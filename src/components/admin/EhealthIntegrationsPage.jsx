@@ -948,7 +948,7 @@ const EhealthIntegrationsPage = () => {
                         <option value="block">Blokuj kolejne osoby</option>
                       </select>
                     </label>
-                    Użyte: <strong>{snap?.uniqueDoctors ?? 0}</strong>{snap?.paidOverPool > 0 && <span className="ml-2 font-medium text-red-600">+{snap.paidOverPool} płatne</span>}
+                    Użyte: <strong>{snap?.uniqueDoctors ?? 0}</strong>{snap?.cap > 0 && snap?.paidOverPool > 0 && <span className="ml-2 font-medium text-red-600">+{snap.paidOverPool} płatne</span>}
                     {snap?.cap > 0 && (
                       <>
                         {" "}/ {snap.cap}
@@ -1117,8 +1117,13 @@ const EhealthIntegrationsPage = () => {
                         {doctor.usage?.length
                           ? doctor.usage.map((row) => (
                               <div key={row.service} className="text-xs">
-                                {USAGE_SHORT[row.service] || row.service}: {row.requestCount || 1}× {row.lastResult || "użyto"}
-                                {row.lastExternalId ? ` · ${row.lastExternalId}` : ""}
+                                {USAGE_SHORT[row.service] || row.service}:{" "}
+                                {row.service === "drugs"
+                                  ? `${row.requestCount || 1} wyszukiwań`
+                                  : row.service === "eligibility"
+                                    ? `${row.requestCount || 1} sprawdzeń`
+                                    : `przyjęte ${row.accepted ?? 0} · odrzucone ${row.rejected ?? 0} · anulowane ${row.cancelled ?? 0}`}
+                                {row.firstUsedAt ? ` · od ${new Date(row.firstUsedAt).toLocaleDateString("pl-PL", { timeZone: "Europe/Warsaw" })}` : ""}
                               </div>
                             ))
                           : "Nie użyto"}

@@ -11,6 +11,7 @@ import EZlaHistoryModal, { buildLeaveCards } from "./EZlaHistoryModal";
 import CancelDocumentDialog from "./CancelDocumentDialog";
 import { getIssueCellId } from "./issueCell";
 import { toast } from "sonner";
+import appointmentHelper from "../../helpers/appointmentHelper";
 import { apiCaller } from "../../utils/axiosInstance";
 import { AlertTriangle, Building2, CheckCircle2, FileCheck, History, Plus, Printer, RefreshCw, X } from "lucide-react";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
@@ -895,7 +896,19 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
                     name={form.icdName}
                     diagnoses={visitDiagnosisRows(diagnoses)}
                     importLabel="Pobierz z wizyty"
-                    onPick={(item) => patch({ icd10: icdRoot(item.code) || "", icdName: item.name || "" })}
+                    onPick={async (item) => {
+                      const root = icdRoot(item.code) || "";
+                      // Only the 3-character code goes to ZUS, so the name shown must be the name of that code, not of the subcode.
+                      let name = item.name || "";
+                      if (root && root !== String(item.code || "").toUpperCase()) {
+                        try {
+                          const rows = await appointmentHelper.searchIcd10(root);
+                          const own = (Array.isArray(rows) ? rows : []).find((row) => String(row.code || "").toUpperCase() === root);
+                          if (own?.name) name = own.name;
+                        } catch { /* keep the picked name */ }
+                      }
+                      patch({ icd10: root, icdName: name });
+                    }}
                   />
                   {err("icd10")}
                   {hints.map((hint) => (
