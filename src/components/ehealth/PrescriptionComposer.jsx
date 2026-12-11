@@ -6,7 +6,7 @@ import ehealthHelper, {
   drugsFromHistory,
   drugMatches,
 } from "../../helpers/ehealthHelper";
-import { ERROR_CODE_LABELS, STATUS_LABELS, statusClass } from "./ehealthStatus";
+import { ERROR_CODE_LABELS, STATUS_LABELS, statusClass, statusLabel } from "./ehealthStatus";
 
 const PAYMENTS = [
   { value: "100%", label: "100% — pełnopłatny" },
@@ -337,7 +337,7 @@ const PrescriptionComposer = ({ visitId, patientId, onDocumentsChanged, initialP
         const check = await ehealthHelper.searchDrugs(item.drug.name || ean);
         const rows = check?.data || [];
         if (!rows.some((row) => row.ean === ean)) {
-          throw new Error(`Lek ${item.drug.name} nie jest już w bazie Medfile. Wybierz go ponownie.`);
+          throw new Error(`Lek ${item.drug.name} nie jest już w bazie leków. Wybierz go ponownie.`);
         }
       }
       const res = await ehealthHelper.submitPrescription({
@@ -380,7 +380,7 @@ const PrescriptionComposer = ({ visitId, patientId, onDocumentsChanged, initialP
         return;
       }
       if (res.licenseWarning) toast.warning(res.licenseWarning);
-      toast.success(`e-Recepta: ${STATUS_LABELS[res.data?.status] || res.data?.status}`);
+      toast.success(`e-Recepta: ${statusLabel({ service: "prescription", status: res.data?.status })}`);
     } catch (err) {
       const parsed = unwrapEhealthError(err);
       setSubmitError(parsed);
@@ -417,7 +417,7 @@ const PrescriptionComposer = ({ visitId, patientId, onDocumentsChanged, initialP
     return (
       <div className="space-y-3">
         <span className={`inline-flex px-3 py-1 rounded-full text-sm font-medium ${statusClass(result.status)}`}>
-          {STATUS_LABELS[result.status] || result.status}
+          {statusLabel({ service: "prescription", status: result.status })}
         </span>
         {accessCode ? (
           <div className="p-3 rounded-lg bg-teal-50 border border-teal-200">
@@ -426,7 +426,7 @@ const PrescriptionComposer = ({ visitId, patientId, onDocumentsChanged, initialP
           </div>
         ) : (
           <p className="text-sm text-gray-600">
-            Kodu dostępu jeszcze nie ma. Medfile zwraca go dopiero po przyjęciu recepty w P1.
+            Kodu dostępu jeszcze nie ma. Pojawi się po przyjęciu recepty w P1.
           </p>
         )}
         {result.error?.message && (
@@ -528,7 +528,7 @@ const PrescriptionComposer = ({ visitId, patientId, onDocumentsChanged, initialP
           <label className="flex items-start gap-2 text-sm text-gray-700">
             <input type="checkbox" checked={signConfirmed} onChange={(e) => setSignConfirmed(e.target.checked)} className="mt-1" />
             <span>
-              Potwierdzam wystawienie. Dokument podpisze certyfikat ZUS tego lekarza, już wgrany w Medfile.
+              Potwierdzam wystawienie. Dokument podpisze certyfikat ZUS tego lekarza, już wgrany.
               PIN certyfikatu nie wpisuje się tutaj i nie jest zapisywany w CM7MED.
             </span>
           </label>

@@ -152,7 +152,7 @@ export function validate(form, { patient, examDate, today, psychiatrist }) {
   const root = icdRoot(form.icd10);
 
   if (String(patient?.pesel || "").replace(/\D/g, "").length !== 11) {
-    add("patient", "Nie można wystawić e-ZLA pacjentowi bez numeru PESEL. Czekamy na odpowiedź Medfile, czy ZUS przyjmuje paszport lub kartę pobytu.");
+    add("patient", "Nie można wystawić e-ZLA pacjentowi bez numeru PESEL. Dokument nie może być wystawiony bez PESEL.");
   }
   if (form.stayAbroad) {
     if (!form.stayCountry) add("stayCountry", "Wybierz państwo pobytu w czasie choroby.");

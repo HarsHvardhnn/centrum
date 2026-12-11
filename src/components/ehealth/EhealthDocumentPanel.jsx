@@ -13,6 +13,7 @@ import {
   STATUS_LABELS,
   ERROR_CODE_LABELS,
   statusClass,
+  statusLabel,
   canRetry,
   canCancel,
   canPrint,
@@ -169,7 +170,7 @@ const EhealthDocumentPanel = ({
       toast.error(doc.error?.message || `${title}: błąd`);
       return;
     }
-    toast.success(`${title}: ${STATUS_LABELS[doc?.status] || doc?.status}`);
+    toast.success(`${title}: ${statusLabel({ service, status: doc?.status })}`);
   };
 
   const submit = async (payload) => {
@@ -278,7 +279,7 @@ const EhealthDocumentPanel = ({
           {result && (
             <div className="space-y-3">
               <span className={`inline-flex px-3 py-1 rounded-full text-sm font-medium ${statusClass(result.status)}`}>
-                {STATUS_LABELS[result.status] || result.status}
+                {statusLabel({ service, status: result.status })}
               </span>
               {result.externalId && (
                 <div className="text-sm text-gray-600">Id zewnętrzny: {result.externalId}</div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { History, X, Search, Check, RotateCcw } from "lucide-react";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
-import { STATUS_LABELS } from "./ehealthStatus";
+import { statusLabel } from "./ehealthStatus";
 
 const RANGES = [
   ["6m", "Ostatnie 6 mies."],
@@ -12,7 +12,7 @@ const RANGES = [
 
 function statusText(pack) {
   if (pack.source === "p1") return pack.status || "P1";
-  return STATUS_LABELS[pack.status] || pack.status || "CM7";
+  return statusLabel({ service: "prescription", status: pack.status }) || "CM7";
 }
 
 export default function PrescriptionHistoryModal({ open, patientId, patientName, onClose, onRepeat }) {

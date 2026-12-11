@@ -221,6 +221,15 @@ const Sidebar = () => {
               isActive={currentPath === "/lekarz/harmonogram"}
               isEnabled={true}
             />
+            }
+            {
+              user?.role == "doctor" && <NavItem
+              icon={<FiSettings className="text-xl text-teal-400" />}
+              label="Recepta dla siebie / rodziny"
+              to={`/lekarz/recepta-dla-siebie`}
+              isActive={currentPath === "/lekarz/recepta-dla-siebie"}
+              isEnabled={true}
+            />
     
             }
     

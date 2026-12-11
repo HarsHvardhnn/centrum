@@ -103,7 +103,7 @@ const ReferralForm = ({ busy, onIssue, diagnoses = [], initialPayload }) => {
   return (
     <div className="space-y-3 text-sm">
       <p className="text-xs text-gray-500">
-        Pola zgodne z weryfikacją e-skierowania Medfile. Wystawienie jest zablokowane, dopóki brakuje wymaganego pola albo typ jest niedozwolony.
+        Pola zgodne z weryfikacją e-skierowania. Wystawienie jest zablokowane, dopóki brakuje wymaganego pola albo typ jest niedozwolony.
       </p>
       <label className="block">
         Typ dokumentu

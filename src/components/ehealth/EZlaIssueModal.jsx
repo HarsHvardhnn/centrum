@@ -134,6 +134,19 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
   const allWithoutPue = chosen.length > 0 && withoutPue.length === chosen.length;
   const root = icdRoot(form.icd10);
   const psychiatric = root.startsWith("F");
+  // Only the 3-character code goes to ZUS: the name shown is always the name of that code, also after a draft is restored.
+  const nameOfRoot = useRef("");
+  useEffect(() => {
+    if (!/^[A-Z][0-9]{2}$/.test(root) || nameOfRoot.current === root) return undefined;
+    let cancelled = false;
+    appointmentHelper.searchIcd10(root).then((rows) => {
+      const own = (Array.isArray(rows) ? rows : []).find((row) => String(row.code || "").toUpperCase() === root);
+      if (cancelled) return;
+      nameOfRoot.current = root;
+      if (own?.name) setForm((prev) => (icdRoot(prev.icd10) === root && prev.icdName !== own.name ? { ...prev, icdName: own.name } : prev));
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [root]);
   const backdated = Boolean(form.startDate) && form.startDate < facts.examDate;
   // A leave starting in the past may be explained; more than 3 days back ZUS requires it.
   const mayExplain = Boolean(form.startDate) && (form.startDate < facts.examDate || form.startDate < today);
@@ -544,7 +557,7 @@ const EZlaIssueModalInner = ({ open, onClose: closeWindow, visitId, patientId, p
   });
 
   const banner = zus.blocked || errors.patient || (zus.placeMissing ? "Nie wybrano miejsca wystawiania e-zwolnień. Wybierz je w: Moje konto → Certyfikat ZUS." : "")
-    || (pesel.length !== 11 ? "Nie można wystawić e-ZLA pacjentowi bez numeru PESEL. Czekamy na odpowiedź Medfile, czy ZUS przyjmuje paszport lub kartę pobytu." : "");
+    || (pesel.length !== 11 ? "Nie można wystawić e-ZLA pacjentowi bez numeru PESEL. Dokument nie może być wystawiony bez PESEL." : "");
   const blockedSend = Boolean(zus.blocked || zus.placeMissing || pesel.length !== 11) || (overlaps.length > 0 && !overlapOk);
   const messages = [...new Set(Object.values(errors))];
   // Date mistakes show while typing, not only after „Sprawdź dokument”.

@@ -1,4 +1,4 @@
-import { STATUS_LABELS, accessCodeOf } from "../../../ehealth/ehealthStatus";
+import { statusLabel, accessCodeOf } from "../../../ehealth/ehealthStatus";
 
 export const CATEGORY_TABS = [
   { key: "ALL", label: "Wszystkie" },
@@ -43,7 +43,7 @@ function fromEhealth(row) {
     number: eNumber(row),
     date: row.createdAt,
     dateLabel: sent || cancelled ? "Wystawiono" : "Utworzono",
-    status: sent ? ISSUED_LABEL[row.service] : failed ? "Błąd wysyłki" : STATUS_LABELS[row.status] || row.status,
+    status: sent ? ISSUED_LABEL[row.service] : failed ? "Błąd wysyłki" : statusLabel(row) || row.status,
     tone: sent ? "green" : failed || cancelled ? "red" : "amber",
     cancelled,
     error: failed ? row.error?.message || "" : "",

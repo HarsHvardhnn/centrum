@@ -38,6 +38,7 @@ import LabAppointments from "./components/Patients/PatientList";
 import UserManagement from "./components/admin/Settings";
 import ChatComponent from "./components/User/ChatComponent";
 import DoctorScheduleSettings from "./components/admin/DoctorSettings";
+import OwnAndFamilyPrescription from "./components/ehealth/OwnAndFamilyPrescription";
 import ProfilePage from "./components/Auth/Profile";
 import MyAppointments from "./components/User/MyAppointments";
 import ServicesManagement from "./components/admin/Services";
@@ -266,6 +267,7 @@ const routes = createBrowserRouter([
             children: [
               { path: "/lekarz/harmonogram", element: <DoctorScheduleSettings /> },
               { path: "/lekarz/ustawienia", element: <Navigate to="/lekarz/harmonogram" replace /> },
+              { path: "/lekarz/recepta-dla-siebie", element: <OwnAndFamilyPrescription /> },
               { path: "/moje-ustawienia-e-zdrowie", element: <MyAccountRedirect /> },
               { path: "/moje-wzory-dokumentow", element: <ClinicDocumentTemplatesPage personal /> },
             ],

@@ -159,7 +159,7 @@ export default function IssueSummaryBar({ patientName, pesel, birthDate, address
               title="Komórka organizacyjna, pod którą zostanie wystawiony dokument"
             >
               {cellList.map((c) => (
-                <option key={c.id} value={c.id}>{c.code} — {c.name}{c.synced ? "" : " (nie wysłana do Medfile)"}</option>
+                <option key={c.id} value={c.id}>{c.code} — {c.name}{c.synced ? "" : " (komórka niezarejestrowana)"}</option>
               ))}
             </select>
             )}

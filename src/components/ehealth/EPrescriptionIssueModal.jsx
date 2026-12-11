@@ -1627,14 +1627,31 @@ const COMMON_RAW_MATERIALS = [
 ];
 
 const ingredientCache = new Map();
+const ingredientInflight = new Map();
 let commonRowsPromise = null;
+
+/** One request per raw-material text: the list of "Najczęstsze" and the typed search share the same answer. */
+function searchIngredients(term) {
+  const key = String(term || "").trim().toLowerCase();
+  if (ingredientCache.has(key)) return Promise.resolve({ data: ingredientCache.get(key) });
+  if (!ingredientInflight.has(key)) {
+    ingredientInflight.set(key, ehealthHelper.searchDrugs(term, "ingredient")
+      .then((res) => {
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        ingredientCache.set(key, rows);
+        return { data: rows };
+      })
+      .finally(() => ingredientInflight.delete(key)));
+  }
+  return ingredientInflight.get(key);
+}
 
 /** "Najczęstsze surowce" as RPL rows with their dictionary ids; a name the dictionary does not return stays a plain name. */
 function loadCommonRawMaterials() {
   if (!commonRowsPromise) {
     commonRowsPromise = Promise.all(COMMON_RAW_MATERIALS.map(async (name) => {
       try {
-        const res = await ehealthHelper.searchDrugs(name.split(/[\s°]/)[0], "ingredient");
+        const res = await searchIngredients(name.split(/[\s°]/)[0]);
         const rows = Array.isArray(res?.data) ? res.data : [];
         const key = foldText(name);
         const hit = rows.find((row) => foldText(row.name) === key) || rows.find((row) => foldText(row.name).startsWith(key.split(/[\s°%]/)[0]));
@@ -1700,9 +1717,8 @@ function IngredientNameField({ value, onChange, onPick }) {
     const timer = setTimeout(async () => {
       try {
         setFailed(false);
-        const res = await ehealthHelper.searchDrugs(term, "ingredient");
+        const res = await searchIngredients(term);
         const rows = Array.isArray(res?.data) ? res.data : [];
-        ingredientCache.set(key, rows);
         if (!cancelled) setHits(rows, key);
       } catch {
         if (!cancelled) {
@@ -1844,6 +1860,20 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
       toast.warning(`Zmieniono postać leku na: ${form}. Sprawdź jednostki składników, opakowanie i dawkowanie.`);
     } else if (item.dosage === defaultRecipeDosage(before)) {
       patch.dosage = defaultRecipeDosage(form);
+    }
+    // The "ad" amount followed the previous package ("ad 100,0 g"): it follows the package of the new form, unless the doctor typed another value.
+    if (!(template && template.form !== form)) {
+      const prevLimit = recipePackLimit(item);
+      const newLimit = recipePackLimit({ recipePackaging: patch.recipePackaging });
+      if (newLimit) {
+        const shown = (Math.round(newLimit * 10) / 10).toFixed(1).replace(".", ",");
+        patch.ingredients = (patch.ingredients || ingredients).map((row) => {
+          if (!(row.modifier === "ad" || row.modifier === "aa ad")) return row;
+          const typed = asNumber(row.amount);
+          const wasDefault = !String(row.amount || "").trim() || typed === 100 || (prevLimit && typed === prevLimit);
+          return wasDefault ? { ...row, amount: shown } : row;
+        });
+      }
     }
     onChange(patch);
   };
@@ -2165,7 +2195,7 @@ function DrugCard({ item, index, form, diagnoses = [], entitlement = "", onChang
           <select value={item.payment} onChange={(e) => onChange({ payment: e.target.value })} className="mt-1 w-full p-2 border rounded-lg font-medium">
             {payments.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
-          {levels?.length === 1 && <span className="mt-1 block text-[11px] font-normal text-slate-500">{category === "Rpw" ? "Poziomy odpłatności bierzemy ze słownika leków (Medfile / lista refundacyjna): dla tego opakowania słownik nie podaje refundacji, więc jest tylko 100%. Jeśli lek jest refundowany we wskazaniu, które znasz, zgłoś nam numer EAN – sprawdzimy dane." : "Lek bez refundacji – tylko 100%."}</span>}
+          {levels?.length === 1 && <span className="mt-1 block text-[11px] font-normal text-slate-500">"Ten lek nie jest refundowany – dostępna jest tylko odpłatność 100%."}</span>}
         </label>
         <IcdPicker
           label={ICD_LABEL}
@@ -2268,7 +2298,7 @@ function DrugCard({ item, index, form, diagnoses = [], entitlement = "", onChang
           <div className="bg-white rounded-lg border border-slate-200 p-2 flex flex-col sm:flex-row sm:items-center gap-2">
             <span className="text-xs text-slate-500 whitespace-nowrap">Zapis na recepcie:</span>
             <input value={item.dosage || ""} onChange={(e) => onChange({ dosage: e.target.value })} placeholder="np. 1 x dziennie po 1 tabl. (wieczorem) przez 30 dni" className={`flex-1 px-2 py-1 text-xs font-semibold border rounded-md ${badDosage ? "border-red-500 bg-red-50/40" : "border-slate-200"}`} />
-            <span title={lasts === null ? "Liczone z opakowań i dawkowania; dla tej jednostki albo bez dawkowania nie można wyliczyć" : "Liczba opakowań × zawartość ÷ dawka na dobę"} className={`text-[11px] font-semibold px-2 py-1 rounded-md whitespace-nowrap ${problems.length ? "text-red-700 bg-red-100" : notes.length ? "text-amber-900 bg-amber-100" : "text-[#0D5C46] bg-[#0D5C46]/10"}`}>Wystarczy na: {lasts === null ? "—" : `${lasts} dni`}</span>
+            {lasts !== null && (<span title="Liczba opakowań × zawartość ÷ dawka na dobę" className={`text-[11px] font-semibold px-2 py-1 rounded-md whitespace-nowrap ${problems.length ? "text-red-700 bg-red-100" : notes.length ? "text-amber-900 bg-amber-100" : "text-[#0D5C46] bg-[#0D5C46]/10"}`}>Wystarczy na: {`${lasts} dni`}</span>)}
           </div>
         </div>
       )}
@@ -2383,7 +2413,7 @@ function DrugList({ title, drugs, form, onAdd }) {
           {drug.nurseProblem ? <span className="block text-[11px] font-semibold text-amber-800">Niedostępny dla pielęgniarki w tym trybie</span> : null}
           <div className="text-sm font-medium flex items-center gap-2">
             <span>{drug.name}</span>
-            {drug.strength && <span className="text-xs font-bold text-[#0D5C46]">{drug.strength}</span>}
+            {drug.strength && !String(drug.name || "").toLowerCase().replace(/\s+/g, "").includes(String(drug.strength).toLowerCase().replace(/\s+/g, "")) && <span className="text-xs font-bold text-[#0D5C46]">{drug.strength}</span>}
             {classifyDrug(drug) === "Rpw" && (
               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">Rpw</span>
             )}
