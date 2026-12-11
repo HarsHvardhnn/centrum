@@ -76,6 +76,16 @@ const ehealthAdminHelper = {
     return response.data;
   },
 
+  async rejectChangeRequest(id) {
+    const response = await apiCaller("PUT", `/api/ehealth/admin/change-requests/${id}/reject`, {});
+    return response.data;
+  },
+
+  async revokeLicense(doctorId, service) {
+    const response = await apiCaller("POST", "/api/ehealth/admin/licenses/approvals/revoke", { doctorId, service });
+    return response.data;
+  },
+
   async getErrorLog() {
     const response = await apiCaller("GET", "/api/ehealth/admin/error-log");
     return response.data;

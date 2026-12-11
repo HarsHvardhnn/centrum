@@ -114,6 +114,11 @@ const ACTION_LABELS = {
   check: "Sprawdzenie uprawnień (eWUŚ)",
   search: "Wyszukiwanie w bazie leków",
   "connection-mode": "Zmiana środowiska / trybu",
+  "license-blocked": "Zablokowana próba (limit licencji)",
+  "license-approval": "Zgoda na licencję",
+  "license-approval-revoked": "Cofnięcie zgody na licencję",
+  "license-rejected": "Odrzucenie prośby o licencję",
+  "license-settings": "Zmiana limitów licencji",
 };
 
 const csvCell = (value) => {
@@ -176,11 +181,11 @@ export function AuditLogModal({ onClose }) {
   };
 
   const set = (patch) => setFilters((prev) => ({ ...prev, ...patch }));
-  const input = "rounded-lg border px-2 py-1.5 text-sm";
+  const input = "h-9 rounded-lg border px-2 text-sm";
 
   return (
     <div className={shell}>
-      <div className="flex h-[90dvh] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
+      <div className="flex h-[90dvh] w-full max-w-[96vw] flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <div>
             <h3 className="font-bold">Dziennik zdarzeń dokumentów P1</h3>
@@ -189,8 +194,8 @@ export function AuditLogModal({ onClose }) {
           <button type="button" onClick={onClose} aria-label="Zamknij"><X size={18} /></button>
         </div>
         <div className="flex flex-wrap items-end gap-2 border-b bg-slate-50 px-4 py-3 text-xs">
-          <label>Od<input type="date" value={filters.from} onChange={(e) => set({ from: e.target.value })} className={`${input} ml-1`} /></label>
-          <label>Do<input type="date" value={filters.to} onChange={(e) => set({ to: e.target.value })} className={`${input} ml-1`} /></label>
+          <label className="flex items-center gap-1">Od<input type="date" value={filters.from} onChange={(e) => set({ from: e.target.value })} className={input} /></label>
+          <label className="flex items-center gap-1">Do<input type="date" value={filters.to} onChange={(e) => set({ to: e.target.value })} className={input} /></label>
           <select value={filters.userId} onChange={(e) => set({ userId: e.target.value })} className={input}>
             <option value="">Wszyscy użytkownicy</option>
             {doctors.map((d) => <option key={d._id} value={d._id}>{d.name}</option>)}
@@ -200,39 +205,52 @@ export function AuditLogModal({ onClose }) {
             <option value="prescription">e-Recepta</option>
             <option value="referral">e-Skierowanie</option>
             <option value="ezla">e-ZLA</option>
+            <option value="eligibility">eWUŚ</option>
+            <option value="drugs">Baza leków</option>
             <option value="history">Historia</option>
           </select>
           <select value={filters.action} onChange={(e) => set({ action: e.target.value })} className={input}>
             <option value="">Wszystkie akcje</option>
             {Object.entries(ACTION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
-          <button type="button" onClick={exportCsv} disabled={!rows.length} className="ml-auto rounded-lg border bg-white px-3 py-1.5 font-semibold disabled:opacity-50">Eksport CSV</button>
+          <button type="button" onClick={exportCsv} disabled={!rows.length} className="ml-auto h-9 rounded-lg border bg-white px-3 font-semibold disabled:opacity-50">Eksport CSV</button>
         </div>
         <div className="min-h-0 flex-1 overflow-auto">
-          <table className="w-full text-xs">
-            <thead className="sticky top-0 bg-gray-50 text-gray-500">
+          <table className="w-full table-fixed text-xs">
+            <colgroup>
+              <col className="w-[9.5rem]" /><col className="w-[10rem]" /><col className="w-[13rem]" /><col className="w-[7rem]" /><col className="w-[10rem]" />
+              <col className="w-[10rem]" /><col className="w-[10rem]" /><col className="w-[6rem]" /><col />
+            </colgroup>
+            <thead className="sticky top-0 z-10 bg-gray-50 text-gray-500 shadow-[0_1px_0_0_rgb(226,232,240)]">
               <tr>
                 {["Data i godzina", "Użytkownik", "Akcja", "Usługa", "Numer dokumentu P1", "Pacjent", "Lekarz wystawiający", "Status", "Szczegóły"].map((h) => (
-                  <th key={h} className="p-2 text-left font-semibold">{h}</th>
+                  <th key={h} className="truncate whitespace-nowrap p-2 text-left font-semibold" title={h}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {loading && <tr><td colSpan={9} className="p-6 text-center text-slate-400">Ładowanie…</td></tr>}
               {!loading && rows.length === 0 && <tr><td colSpan={9} className="p-6 text-center text-slate-400">Brak zdarzeń dla wybranych filtrów.</td></tr>}
-              {!loading && rows.map((r) => (
-                <tr key={r.id} className="border-t align-top">
-                  <td className="whitespace-nowrap p-2">{new Date(r.at).toLocaleString("pl-PL")}</td>
-                  <td className="p-2">{r.userName || r.userId || "—"}{r.userRole ? <span className="block text-[10px] text-slate-400">{r.userRole}</span> : null}</td>
-                  <td className="p-2 font-medium">{ACTION_LABELS[r.action] || r.action}</td>
-                  <td className="p-2">{SERVICE_LABELS[r.service] || r.service || "—"}</td>
-                  <td className="break-all p-2 font-mono text-[11px]">{r.externalId || "—"}</td>
-                  <td className="p-2">{r.patientName || "—"}</td>
-                  <td className="p-2">{r.doctorName || "—"}</td>
-                  <td className="p-2">{r.status}{r.errorCategory ? <span className="block text-[10px] text-red-600">{r.errorCategory}</span> : null}</td>
-                  <td className="p-2 text-slate-600">{r.detail || ""}</td>
-                </tr>
-              ))}
+              {!loading && rows.map((r) => {
+                const cell = "truncate p-2";
+                const user = `${r.userName || r.userId || "—"}${r.userRole ? ` (${r.userRole})` : ""}`;
+                const action = ACTION_LABELS[r.action] || r.action;
+                const service = SERVICE_LABELS[r.service] || r.service || "—";
+                const status = `${r.status || ""}${r.errorCategory ? ` · ${r.errorCategory}` : ""}`;
+                return (
+                  <tr key={r.id} className="border-t">
+                    <td className={`${cell} whitespace-nowrap`} title={new Date(r.at).toLocaleString("pl-PL")}>{new Date(r.at).toLocaleString("pl-PL")}</td>
+                    <td className={cell} title={user}>{user}</td>
+                    <td className={`${cell} font-medium`} title={action}>{action}</td>
+                    <td className={cell} title={service}>{service}</td>
+                    <td className={`${cell} font-mono text-[11px]`} title={r.externalId || ""}>{r.externalId || "—"}</td>
+                    <td className={cell} title={r.patientName || ""}>{r.patientName || "—"}</td>
+                    <td className={cell} title={r.doctorName || ""}>{r.doctorName || "—"}</td>
+                    <td className={`${cell} ${r.errorCategory ? "text-red-700" : ""}`} title={status}>{r.status}</td>
+                    <td className={`${cell} text-slate-600`} title={r.detail || ""}>{r.detail || ""}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

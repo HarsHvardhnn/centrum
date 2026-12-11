@@ -30,6 +30,7 @@ export const SERVICE_LABELS = {
   referral: "e-Skierowanie",
   ezla: "e-ZLA",
   eligibility: "eWUŚ",
+  drugs: "Baza leków",
 };
 
 export const ERROR_CODE_LABELS = {

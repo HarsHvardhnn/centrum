@@ -23,7 +23,19 @@ export default function ChangeRequestsPanel({ onCount }) {
     }
   };
 
+  const reject = async (row) => {
+    if (!window.confirm(`Odrzucić prośbę o zgodę (${row.doctorName})? Lekarz zostanie poinformowany.`)) return;
+    try {
+      await ehealthAdminHelper.rejectChangeRequest(row.id);
+      toast.success("Prośba odrzucona – lekarz zostanie poinformowany.");
+      load();
+    } catch {
+      toast.error("Nie udało się odrzucić prośby.");
+    }
+  };
+
   const approve = async (row) => {
+    if (!window.confirm(`Udzielić zgody na płatną licencję (${row.doctorName})? Lekarz będzie mógł korzystać z usługi do końca miesiąca.`)) return;
     try {
       await ehealthAdminHelper.approveLicense(row.doctorId, row.service);
       await ehealthAdminHelper.closeChangeRequest(row.id);
@@ -50,7 +62,7 @@ export default function ChangeRequestsPanel({ onCount }) {
       ) : (
         <ul className="space-y-2">
           {rows.map((row) => (
-            <li key={row.id} className={`rounded-lg border p-3 text-sm ${row.status === "done" ? "border-gray-200 bg-gray-50 text-gray-500" : "border-amber-200 bg-amber-50/50 text-gray-800"}`}>
+            <li key={row.id} className={`rounded-lg border p-3 text-sm ${row.status !== "new" ? "border-gray-200 bg-gray-50 text-gray-500" : "border-amber-200 bg-amber-50/50 text-gray-800"}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">{row.doctorName || "—"}{row.npwz ? ` · PWZ ${row.npwz}` : ""}</span>
                 <span className="text-[11px] text-gray-500">{new Date(row.createdAt).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })} · {MAIL_LABELS[row.mail] || row.mail}</span>
@@ -61,11 +73,17 @@ export default function ChangeRequestsPanel({ onCount }) {
                 <a href={`/konto/${row.doctorId}`} className="text-teal-700 hover:underline">Otwórz kartę konta →</a>
                 {row.status === "new" ? (
                   <>
-                    {row.kind === "license" && <button type="button" onClick={() => approve(row)} className="rounded-lg bg-teal-700 px-2 py-1 font-semibold text-white">Udziel zgody</button>}
-                    <button type="button" onClick={() => close(row.id)} className="rounded-lg border border-teal-700 px-2 py-1 font-semibold text-teal-800">{row.kind === "license" ? "Odrzuć / załatwione" : "Oznacz jako załatwione"}</button>
+                    {row.kind === "license" ? (
+                      <>
+                        <button type="button" onClick={() => approve(row)} className="rounded-lg bg-teal-700 px-2 py-1 font-semibold text-white">Zatwierdź</button>
+                        <button type="button" onClick={() => reject(row)} className="rounded-lg border border-rose-600 px-2 py-1 font-semibold text-rose-700">Odrzuć</button>
+                      </>
+                    ) : (
+                      <button type="button" onClick={() => close(row.id)} className="rounded-lg border border-teal-700 px-2 py-1 font-semibold text-teal-800">Oznacz jako załatwione</button>
+                    )}
                   </>
                 ) : (
-                  <span>Załatwione{row.doneAt ? ` ${new Date(row.doneAt).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}` : ""}{row.doneByName ? ` · ${row.doneByName}` : ""}</span>
+                  <span>{row.status === "rejected" ? "Odrzucone" : "Załatwione"}{row.doneAt ? ` ${new Date(row.doneAt).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}` : ""}{row.doneByName ? ` · ${row.doneByName}` : ""}</span>
                 )}
               </div>
             </li>

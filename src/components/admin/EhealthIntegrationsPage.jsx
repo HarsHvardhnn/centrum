@@ -1127,22 +1127,25 @@ const EhealthIntegrationsPage = () => {
                               </div>
                             ))
                           : "Nie użyto"}
-                        {Object.entries(overCapMode)
-                          .filter(([, mode]) => mode === "approval")
-                          .map(([service]) => (
+                        {(doctor.approvals || []).map((consent) => (
+                          <div key={consent.service} className="mt-1 rounded border border-teal-200 bg-teal-50 px-2 py-1 text-xs text-teal-900">
+                            Zgoda: <strong>{SERVICE_LABELS[consent.service] || consent.service}</strong> · do {new Date(`${consent.until}T12:00:00`).toLocaleDateString("pl-PL")}
+                            {consent.approvedByName ? ` · zatwierdził(a) ${consent.approvedByName}` : ""}
                             <button
-                              key={service}
                               type="button"
-                              className="mt-1 block text-xs text-teal-800 underline"
-                              onClick={() =>
+                              className="ml-2 font-semibold text-rose-700 underline"
+                              onClick={() => {
+                                if (!window.confirm(`Cofnąć zgodę na ${SERVICE_LABELS[consent.service] || consent.service} dla tej osoby?`)) return;
                                 ehealthAdminHelper
-                                  .approveLicense(doctor.id, service)
-                                  .then(() => toast.success("Zgoda zapisana"))
-                              }
+                                  .revokeLicense(doctor.id, consent.service)
+                                  .then(() => { toast.success("Zgoda cofnięta"); loadAll(); })
+                                  .catch(() => toast.error("Nie udało się cofnąć zgody."));
+                              }}
                             >
-                              Zgoda: {SERVICE_LABELS[service]}
+                              Cofnij
                             </button>
-                          ))}
+                          </div>
+                        ))}
                       </td>
                     </tr>
                   ))}
