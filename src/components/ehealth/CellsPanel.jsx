@@ -1,3 +1,4 @@
+import appConfirm from "./appConfirm";
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import ehealthAdminHelper from "../../helpers/ehealthAdminHelper";
@@ -161,7 +162,7 @@ export default function CellsPanel() {
                     </button>
                     <button type="button" onClick={() => setForm({ ...c })} className="rounded-lg border border-gray-300 px-2 py-1 text-xs text-gray-700">Edytuj</button>
                     <button type="button" onClick={() => run(`t${c.id}`, () => ehealthAdminHelper.updateCell(c.id, { active: !c.active }))} className="rounded-lg border border-gray-300 px-2 py-1 text-xs text-gray-700">{c.active ? "Wyłącz" : "Włącz"}</button>
-                    <button type="button" onClick={() => { if (window.confirm(`Usunąć komórkę ${c.code} ${c.name}? Zostanie odpięta od lekarzy.`)) run(`d${c.id}`, () => ehealthAdminHelper.deleteCell(c.id), "Usunięto komórkę"); }} className="rounded-lg border border-rose-200 px-2 py-1 text-xs text-rose-700">Usuń</button>
+                    <button type="button" onClick={async () => { if (await appConfirm(`Usunąć komórkę ${c.code} ${c.name}? Zostanie odpięta od lekarzy.`, { confirmLabel: "Usuń" })) run(`d${c.id}`, () => ehealthAdminHelper.deleteCell(c.id), "Usunięto komórkę"); }} className="rounded-lg border border-rose-200 px-2 py-1 text-xs text-rose-700">Usuń</button>
                   </td>
                 </tr>
               ))}

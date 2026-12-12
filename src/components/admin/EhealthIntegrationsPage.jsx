@@ -1,3 +1,4 @@
+import appConfirm from "../ehealth/appConfirm";
 import ChangeRequestsPanel from "./ChangeRequestsPanel";
 import EwusAccountForm from "../ehealth/EwusAccountForm";
 import DoctorEwusPanel from "../ehealth/DoctorEwusPanel";
@@ -247,12 +248,11 @@ const EhealthIntegrationsPage = () => {
   // Changing the active environment is its own step: a typed confirmation, then it is saved at once (and logged by the server).
   const switchEnvironment = async (env) => {
     if (env === "production") {
-      const typed = window.prompt("Przełączasz połączenie na PRODUKCJĘ. Zmiana zostanie zapisana w dzienniku zmian (kto i kiedy). Wpisz PRODUKCJA, aby potwierdzić:");
-      if (String(typed || "").trim().toUpperCase() !== "PRODUKCJA") {
+      if (!(await appConfirm("Przełączasz połączenie na PRODUKCJĘ. Zmiana zostanie zapisana w dzienniku zmian (kto i kiedy). Wpisz PRODUKCJA, aby potwierdzić.", { title: "Przełączenie na produkcję", typeToConfirm: "PRODUKCJA" }))) {
         toast.error("Środowisko nie zostało zmienione – brak potwierdzenia.");
         return;
       }
-    } else if (!window.confirm("Przełączyć aktywne środowisko na Test?")) {
+    } else if (!(await appConfirm("Przełączyć aktywne środowisko na Test?"))) {
       return;
     }
     setActiveEnvironment(env);
@@ -611,9 +611,9 @@ const EhealthIntegrationsPage = () => {
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   if (liveSendEnabled) return;
-                  if (window.confirm("Wystawianie na żywo wysyła dokumenty do pacjentów i do P1. Włączyć?")) setLiveSendEnabled(true);
+                  if (await appConfirm("Wystawianie na żywo wysyła dokumenty do pacjentów i do P1. Włączyć?", { confirmLabel: "Włącz" })) setLiveSendEnabled(true);
                 }}
                 className={`px-4 py-2 rounded-lg text-sm ${liveSendEnabled ? "bg-red-600 text-white" : "bg-gray-100 text-gray-700"}`}
               >
@@ -1137,8 +1137,8 @@ const EhealthIntegrationsPage = () => {
                             <button
                               type="button"
                               className="ml-2 font-semibold text-rose-700 underline"
-                              onClick={() => {
-                                if (!window.confirm(`Cofnąć zgodę na ${SERVICE_LABELS[consent.service] || consent.service} dla: ${doctor.name}?\n\nJeśli ta osoba skorzystała już z usługi w tym miesiącu, licencja pozostaje zaliczona do końca miesiąca.`)) return;
+                              onClick={async () => {
+                                if (!(await appConfirm(`Cofnąć zgodę na ${SERVICE_LABELS[consent.service] || consent.service} dla: ${doctor.name}?\n\nJeśli ta osoba skorzystała już z usługi w tym miesiącu, licencja pozostaje zaliczona do końca miesiąca.`, { title: "Cofnięcie zgody", confirmLabel: "Cofnij zgodę" }))) return;
                                 ehealthAdminHelper
                                   .revokeLicense(doctor.id, consent.service)
                                   .then(() => { toast.success("Zgoda cofnięta"); loadAll({ quiet: true }); })

@@ -1,3 +1,4 @@
+import appConfirm from "./appConfirm";
 import React, { useState } from "react";
 import { toast } from "sonner";
 import { Download, Upload } from "lucide-react";
@@ -27,7 +28,7 @@ export default function ResortCodesPanel() {
   const upload = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file || !window.confirm(`Zastąpić cały wykaz kodów zawartością pliku „${file.name}”?`)) return;
+    if (!file || !(await appConfirm(`Zastąpić cały wykaz kodów zawartością pliku „${file.name}”?`, { confirmLabel: "Zastąp" }))) return;
     const form = new FormData();
     form.append("file", file);
     try {

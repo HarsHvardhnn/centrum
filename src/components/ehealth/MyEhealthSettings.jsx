@@ -1,3 +1,4 @@
+import appConfirm from "./appConfirm";
 import SecretInput from "./SecretInput";
 import ehealthHelper from "../../helpers/ehealthHelper";
 import React, { useEffect, useRef, useState } from "react";
@@ -210,7 +211,7 @@ export default function MyEhealthSettings({ embedded = false, onOpenData, only =
 
   const removeZus = async () => {
     if (!actionPin) return toast.error("Wpisz hasło do certyfikatu, aby go usunąć.");
-    if (!window.confirm("Usunąć certyfikat? Do czasu wgrania nowego e-ZLA i podpis e-skierowań będą zablokowane.")) return;
+    if (!(await appConfirm("Usunąć certyfikat? Do czasu wgrania nowego e-ZLA i podpis e-skierowań będą zablokowane.", { confirmLabel: "Usuń" }))) return;
     const res = await run(() => ehealthAdminHelper.deleteMyZusCertificate(actionPin), "Certyfikat usunięty.");
     if (res) {
       setActionPin("");

@@ -1,3 +1,4 @@
+import appConfirm from "../ehealth/appConfirm";
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { unwrapEhealthError } from "../../helpers/ehealthHelper";
@@ -28,7 +29,7 @@ export default function ChangeRequestsPanel({ onCount }) {
   };
 
   const reject = async (row) => {
-    if (!window.confirm(`Odrzucić prośbę o zgodę (${row.doctorName})? Lekarz zostanie poinformowany.`)) return;
+    if (!(await appConfirm(`Odrzucić prośbę o zgodę (${row.doctorName})? Lekarz zostanie poinformowany.`, { title: "Odrzucenie prośby", confirmLabel: "Odrzuć" }))) return;
     try {
       await ehealthAdminHelper.rejectChangeRequest(row.id);
       toast.success("Prośba odrzucona – lekarz zostanie poinformowany.");
@@ -40,7 +41,7 @@ export default function ChangeRequestsPanel({ onCount }) {
   };
 
   const approve = async (row) => {
-    if (!window.confirm(`Udzielić zgody na płatną licencję (${row.doctorName})? Lekarz będzie mógł korzystać z usługi do końca miesiąca.`)) return;
+    if (!(await appConfirm(`Udzielić zgody na płatną licencję (${row.doctorName})? Lekarz będzie mógł korzystać z usługi do końca miesiąca.`, { title: "Zgoda na płatną licencję", confirmLabel: "Zatwierdź" }))) return;
     try {
       await ehealthAdminHelper.approveLicense(row.doctorId, row.service);
       toast.success("Zgoda udzielona – lekarz może już skorzystać z usługi w tym miesiącu.");

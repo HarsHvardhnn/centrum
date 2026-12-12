@@ -1,3 +1,4 @@
+import appConfirm from "./appConfirm";
 import PatientSms from "./PatientSms";
 import { useUser } from "../../context/userContext";
 import useEhealthDraft from "../../hooks/useEhealthDraft";
@@ -277,10 +278,10 @@ const EReferralIssueModal = ({
     return next.length === 0;
   };
 
-  const startSigning = () => {
+  const startSigning = async () => {
     if (!validate()) return;
     if (targetRow && !targetRow.types.includes(referralType)
-      && !window.confirm(`Ta komórka nie pasuje do typu „${typeLabel}”. Czy na pewno chcesz kierować tutaj?`)) return;
+      && !(await appConfirm(`Ta komórka nie pasuje do typu „${typeLabel}”. Czy na pewno chcesz kierować tutaj?`))) return;
     setSignOpen(true);
   };
 

@@ -1,3 +1,4 @@
+import appConfirm from "./appConfirm";
 import React, { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import clinicDocumentsHelper from "../../helpers/clinicDocumentsHelper";
@@ -318,9 +319,9 @@ export default function ClinicDocumentSheet({
                 {editable && hint && (
                   <button
                     type="button"
-                    onClick={(event) => {
+                    onClick={async (event) => {
                       event.stopPropagation();
-                      if (value.trim() && !window.confirm("Zastąpić obecną treść danymi z wizyty?")) return;
+                      if (value.trim() && !(await appConfirm("Zastąpić obecną treść danymi z wizyty?", { confirmLabel: "Zastąp" }))) return;
                       onChange?.(field.key, hint);
                     }}
                     className="text-[11px] text-teal-700 underline"
