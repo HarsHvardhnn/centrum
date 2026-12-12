@@ -1789,7 +1789,7 @@ function IngredientNameField({ value, onChange, onPick }) {
   useEffect(() => { setCursor(0); }, [term, open]);
 
   const choose = (row) => {
-    if (row.expired) toast.warning(`Pozwolenie na dopuszczenie do obrotu substancji „${row.name}” wygasło – sprawdź, czy można jej użyć.`);
+    if (row.expired) toast.warning(`Pozwolenie na dopuszczenie do obrotu substancji „${row.name}” wygasło – recepty z nią nie można podpisać.`);
     if (row.id) onPick(row);
     else onChange(row.name);
     setOpen(false);
