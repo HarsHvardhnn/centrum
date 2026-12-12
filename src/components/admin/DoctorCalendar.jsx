@@ -186,7 +186,7 @@ const DoctorCalendar = () => {
   const { user } = useUser();
   const [doctors, setDoctors] = useState([]);
   const [selectedDoctor, setSelectedDoctor] = useState(user?.role === 'doctor' ? user.id : null);
-  const [dateRange, setDateRange] = useState([dayjs(), dayjs().add(30, 'days')]);
+  const [dateRange, setDateRange] = useState([dayjs().subtract(dayjs().day(), 'day'), dayjs().add(30, 'days')]) // from the Sunday the shown week starts on;
   const [appointments, setAppointments] = useState([]);
   const [events, setEvents] = useState([]);
   const [currentDate, setCurrentDate] = useState(new Date());
