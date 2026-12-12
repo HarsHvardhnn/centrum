@@ -726,6 +726,7 @@ function review(header, items, patient) {
       const rows = Array.isArray(item.ingredients) ? item.ingredients : [];
       const named = rows.filter((ingredient) => String(ingredient.name || "").trim());
       if (!named.length) blocking.push("Receptura wymaga co najmniej jednego surowca farmaceutycznego.");
+      named.filter(hasExpiredPermit).forEach((ingredient) => blocking.push(`${ingredient.name}: pozwolenie na ten surowiec wygasło – wybierz inny surowiec, aby podpisać receptę.`));
       rows.forEach((ingredient, index) => {
         if (!String(ingredient.name || "").trim()) blocking.push(`Składnik ${index + 1}: wpisz nazwę surowca albo usuń pusty wiersz.`);
       });
@@ -873,6 +874,7 @@ export default function EPrescriptionIssueModal({
   const [nurseOrder, setNurseOrder] = useState(emptyNurseOrder);
   const [query, setQuery] = useState("");
   const [catalog, setCatalog] = useState([]);
+  const [catalogTotal, setCatalogTotal] = useState(0);
   const [historyDrugs, setHistoryDrugs] = useState([]);
   const [searching, setSearching] = useState(false);
   const [signOpen, setSignOpen] = useState(false);
@@ -942,7 +944,10 @@ export default function EPrescriptionIssueModal({
       try {
         setSearching(true);
         const res = await ehealthHelper.searchDrugs(term, "", ["Rpw", "Rpz"].includes(header.form) ? header.form : "", nurse ? nurseOrder.mode : "");
-        if (!cancelled) setCatalog(res?.data || []);
+        if (!cancelled) {
+          setCatalog(res?.data || []);
+          setCatalogTotal(res?.total || 0);
+        }
       } catch (err) {
         if (!cancelled) {
           setCatalog([]);
@@ -1524,6 +1529,9 @@ export default function EPrescriptionIssueModal({
                   )}
                   <DrugList key={`history-${query}`} title="Z historii wizyt" form={header.form} drugs={(query.trim() ? historyDrugs.filter((drug) => drugMatches(drug, query)) : []).filter((drug) => header.form !== "Rpw" || catalogClass(drug) === "Rpw")} onAdd={addDrug} />
                   <DrugList key={`base-${query}`} title="Baza leków" form={header.form} drugs={catalog.filter((drug) => header.form !== "Rpw" || catalogClass(drug) === "Rpw")} onAdd={addDrug} />
+                  {!searching && catalog.length > 0 && catalogTotal > catalog.length && (
+                    <p role="status" className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2">Pokazano {catalog.length} z {catalogTotal} – zawęź wyszukiwanie.</p>
+                  )}
                 </>
               )}
               {header.form !== "recipe" && items.map((item, index) => (
@@ -1685,6 +1693,14 @@ function loadCommonRawMaterials() {
     });
   }
   return commonRowsPromise;
+}
+
+/** The chosen row's permit has expired, or every dictionary row of the typed name has. */
+function hasExpiredPermit(ingredient) {
+  if (ingredient.expired) return true;
+  const name = foldText(ingredient.name).trim();
+  const rows = [...ingredientCache.values()].flat().filter((row) => foldText(row.name).trim() === name);
+  return rows.length > 0 && rows.every((row) => row.expired);
 }
 
 function foldText(text) {
@@ -1988,8 +2004,8 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
                     <div className="md:col-span-6">
                       <IngredientNameField
                         value={ingredient.name}
-                        onChange={(name) => updateIngredient(ingredient.key, { name })}
-                        onPick={(drug) => updateIngredient(ingredient.key, { name: drug.name || drug.activeSubstance || "" })}
+                        onChange={(name) => updateIngredient(ingredient.key, { name, expired: false })}
+                        onPick={(drug) => updateIngredient(ingredient.key, { name: drug.name || drug.activeSubstance || "", expired: Boolean(drug.expired) })}
                       />
                     </div>
                     <select value={ingredient.modifier || "none"} onChange={(e) => updateIngredient(ingredient.key, { modifier: e.target.value })} className="md:col-span-3 p-2 bg-white border border-slate-300 rounded-lg">
