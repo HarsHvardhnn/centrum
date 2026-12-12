@@ -167,11 +167,12 @@ const EhealthIntegrationsPage = () => {
   const envForm = viewEnv === "production" ? production : test;
   const setEnvForm = viewEnv === "production" ? setProduction : setTest;
 
-  const loadAll = async () => {
+  // quiet: refresh the figures in place, without the full-page loader that jumps back to the top.
+  const loadAll = async ({ quiet = false } = {}) => {
     try {
-      setLoading(true);
+      if (!quiet) setLoading(true);
       setError(null);
-      showLoader();
+      if (!quiet) showLoader();
       const [settingsRes, licensesRes, doctorsRes, auditRes, queueRes] = await Promise.all([
         ehealthAdminHelper.getSettings(),
         ehealthAdminHelper.getLicenses(),
@@ -400,7 +401,11 @@ const EhealthIntegrationsPage = () => {
   const holdersOf = (service) => {
     const list = licenseDoctors
       .filter((d) => d.usage?.some((u) => u.service === service))
-      .map((d) => `${d.name} (${d.usage.find((u) => u.service === service).requestCount || 1}×)`);
+      .map((d) => {
+        const row = d.usage.find((u) => u.service === service);
+        // The same numbers as the CSV: documents; drug searches are counted as searches.
+        return `${d.name} (${service === "drugs" ? row.requestCount || 1 : (row.accepted || 0) + (row.rejected || 0) + (row.cancelled || 0)}×)`;
+      });
     return list.length ? list.join(", ") : "nikt jeszcze w tym miesiącu";
   };
 
@@ -1120,9 +1125,7 @@ const EhealthIntegrationsPage = () => {
                                 {USAGE_SHORT[row.service] || row.service}:{" "}
                                 {row.service === "drugs"
                                   ? `${row.requestCount || 1} wyszukiwań`
-                                  : row.service === "eligibility"
-                                    ? `${row.requestCount || 1} sprawdzeń`
-                                    : `przyjęte ${row.accepted ?? 0} · odrzucone ${row.rejected ?? 0} · anulowane ${row.cancelled ?? 0}`}
+                                  : `przyjęte ${row.accepted ?? 0} · odrzucone ${row.rejected ?? 0} · anulowane ${row.cancelled ?? 0}`}
                                 {row.firstUsedAt ? ` · od ${new Date(row.firstUsedAt).toLocaleDateString("pl-PL", { timeZone: "Europe/Warsaw" })}` : ""}
                               </div>
                             ))
@@ -1135,10 +1138,10 @@ const EhealthIntegrationsPage = () => {
                               type="button"
                               className="ml-2 font-semibold text-rose-700 underline"
                               onClick={() => {
-                                if (!window.confirm(`Cofnąć zgodę na ${SERVICE_LABELS[consent.service] || consent.service} dla tej osoby?`)) return;
+                                if (!window.confirm(`Cofnąć zgodę na ${SERVICE_LABELS[consent.service] || consent.service} dla: ${doctor.name}?`)) return;
                                 ehealthAdminHelper
                                   .revokeLicense(doctor.id, consent.service)
-                                  .then(() => { toast.success("Zgoda cofnięta"); loadAll(); })
+                                  .then(() => { toast.success("Zgoda cofnięta"); loadAll({ quiet: true }); })
                                   .catch(() => toast.error("Nie udało się cofnąć zgody."));
                               }}
                             >

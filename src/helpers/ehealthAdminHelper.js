@@ -72,12 +72,12 @@ const ehealthAdminHelper = {
   },
 
   async closeChangeRequest(id) {
-    const response = await apiCaller("PUT", `/api/ehealth/admin/change-requests/${id}/done`, {});
+    const response = await apiCaller("PUT", `/api/ehealth/admin/change-requests/${id}/done`, { status: "done" });
     return response.data;
   },
 
   async rejectChangeRequest(id) {
-    const response = await apiCaller("PUT", `/api/ehealth/admin/change-requests/${id}/reject`, {});
+    const response = await apiCaller("PUT", `/api/ehealth/admin/change-requests/${id}/reject`, { status: "rejected" });
     return response.data;
   },
 

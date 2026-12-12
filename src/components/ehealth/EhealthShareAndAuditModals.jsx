@@ -119,6 +119,9 @@ const ACTION_LABELS = {
   "license-approval-revoked": "Cofnięcie zgody na licencję",
   "license-rejected": "Odrzucenie prośby o licencję",
   "license-settings": "Zmiana limitów licencji",
+  patient_sms: "SMS do pacjenta",
+  patient_email: "E-mail do pacjenta",
+  resort_codes_import: "Import kodów resortowych",
 };
 
 const csvCell = (value) => {

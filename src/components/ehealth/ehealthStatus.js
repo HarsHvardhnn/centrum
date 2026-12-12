@@ -65,6 +65,8 @@ export function statusClass(status) {
 export function canRetry(doc) {
   // only the doctor who issued it (the server refuses anyone else, an administrator included)
   if (doc?.printOnly || doc?.ownedByMe === false) return false;
+  // an eWUŚ check is simply run again from the visit
+  if (doc?.service === "eligibility") return false;
   return doc?.status === "failed" || doc?.status === "retry";
 }
 

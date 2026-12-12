@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import ehealthAdminHelper from "../../helpers/ehealthAdminHelper";
 
 const MAIL_LABELS = { sent: "e-mail wysłany", failed: "e-mail nie został wysłany", pending: "e-mail w drodze", none: "brak adresu administratora" };
@@ -18,8 +19,8 @@ export default function ChangeRequestsPanel({ onCount }) {
       await ehealthAdminHelper.closeChangeRequest(id);
       toast.success("Zgłoszenie oznaczone jako załatwione.");
       load();
-    } catch {
-      toast.error("Nie udało się zmienić statusu.");
+    } catch (err) {
+      toast.error(`Nie udało się zmienić statusu. ${unwrapEhealthError(err).message || ""}`.trim());
     }
   };
 
@@ -29,8 +30,8 @@ export default function ChangeRequestsPanel({ onCount }) {
       await ehealthAdminHelper.rejectChangeRequest(row.id);
       toast.success("Prośba odrzucona – lekarz zostanie poinformowany.");
       load();
-    } catch {
-      toast.error("Nie udało się odrzucić prośby.");
+    } catch (err) {
+      toast.error(`Nie udało się odrzucić prośby. ${unwrapEhealthError(err).message || ""}`.trim());
     }
   };
 
@@ -38,11 +39,10 @@ export default function ChangeRequestsPanel({ onCount }) {
     if (!window.confirm(`Udzielić zgody na płatną licencję (${row.doctorName})? Lekarz będzie mógł korzystać z usługi do końca miesiąca.`)) return;
     try {
       await ehealthAdminHelper.approveLicense(row.doctorId, row.service);
-      await ehealthAdminHelper.closeChangeRequest(row.id);
       toast.success("Zgoda udzielona – lekarz może już skorzystać z usługi w tym miesiącu.");
       load();
-    } catch {
-      toast.error("Nie udało się udzielić zgody.");
+    } catch (err) {
+      toast.error(`Nie udało się udzielić zgody. ${unwrapEhealthError(err).message || ""}`.trim());
     }
   };
 
@@ -68,7 +68,7 @@ export default function ChangeRequestsPanel({ onCount }) {
                 <span className="text-[11px] text-gray-500">{new Date(row.createdAt).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })} · {MAIL_LABELS[row.mail] || row.mail}</span>
               </div>
               <p className="mt-1 whitespace-pre-wrap break-words">{row.message}</p>
-              {row.mail === "failed" && <p className="mt-1 text-xs font-semibold text-rose-700">Powód: {row.mailError || "brak szczegółów (zgłoszenie sprzed zapisywania powodu)"}</p>}
+              {row.mail === "failed" && <p className="mt-1 text-xs font-semibold text-rose-700">E-mail nie wysłany: {row.mailError || "brak szczegółów (zgłoszenie sprzed zapisywania powodu)"}</p>}
               <div className="mt-2 flex items-center gap-3 text-xs">
                 <a href={`/konto/${row.doctorId}`} className="text-teal-700 hover:underline">Otwórz kartę konta →</a>
                 {row.status === "new" ? (

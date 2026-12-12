@@ -453,7 +453,7 @@ const EhealthHistoryPage = () => {
                       ) : null}
                       {!row.ownedByMe && row.doctorName ? (
                         <div className={`text-[11px] ${row.sharedToMe ? "text-amber-700" : "text-gray-500"}`}>
-                          {row.sharedToMe ? `Udostępnione Ci przez: ${row.doctorName}` : `Wystawił(a): ${row.doctorName}`}
+                          {row.sharedToMe ? `Udostępnione Ci przez: ${row.doctorName}` : `${row.service === "eligibility" ? "Sprawdził(a)" : "Wystawił(a)"}: ${row.doctorName}`}
                         </div>
                       ) : null}
                     </td>
