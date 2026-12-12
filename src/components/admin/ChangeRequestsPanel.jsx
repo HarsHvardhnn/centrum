@@ -13,11 +13,14 @@ export default function ChangeRequestsPanel({ onCount }) {
     ehealthAdminHelper.getChangeRequests().then((res) => setRows(Array.isArray(res?.data) ? res.data : [])).catch(() => setRows([]));
   }, []);
   useEffect(load, [load]);
+  // The row changes at once; the list is then read again.
+  const mark = (id, status) => setRows((list) => (list || []).map((row) => (row.id === id ? { ...row, status, doneAt: new Date().toISOString() } : row)));
 
   const close = async (id) => {
     try {
       await ehealthAdminHelper.closeChangeRequest(id);
       toast.success("Zgłoszenie oznaczone jako załatwione.");
+      mark(id, "done");
       load();
     } catch (err) {
       toast.error(`Nie udało się zmienić statusu. ${unwrapEhealthError(err).message || ""}`.trim());
@@ -29,6 +32,7 @@ export default function ChangeRequestsPanel({ onCount }) {
     try {
       await ehealthAdminHelper.rejectChangeRequest(row.id);
       toast.success("Prośba odrzucona – lekarz zostanie poinformowany.");
+      mark(row.id, "rejected");
       load();
     } catch (err) {
       toast.error(`Nie udało się odrzucić prośby. ${unwrapEhealthError(err).message || ""}`.trim());
@@ -40,6 +44,7 @@ export default function ChangeRequestsPanel({ onCount }) {
     try {
       await ehealthAdminHelper.approveLicense(row.doctorId, row.service);
       toast.success("Zgoda udzielona – lekarz może już skorzystać z usługi w tym miesiącu.");
+      mark(row.id, "done");
       load();
     } catch (err) {
       toast.error(`Nie udało się udzielić zgody. ${unwrapEhealthError(err).message || ""}`.trim());
@@ -83,7 +88,7 @@ export default function ChangeRequestsPanel({ onCount }) {
                     )}
                   </>
                 ) : (
-                  <span>{row.status === "rejected" ? "Odrzucone" : "Załatwione"}{row.doneAt ? ` ${new Date(row.doneAt).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}` : ""}{row.doneByName ? ` · ${row.doneByName}` : ""}</span>
+                  <span>{row.status === "rejected" ? "Odrzucone" : row.kind === "license" ? "Zatwierdzone" : "Załatwione"}{row.doneAt ? ` ${new Date(row.doneAt).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}` : ""}{row.doneByName ? ` · ${row.doneByName}` : ""}</span>
                 )}
               </div>
             </li>

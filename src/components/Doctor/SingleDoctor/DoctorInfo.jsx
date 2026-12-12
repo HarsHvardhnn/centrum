@@ -1,4 +1,5 @@
 import React from "react";
+import { todayWarsaw } from "../../../utils/dateUtils";
 
 const formatDateLong = (date) => {
   if (!date || !(date instanceof Date) || isNaN(date.getTime())) return "";
@@ -16,6 +17,8 @@ const DoctorInfoCard = ({ doctor, dailySummary, selectedDate }) => {
   const liczbaWizyt = dailySummary?.liczbaWizyt ?? 0;
   const pozostaloWizyt = dailySummary?.pozostaloWizyt ?? 0;
   const workingHours = timeSlot || "—";
+  const shown = selectedDate instanceof Date ? selectedDate : new Date();
+  const isToday = `${shown.getFullYear()}-${String(shown.getMonth() + 1).padStart(2, "0")}-${String(shown.getDate()).padStart(2, "0")}` === todayWarsaw();
 
   return (
     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 pb-6 border-b border-gray-200">
@@ -46,7 +49,7 @@ const DoctorInfoCard = ({ doctor, dailySummary, selectedDate }) => {
         </div>
         <div className="flex-1 min-w-[120px] rounded-xl px-4 py-3 bg-white border border-gray-200 shadow-sm text-center">
           <p className="text-2xl font-bold text-gray-900">{liczbaWizyt}</p>
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-500 mt-0.5">Wizyt dziś</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-gray-500 mt-0.5">{isToday ? "Wizyt dziś" : "Wizyt w dniu"}</p>
         </div>
         <div className="flex-1 min-w-[120px] rounded-xl px-4 py-3 bg-white border border-gray-200 shadow-sm text-center">
           <p className="text-2xl font-bold text-gray-900">{pozostaloWizyt}</p>

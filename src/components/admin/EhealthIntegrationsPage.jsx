@@ -1138,7 +1138,7 @@ const EhealthIntegrationsPage = () => {
                               type="button"
                               className="ml-2 font-semibold text-rose-700 underline"
                               onClick={() => {
-                                if (!window.confirm(`Cofnąć zgodę na ${SERVICE_LABELS[consent.service] || consent.service} dla: ${doctor.name}?`)) return;
+                                if (!window.confirm(`Cofnąć zgodę na ${SERVICE_LABELS[consent.service] || consent.service} dla: ${doctor.name}?\n\nJeśli ta osoba skorzystała już z usługi w tym miesiącu, licencja pozostaje zaliczona do końca miesiąca.`)) return;
                                 ehealthAdminHelper
                                   .revokeLicense(doctor.id, consent.service)
                                   .then(() => { toast.success("Zgoda cofnięta"); loadAll({ quiet: true }); })

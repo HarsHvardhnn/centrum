@@ -115,6 +115,7 @@ const ACTION_LABELS = {
   search: "Wyszukiwanie w bazie leków",
   "connection-mode": "Zmiana środowiska / trybu",
   "license-blocked": "Zablokowana próba (limit licencji)",
+  "license-request": "Prośba o zgodę na licencję",
   "license-approval": "Zgoda na licencję",
   "license-approval-revoked": "Cofnięcie zgody na licencję",
   "license-rejected": "Odrzucenie prośby o licencję",

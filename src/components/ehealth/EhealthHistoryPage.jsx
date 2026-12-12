@@ -437,6 +437,7 @@ const EhealthHistoryPage = () => {
                       {(row.payload?.refs?.documentNumber || row.externalId)
                         ? <div className="font-mono text-[11px] text-slate-600 break-all" title="Numer dokumentu">{row.payload?.refs?.documentNumber || row.externalId}</div>
                         : <div className="text-[11px] italic text-slate-400" title="P1 nie nadał numeru (dokument nie został przyjęty)">brak numeru P1</div>}
+                      {row.payload?.drugNames?.length ? <div className="text-xs text-gray-700">{row.payload.drugNames.join(", ")}</div> : null}
                       {row.patientName ? <div className="text-xs text-gray-700">{row.patientName}{row.patientPesel ? ` · ${row.patientPesel}` : ""}</div> : null}
                       {row.service === "ezla" && row.payload?.from ? (
                         <div className="text-[11px] text-gray-700">

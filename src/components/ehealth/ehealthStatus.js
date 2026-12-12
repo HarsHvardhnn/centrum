@@ -67,6 +67,8 @@ export function canRetry(doc) {
   if (doc?.printOnly || doc?.ownedByMe === false) return false;
   // an eWUŚ check is simply run again from the visit
   if (doc?.service === "eligibility") return false;
+  // refused for what is in it: sending the same data again fails again, so it is corrected and issued anew
+  if (["REJECTED", "VALIDATION", "VALIDATION_ERROR"].includes(doc?.error?.code)) return false;
   return doc?.status === "failed" || doc?.status === "retry";
 }
 

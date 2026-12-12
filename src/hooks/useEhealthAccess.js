@@ -5,7 +5,7 @@ import ehealthAdminHelper from "../helpers/ehealthAdminHelper";
 export const NO_ACCESS_HINT = "Brak dostępu do tej usługi. Włącza ją administrator w karcie konta lekarza (Dostęp do usług).";
 
 // One request per signed-in doctor, shared by every component on the page.
-let cache = { userId: null, promise: null, services: null, hasShares: false };
+let cache = { userId: null, promise: null, services: null, hasShares: false, hasPa: false };
 
 function load(userId) {  // userId here is the person plus the sign-in
   if (cache.userId !== userId || !cache.promise) {
@@ -13,12 +13,14 @@ function load(userId) {  // userId here is the person plus the sign-in
       userId,
       services: null,
       hasShares: false,
+      hasPa: false,
       promise: ehealthAdminHelper
         .getMyProfile()
         .then((res) => {
           const list = (res?.data || res)?.services || [];
           cache.services = Object.fromEntries(list.map((s) => [s.service, Boolean(s.enabled)]));
           cache.hasShares = Boolean((res?.data || res)?.hasShares);
+          cache.hasPa = Boolean((res?.data || res)?.pa?.allowed);
           return cache.services;
         })
         .catch(() => {
@@ -51,9 +53,11 @@ export default function useEhealthAccess() {
   const hasAny = !isDoctor || !services || Object.values(services).some(Boolean);
   // the history page also opens for a person a colleague shared a document with
   const hasHistory = hasAny || (cache.userId === userId && cache.hasShares);
-  return { loaded: !isDoctor || services !== null, can, hasAny, hasHistory };
+  // prescriptions for oneself and family: only where the administrator switched the option on
+  const hasPa = isDoctor && cache.userId === userId && cache.hasPa;
+  return { loaded: !isDoctor || services !== null, can, hasAny, hasHistory, hasPa };
 }
 
 export function resetEhealthAccessCache() {
-  cache = { userId: null, promise: null, services: null, hasShares: false };
+  cache = { userId: null, promise: null, services: null, hasShares: false, hasPa: false };
 }

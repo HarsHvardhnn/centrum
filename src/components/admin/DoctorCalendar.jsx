@@ -165,6 +165,23 @@ const messages = {
   event_key_caps_lock: 'Naciśnij klawisz Caps Lock',
 };
 
+/** The visit's real end; a visit running past midnight stops at the end of its day, without one it takes 30 minutes. */
+const visitEnd = (start, endTime) => {
+  const [h, m] = String(endTime || "").split(":").map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return new Date(start.getTime() + 30 * 60000);
+  const end = new Date(start);
+  end.setHours(h, m, 0, 0);
+  if (end <= start) end.setHours(23, 59, 0, 0);
+  return end;
+};
+
+/** 8:00–20:00, widened to show every visit. */
+const gridHours = (events) => {
+  const first = Math.min(8, ...events.map((e) => e.start.getHours()));
+  const last = Math.max(20, ...events.map((e) => e.end.getHours() + (e.end.getMinutes() ? 1 : 0)));
+  return { min: new Date(0, 0, 0, first, 0, 0), max: last >= 24 ? new Date(0, 0, 0, 23, 59, 0) : new Date(0, 0, 0, last, 0, 0) };
+};
+
 const DoctorCalendar = () => {
   const { user } = useUser();
   const [doctors, setDoctors] = useState([]);
@@ -225,7 +242,7 @@ const DoctorCalendar = () => {
           id: appointment.appointmentId,
           title: appointment.patientName,
           start: eventDate,
-          end: new Date(eventDate.getTime() + 30 * 60000), // 30 minutes duration
+          end: visitEnd(eventDate, appointment.endTime),
           appointment,
         };
       })
@@ -465,8 +482,8 @@ const DoctorCalendar = () => {
             onNavigate={handleNavigate}
             step={30}
             timeslots={1}
-            min={new Date(0, 0, 0, 8, 0, 0)}
-            max={new Date(0, 0, 0, 20, 0, 0)}
+            min={gridHours(events).min}
+            max={gridHours(events).max}
             formats={{
               weekdayFormat: (date) => format(date, 'EEEE', { locale: pl }),
               dayFormat: (date) => format(date, 'd EEE', { locale: pl }),

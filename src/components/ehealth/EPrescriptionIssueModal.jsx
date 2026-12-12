@@ -696,7 +696,7 @@ function review(header, items, patient) {
     if (notEntitled) blocking.push(notEntitled);
     const pesel = String(patient.pesel || "").replace(/\D/g, "");
     if (pesel.length !== 11) blocking.push("Kto: brak prawidłowego numeru PESEL pacjenta.");
-    else passed.push("Kto: pacjent i PESEL są na wizycie.");
+    else passed.push(header.kind === "PF" ? "Kto: dane i PESEL członka rodziny są wpisane." : "Kto: pacjent i PESEL są na wizycie.");
     if (!patient.doctorName) blocking.push("Kto: brak lekarza wystawiającego.");
     else passed.push(`Kto: wystawia ${patient.doctorName}.`);
     const street = String(patient.street || "").trim();
@@ -1384,6 +1384,7 @@ export default function EPrescriptionIssueModal({
           <IssuedBatch
             rows={issued}
             patient={details}
+            visitId={visitId}
             onCancelled={applyCancelled}
             onClose={onClose}
             onFix={() => setIssued([])}
@@ -1409,7 +1410,7 @@ export default function EPrescriptionIssueModal({
                   <p>Dane z Twojego konta („Moje konto” → Recepty dla siebie i rodziny).</p>
                 </section>
               ) : (
-              <IssuePatientCard patient={details} patientId={patientId} onChange={setDetails} onSavedToRecord={onPatientSaved} documentOnly={tabs.some((tab) => tab.kind === "PF")} />
+              <IssuePatientCard patient={details} patientId={patientId} onChange={setDetails} onSavedToRecord={onPatientSaved} documentOnly={tabs.some((tab) => tab.kind === "PF")} family={header.kind === "PF"} />
               )}
               <section className="border border-slate-200 rounded-xl p-4 space-y-2">
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Ubezpieczenie i uprawnienia</div>
@@ -1488,8 +1489,8 @@ export default function EPrescriptionIssueModal({
                     </select>
                   )}
                 </div>
-                {header.kind === "PA" && <p className="text-xs text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1">Pro auctore: na recepcie będą Twoje dane (nazwisko, PESEL i adres z Moich ustawień e-Zdrowie), nie dane pacjenta z wizyty.</p>}
-                {header.kind === "PF" && <p className="text-xs text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1">Pro familiae: wpisz dane członka rodziny – „Popraw dane” w karcie pacjenta → „Tylko w tym dokumencie”.</p>}
+                {header.kind === "PA" && <p className="text-xs text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1">Pro auctore: recepta zostanie wystawiona na Ciebie. Dane (imię i nazwisko, PESEL, adres) pochodzą z „Moje konto” → Recepty dla siebie i rodziny.</p>}
+                {header.kind === "PF" && <p className="text-xs text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1">Pro familiae: wpisz dane członka rodziny, dla którego wystawiasz receptę („Wpisz dane” po lewej).</p>}
                 {header.form === "Rpw" && (
                   <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1">Tryb Rpw: jeden lek, ważność 30 dni, kuracja maksymalnie 90 dni, bez odroczenia realizacji.</p>
                 )}
@@ -1908,7 +1909,11 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
       const otherKind = FORM_KIND(before) !== FORM_KIND(form);
       patch.ingredients = (patch.ingredients || ingredients).map((row) => {
         const fills = row.modifier === "ad" || row.modifier === "aa ad";
-        if (otherKind) return { ...row, amount: fills ? shown : "" };
+        // The formula goes back to the new form's default too: a suppository base is "q.s.", not "ad".
+        if (otherKind) {
+          const modifier = !fills ? row.modifier : FORM_KIND(form) === "czopki" ? "q.s." : "none";
+          return { ...row, modifier, amount: "" };
+        }
         const typed = asNumber(row.amount);
         return fills && newLimit && (!String(row.amount || "").trim() || typed === 100 || (prevLimit && typed === prevLimit)) ? { ...row, amount: shown } : row;
       });
@@ -2458,13 +2463,14 @@ function DrugList({ title, drugs, form, onAdd }) {
             )}
           </div>
           <div className="text-[11px] text-slate-500">{[classifyDrug(drug) || drug.kdlek, drug.activeSubstance, drug.strength, drug.form, drug.package, drug.ean ? `EAN ${drug.ean}` : ""].filter(Boolean).join(" · ")}</div>
+          {!drug.activeSubstance && !classifyDrug(drug) && !drug.kdlek && <div className="text-[11px] font-semibold text-amber-800">Spoza bazy leków – wyszukaj go w „Baza leków”.</div>}
           {hint(drug) && <div className="text-[11px] font-semibold text-amber-800">{hint(drug)}</div>}
         </button>
       ))}
       {drugs.length > shown && (
-        <button type="button" onClick={() => setShown((count) => count + PAGE)} className="w-full rounded-lg border border-slate-300 bg-white py-2 text-xs font-semibold text-[#0D5C46]">Pokaż więcej (jeszcze {drugs.length - shown})</button>
+        <button type="button" onClick={() => setShown((count) => count + PAGE)} className="w-full rounded-lg border border-slate-300 bg-white py-2 text-xs font-semibold text-[#0D5C46]">Pokaż więcej{drugs.length >= 200 ? "" : ` (jeszcze ${drugs.length - shown})`}</button>
       )}
-      {drugs.length >= 200 && <p className="text-[11px] text-slate-500">To pierwsze {drugs.length} wyników – zawęź wyszukiwanie (np. dopisz dawkę).</p>}
+      {drugs.length >= 200 && <p className="text-[11px] text-slate-500">Pokazano {Math.min(shown, drugs.length)} z 200+ – zawęź wyszukiwanie (np. dopisz dawkę).</p>}
     </div>
   );
 }
@@ -2490,7 +2496,7 @@ function PreviewOverlay({ items, header, onClose }) {
 }
 
 
-function IssuedBatch({ rows, patient, onCancelled, onClose, onAnother, onFix }) {
+function IssuedBatch({ rows, patient, visitId, onCancelled, onClose, onAnother, onFix }) {
   const [active, setActive] = useState(0);
   const [previewUrl, setPreviewUrl] = useState("");
   const [previewError, setPreviewError] = useState("");
@@ -2620,7 +2626,7 @@ function IssuedBatch({ rows, patient, onCancelled, onClose, onAnother, onFix }) 
             ) : (
               <button type="button" onClick={onAnother} className="px-3 py-2 rounded-lg bg-[#0D5C46] text-white text-sm inline-flex items-center gap-1"><Plus size={14} /> Wystaw kolejne</button>
             )}
-            <button type="button" onClick={onClose} className="px-3 py-2 rounded-lg border text-sm">Wróć do wizyty</button>
+            <button type="button" onClick={onClose} className="px-3 py-2 rounded-lg border text-sm">{visitId ? "Wróć do wizyty" : "Zamknij"}</button>
           </div>
         </div>
         <div className="lg:col-span-7 bg-slate-200/70 rounded-2xl border border-slate-300 overflow-hidden min-h-[320px] lg:min-h-0">

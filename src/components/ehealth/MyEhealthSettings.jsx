@@ -146,8 +146,10 @@ export default function MyEhealthSettings({ embedded = false, onOpenData, only =
   const certText = !cert ? "brak" : cert.state === "expired" ? "wygasł" : cert.state === "expiring" ? "wygasa" : p.zus.stored ? "wgrany" : "sprawdzony";
   const paTone = !p.pa.allowed ? "grey" : p.pa.filled ? "green" : "yellow";
   const paText = !p.pa.allowed ? "wyłączone" : p.pa.filled ? "włączone" : "uzupełnij";
-  const ewusTone = !p.ewus.enabled ? "grey" : p.ewus.configured || !p.ewus.perDoctor ? "green" : "red";
-  const ewusText = !p.ewus.enabled ? "wyłączone" : p.ewus.configured || !p.ewus.perDoctor ? "działa" : "brak";
+  // "działa" only after NFZ accepted a login with the saved data.
+  const ewusLogin = p.ewus.perDoctor ? p.ewus.lastLogin?.ok : undefined;
+  const ewusTone = !p.ewus.enabled ? "grey" : !p.ewus.perDoctor || ewusLogin === true ? "green" : ewusLogin === false || !p.ewus.configured ? "red" : "yellow";
+  const ewusText = !p.ewus.enabled ? "wyłączone" : !p.ewus.perDoctor || ewusLogin === true ? "działa" : ewusLogin === false ? "błąd logowania" : p.ewus.configured ? "niesprawdzone" : "brak";
 
   const tabs = [
     { id: "ready", label: "Gotowość", badge: <Badge tone={todo ? "yellow" : "green"}>{todo ? `${todo} do zrobienia` : "gotowe"}</Badge> },

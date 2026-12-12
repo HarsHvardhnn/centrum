@@ -35,7 +35,7 @@ function LicenseDialog({ state, onClose, onSent }) {
           <button type="button" onClick={onClose} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Zamknij</button>
           {state.canRequest && (
             <button type="button" onClick={ask} disabled={sending} className="rounded-xl bg-[#0D5C46] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
-              {sending ? "Wysyłam…" : "Poproś o zgodę"}
+              {sending ? "Wysyłam…" : state.rejected ? "Poproś ponownie" : "Poproś o zgodę"}
             </button>
           )}
         </div>
