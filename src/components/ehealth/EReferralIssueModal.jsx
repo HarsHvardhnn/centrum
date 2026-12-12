@@ -432,7 +432,7 @@ const EReferralIssueModal = ({
                 {result.payload?.cancelledByName ? ` · ${result.payload.cancelledByName}` : ""}{result.payload?.cancellationReason ? ` · powód: ${result.payload.cancellationReason}` : ""}
               </p>
               <button type="button" onClick={() => setHistoryOpen(true)} className="mt-3 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700">Historia e-skierowań</button>
-              {result.id && <div className="mt-3"><PatientSms documentId={result.id} refreshKey={result.status} cancelNotice emptyLabel="Informacja o anulowaniu: niewysłana" className="mx-auto inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700" /></div>}
+              {result.id && <div className="mt-3"><PatientSms documentId={result.id} refreshKey={result.status} cancelNotice emptyLabel="Informacja o anulowaniu: nie wysyłano" className="mx-auto inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700" /></div>}
             </>
           )}
           {!accepted && result.status !== "cancelled" && <p className="text-sm text-amber-900">{result.error?.message || "Kod dostępu pojawi się dopiero po przyjęciu dokumentu przez P1."}</p>}

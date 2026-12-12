@@ -883,6 +883,7 @@ export default function EPrescriptionIssueModal({
   const [details, setDetails] = useState(() => normalizePatient(patient));
   const [ewus, setEwus] = useState(null);
   const [paAllowed, setPaAllowed] = useState(null);
+  const [paSelf, setPaSelf] = useState(null);
   const [formToChange, setFormToChange] = useState("");
 
   // "Pro auctore" and "pro familiae" exist only for doctors the administrator allowed.
@@ -890,7 +891,11 @@ export default function EPrescriptionIssueModal({
     if (!open) return undefined;
     let cancelled = false;
     ehealthAdminHelper.getMyProfile()
-      .then((res) => !cancelled && setPaAllowed(Boolean(res?.data?.pa?.allowed)))
+      .then((res) => {
+        if (cancelled) return;
+        setPaSelf(res?.data?.pa || null);
+        setPaAllowed(Boolean(res?.data?.pa?.allowed));
+      })
       .catch(() => !cancelled && setPaAllowed(false));
     return () => { cancelled = true; };
   }, [open]);
@@ -1018,8 +1023,13 @@ export default function EPrescriptionIssueModal({
     if (family && family < filled.length && String(details?.pesel || "") !== visitPesel) {
       blocking.push("Recepty pro familiae wystaw osobno: dane członka rodziny nie mogą trafić na receptę pacjenta.");
     }
+    // Pro auctore carries the doctor's own data: without the PESEL or the address it cannot be signed.
+    if (filled.some((tab) => (tab.kind || header.kind) === "PA")) {
+      if (!paSelf?.pesel) blocking.push("Pro auctore: na Twoim koncie brakuje numeru PESEL – zgłoś to administratorowi.");
+      if (!paSelf?.filled) blocking.push("Pro auctore: uzupełnij adres i telefon w „Moje konto” → Recepty dla siebie i rodziny.");
+    }
     return { ...result, blocking, warnings };
-  }, [header, tabs, details, nurse, nurseOrder, ewus, patient]);
+  }, [header, tabs, details, nurse, nurseOrder, ewus, patient, paSelf]);
   const packages = useMemo(
     () => tabs.flatMap((tab) => buildPackages(tab.items, tab.form).map((pack) => ({ ...pack, title: tab.title }))),
     [tabs],
@@ -1352,7 +1362,7 @@ export default function EPrescriptionIssueModal({
           </div>
         </div>
 
-        <IssueSummaryBar destination="P1" patientName={header.kind === "PA" ? patient?.doctorName : details?.name} pesel={header.kind === "PA" ? "" : details?.pesel} birthDate={header.kind === "PA" ? "" : details?.birthDate} address={header.kind === "PA" ? "dane z Twojego konta" : details?.address || "brak adresu"} doctorName={patient?.doctorName} pwz={patient?.pwz} patientId={patientId} visitId={visitId} issued={issued.length > 0} issuedCellId={issued.find((row) => row.result)?.result.payload?.cellId} onEligibility={setEwus} />
+        <IssueSummaryBar destination="P1" patientName={header.kind === "PA" ? patient?.doctorName : details?.name} pesel={header.kind === "PA" ? paSelf?.pesel || "" : details?.pesel} birthDate={header.kind === "PA" ? "" : details?.birthDate} address={header.kind === "PA" ? "dane z Twojego konta" : details?.address || "brak adresu"} doctorName={patient?.doctorName} pwz={patient?.pwz} patientId={patientId} visitId={visitId} issued={issued.length > 0} issuedCellId={issued.find((row) => row.result)?.result.payload?.cellId} onEligibility={setEwus} />
         {!issued.length && <DraftNotice at={draft.restoredAt} onStartOver={startOver} />}
 
         {issued.length ? (
@@ -1379,7 +1389,9 @@ export default function EPrescriptionIssueModal({
                 <section className="border border-sky-200 bg-sky-50 rounded-xl p-4 space-y-1 text-sky-900">
                   <div className="text-xs font-bold uppercase tracking-wider text-sky-700">Dane pacjenta na dokumencie</div>
                   <p className="text-sm font-bold">{patient?.doctorName || "Wystawiający"}</p>
-                  <p>Recepta pro auctore: PESEL i adres są brane z Twojego konta („Moje ustawienia e-Zdrowie” → Recepty dla siebie i rodziny).</p>
+                  <p>PESEL: <b>{paSelf?.pesel || "brak"}</b></p>
+                  <p>Adres: <b>{paSelf?.filled ? `${paSelf.address.street} ${paSelf.address.house}${paSelf.address.unit ? `/${paSelf.address.unit}` : ""}, ${paSelf.address.zip} ${paSelf.address.city}` : "brak"}</b></p>
+                  <p>Dane z Twojego konta („Moje konto” → Recepty dla siebie i rodziny).</p>
                 </section>
               ) : (
               <IssuePatientCard patient={details} patientId={patientId} onChange={setDetails} onSavedToRecord={onPatientSaved} documentOnly={tabs.some((tab) => tab.kind === "PF")} />
@@ -1450,7 +1462,7 @@ export default function EPrescriptionIssueModal({
                   </select>
                   {paAllowed && (
                     <select value={header.kind} onChange={(e) => setActiveKind(e.target.value)} aria-label="Kontekst recepty" className="p-2 border border-slate-300 rounded-lg text-sm bg-white">
-                      {Object.entries(KIND_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                      {Object.entries(KIND_LABELS).filter(([value]) => patientId || value !== "ZW").map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                     </select>
                   )}
                   {(header.form === "Rpw" || items.some((item) => itemKind(item, header.form) === "Rpw")) && (
@@ -1861,19 +1873,20 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
     } else if (item.dosage === defaultRecipeDosage(before)) {
       patch.dosage = defaultRecipeDosage(form);
     }
-    // The "ad" amount followed the previous package ("ad 100,0 g"): it follows the package of the new form, unless the doctor typed another value.
+    // Amounts written for one kind of form mean nothing in another ("ad 100,0 g" of an ointment on suppositories):
+    // the doctor enters them again. The same kind (ointment / cream) keeps them and only "ad" follows the package.
     if (!(template && template.form !== form)) {
-      const prevLimit = recipePackLimit(item);
       const newLimit = recipePackLimit({ recipePackaging: patch.recipePackaging });
-      if (newLimit) {
-        const shown = (Math.round(newLimit * 10) / 10).toFixed(1).replace(".", ",");
-        patch.ingredients = (patch.ingredients || ingredients).map((row) => {
-          if (!(row.modifier === "ad" || row.modifier === "aa ad")) return row;
-          const typed = asNumber(row.amount);
-          const wasDefault = !String(row.amount || "").trim() || typed === 100 || (prevLimit && typed === prevLimit);
-          return wasDefault ? { ...row, amount: shown } : row;
-        });
-      }
+      const prevLimit = recipePackLimit(item);
+      const shown = newLimit ? newLimit.toFixed(1).replace(".", ",") : "";
+      const otherKind = FORM_KIND(before) !== FORM_KIND(form);
+      patch.ingredients = (patch.ingredients || ingredients).map((row) => {
+        const fills = row.modifier === "ad" || row.modifier === "aa ad";
+        if (otherKind) return { ...row, amount: fills ? shown : "" };
+        const typed = asNumber(row.amount);
+        return fills && newLimit && (!String(row.amount || "").trim() || typed === 100 || (prevLimit && typed === prevLimit)) ? { ...row, amount: shown } : row;
+      });
+      if (otherKind) toast.warning("Zmieniono postać – wpisz ilości składników od nowa.");
     }
     onChange(patch);
   };
@@ -2004,7 +2017,7 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
                 })}
               </div>
             </div>
-            <input value={item.dosage || ""} onChange={(e) => onChange({ dosage: e.target.value })} placeholder="np. Smarować chorobowo zmienione miejsca na skórze 2 x dziennie przez 14 dni" className={`w-full p-2 border rounded-lg font-medium ${String(item.dosage || "").trim().length < 3 ? "border-red-500 bg-red-50/40" : "border-slate-300"}`} />
+            <input value={item.dosage || ""} onChange={(e) => onChange({ dosage: e.target.value })} placeholder={`np. ${defaultRecipeDosage(item.recipeForm || "")}`} className={`w-full p-2 border rounded-lg font-medium ${String(item.dosage || "").trim().length < 3 ? "border-red-500 bg-red-50/40" : "border-slate-300"}`} />
             <button type="button" onClick={() => setOptionsOpen((open) => !open)} className="inline-flex items-center gap-1 font-semibold text-slate-600">
               {optionsOpen ? <ChevronUp size={14} /> : <Plus size={14} />}
               {optionsOpen ? "Ukryj opcje dodatkowe" : "Opcje dodatkowe (M.f. / rodzaj opakowania / uwaga dla farmaceuty)"}
@@ -2195,7 +2208,7 @@ function DrugCard({ item, index, form, diagnoses = [], entitlement = "", onChang
           <select value={item.payment} onChange={(e) => onChange({ payment: e.target.value })} className="mt-1 w-full p-2 border rounded-lg font-medium">
             {payments.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
-          {levels?.length === 1 && <span className="mt-1 block text-[11px] font-normal text-slate-500">"Ten lek nie jest refundowany – dostępna jest tylko odpłatność 100%."}</span>}
+          {levels?.length === 1 && <span className="mt-1 block text-[11px] font-normal text-slate-500">Ten lek nie jest refundowany – dostępna jest tylko odpłatność 100%.</span>}
         </label>
         <IcdPicker
           label={ICD_LABEL}
@@ -2559,7 +2572,7 @@ function IssuedBatch({ rows, patient, onCancelled, onClose, onAnother, onFix }) 
                   )}
                   {cancelled && <p className="text-xs text-rose-700">Ta e-recepta została anulowana i nie można jej zrealizować.{row.result?.payload?.cancellationReason ? ` Powód: ${row.result.payload.cancellationReason}` : ""}</p>}
                   {row.result?.id && (cancelled
-                    ? <span className="mt-1 block" onClick={(e) => e.stopPropagation()}><PatientSms inline cancelNotice emptyLabel="Informacja o anulowaniu: niewysłana" documentId={row.result.id} refreshKey={row.result.status} iconSize={12} className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700" /></span>
+                    ? <span className="mt-1 block" onClick={(e) => e.stopPropagation()}><PatientSms inline cancelNotice emptyLabel="Informacja o anulowaniu: nie wysyłano" documentId={row.result.id} refreshKey={row.result.status} iconSize={12} className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700" /></span>
                     : <PatientSms statusOnly emptyLabel="SMS: niewysłany" documentId={row.result.id} refreshKey={row.result.status} />)}
                 </button>
               );

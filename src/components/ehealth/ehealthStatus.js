@@ -17,7 +17,7 @@ export const STATUS_LABELS = {
 const SERVICE_STATUS_LABELS = {
   // The visit card and Historia e-Zdrowie say the same about a prescription.
   prescription: { submitted: "Wystawiona w P1", issued: "Wystawiona w P1", cancelled: "Anulowana w P1" },
-  referral: { submitted: "Wystawione", failed: "Nieudane – nie wysłano" },
+  referral: { submitted: "Wystawione w P1", issued: "Wystawione w P1", cancelled: "Anulowane w P1", failed: "Nieudane – nie wysłano" },
   ezla: { submitted: "Wysłane do ZUS", issued: "Wysłane do ZUS", failed: "Nieudane – nie wysłano", draft: "Sprawdzone (nie wysłane do ZUS)" },
 };
 

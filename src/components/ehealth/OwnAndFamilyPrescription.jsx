@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
 import { useUser } from "../../context/userContext";
+import ehealthAdminHelper from "../../helpers/ehealthAdminHelper";
 import EPrescriptionIssueModal from "./EPrescriptionIssueModal";
 
 /**
@@ -10,6 +11,10 @@ import EPrescriptionIssueModal from "./EPrescriptionIssueModal";
 export default function OwnAndFamilyPrescription() {
   const { user } = useUser();
   const [kind, setKind] = useState("");
+  const [allowed, setAllowed] = useState(null);
+  useEffect(() => {
+    ehealthAdminHelper.getMyProfile().then((res) => setAllowed(Boolean(res?.data?.pa?.allowed))).catch(() => setAllowed(false));
+  }, []);
   const doctorName = typeof user?.name === "string" ? user.name : `${user?.name?.first || ""} ${user?.name?.last || ""}`.trim();
 
   const choices = [
@@ -21,7 +26,8 @@ export default function OwnAndFamilyPrescription() {
     <div className="p-6 max-w-3xl">
       <h1 className="text-xl font-bold text-slate-900">Recepta dla siebie i rodziny</h1>
       <p className="mt-1 text-sm text-slate-600">Wystawiasz receptę bez wizyty pacjenta. Dokument nie jest powiązany z żadną wizytą.</p>
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+      {allowed === false && <p role="alert" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Recepty dla siebie i rodziny są wyłączone dla Twojego konta. Włącza je administrator.</p>}
+      <div className={`mt-5 grid gap-3 sm:grid-cols-2 ${allowed ? "" : "pointer-events-none opacity-50"}`}>
         {choices.map((choice) => (
           <button
             key={choice.value}

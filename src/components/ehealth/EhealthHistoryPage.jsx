@@ -33,8 +33,6 @@ function needsEmployerPrint(row) {
 
 const btn = "block w-full rounded border border-gray-300 px-2 py-1 text-center text-xs text-gray-800 hover:bg-gray-50 disabled:opacity-50";
 /** A fixed place in the button row (empty when the button does not apply). */
-const Slot = ({ children, wide }) => <div className={wide ? "min-w-[96px] shrink-0" : "w-[96px] shrink-0"}>{children}</div>;
-
 const EMPTY_FILTERS = {
   patient: "", service: "", status: "", visitFrom: "", visitTo: "", visitType: "", visitCategory: "", visitDoctorId: "",
   from: "", to: "", drug: "", icd10: "", pin: "", documentNumber: "", text: "", mine: false,
@@ -460,7 +458,7 @@ const EhealthHistoryPage = () => {
                       ) : null}
                     </td>
                     <td className="p-3">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${statusClass(row.status)}`}>
+                      <span className={`inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium ${statusClass(row.status)}`}>
                         {statusLabel(row)}
                       </span>
                     </td>
@@ -484,22 +482,21 @@ const EhealthHistoryPage = () => {
                       {row.status !== "draft" && row.error?.message ? <><span className="text-red-700">{row.error.message}</span><EventNumber value={row.error.eventId} /></> : <span className="text-slate-400">—</span>}
                     </td>
                     <td className="p-3">
-                      {/* one fixed row: every button has its own place, so the rows line up */}
+                      {/* the buttons wrap in one block; the SMS button and its status have their own line underneath */}
+                      <div className="w-[300px] space-y-1.5">
                       <div className="flex flex-wrap items-start gap-1 text-xs">
-                        <Slot>{canPrint(row) && <button type="button" className={btn} onClick={() => setPreviewDoc(row)}>Podgląd PDF</button>}</Slot>
-                        <Slot>{canPrint(row) && row.status !== "cancelled" && <button type="button" disabled={busy} className={btn} onClick={() => run(row.id, () => ehealthHelper.printDocument(row.service, row.id))}>Drukuj</button>}</Slot>
-                        <Slot wide>{["prescription", "referral"].includes(row.service) && (row.ownedByMe || isAdmin || isReception) && (
-                          <PatientSms documentId={row.id} refreshKey={row.status} cancelNotice={row.status === "cancelled"} iconSize={12} className={`inline-flex items-center gap-1 ${btn}`} />
-                        )}</Slot>
-                        <Slot>{(row.ownedByMe || isAdmin) && row.service !== "eligibility" && !["cancelled", "failed", "draft"].includes(row.status) && (
+                        {canPrint(row) && <button type="button" className={btn} onClick={() => setPreviewDoc(row)}>Podgląd PDF</button>}
+                        {canPrint(row) && row.status !== "cancelled" && <button type="button" disabled={busy} className={btn} onClick={() => run(row.id, () => ehealthHelper.printDocument(row.service, row.id))}>Drukuj</button>}
+                        
+                        {(row.ownedByMe || isAdmin) && row.service !== "eligibility" && !["cancelled", "failed", "draft"].includes(row.status) && (
                           <button type="button" title="Udostępnij dokument personelowi przychodni" className={btn} onClick={() => setAccessDoc(row)}>
                             Udostępnij{row.sharedWith?.length ? ` (${row.sharedWith.length})` : ""}
                           </button>
-                        )}</Slot>
-                        <Slot>{user?.role === "doctor" && row.ownedByMe && row.service !== "eligibility" && !row.printOnly && row.visitId && row.patientId && (
+                        )}
+                        {user?.role === "doctor" && row.ownedByMe && row.service !== "eligibility" && !row.printOnly && row.visitId && row.patientId && (
                           <button type="button" className={btn} onClick={() => openCopy(row)}>Powiel</button>
-                        )}</Slot>
-                        <Slot>{canRetry(row) && (
+                        )}
+                        {canRetry(row) && (
                           <button
                             type="button"
                             disabled={busy}
@@ -518,12 +515,12 @@ const EhealthHistoryPage = () => {
                           >
                             Ponów
                           </button>
-                        )}</Slot>
-                        <Slot>{canCancel(row) && <button type="button" disabled={busy} className={`${btn} border-red-300 text-red-700`} onClick={() => openCancel(row)}>Anuluj</button>}</Slot>
-                        <Slot>{isAdmin && !row.printOnly && (
+                        )}
+                        {canCancel(row) && <button type="button" disabled={busy} className={`${btn} border-red-300 text-red-700`} onClick={() => openCancel(row)}>Anuluj</button>}
+                        {isAdmin && !row.printOnly && (
                           <button type="button" className={btn} onClick={() => { ehealthHelper.logDocumentAction(row.id, "details"); setDetailsDoc(row); }}>Szczegóły techniczne</button>
-                        )}</Slot>
-                        <Slot>{row.visitId && !row.printOnly && !row.viewOnly && (
+                        )}
+                        {row.visitId && !row.printOnly && !row.viewOnly && (
                           <Link
                             onClick={() => ehealthHelper.logDocumentAction(row.id, "open_visit")}
                             className={`${btn} inline-block`}
@@ -531,7 +528,11 @@ const EhealthHistoryPage = () => {
                           >
                             Do wizyty
                           </Link>
-                        )}</Slot>
+                        )}
+                      </div>
+                        {["prescription", "referral"].includes(row.service) && (row.ownedByMe || isAdmin || isReception) && (
+                          <PatientSms documentId={row.id} refreshKey={row.status} cancelNotice={row.status === "cancelled"} iconSize={12} className={`inline-flex items-center gap-1 ${btn}`} />
+                        )}
                       </div>
                     </td>
                   </tr>

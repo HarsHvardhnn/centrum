@@ -82,7 +82,7 @@ export default function CancelDocumentDialog({ document: doc, patientName, onClo
             Anulowano {formatDateTime(p.cancelledAt || done.updatedAt)}{p.cancelledByName ? ` · ${p.cancelledByName}` : ""}
             {p.cancellationReason ? ` · powód: ${[p.cancellationCode, p.cancellationReason].filter(Boolean).join(" – ")}` : ""}
           </p>
-          {(kind === "prescription" || kind === "referral") && done.id && <PatientSms documentId={done.id} refreshKey="cancelled" cancelNotice emptyLabel="Informacja o anulowaniu: niewysłana" className="mx-auto inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700" />}
+          {(kind === "prescription" || kind === "referral") && done.id && <PatientSms documentId={done.id} refreshKey="cancelled" cancelNotice emptyLabel="Informacja o anulowaniu: nie wysyłano" className="mx-auto inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700" />}
           <button type="button" onClick={() => { setDone(null); onClose?.(); }} className="rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-bold text-white">Zamknij</button>
         </div>
       </div>

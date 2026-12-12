@@ -192,6 +192,15 @@ const AppSidebar = ({ isOpen = true, toggleSidebar, isDarkMode, toggleTheme }) =
             isActive={currentPath === "/pacjenci"}
             collapsed={collapsed}
           />
+          {user?.role === "doctor" && (
+            <NavItem
+              icon={<FileEdit size={ICON_SIZE} strokeWidth={2} />}
+              label="Recepta dla siebie / rodziny"
+              to="/lekarz/recepta-dla-siebie"
+              isActive={currentPath === "/lekarz/recepta-dla-siebie"}
+              collapsed={collapsed}
+            />
+          )}
         </SidebarSection>
 
         {/* HISTORIA */}
