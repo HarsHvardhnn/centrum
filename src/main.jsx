@@ -1,3 +1,4 @@
+import InvoiceDialogHost from "./components/Billing/InvoiceDialog";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { RouterProvider } from "react-router-dom";
@@ -29,6 +30,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                   <SpecializationProvider>
                     <RouterProvider router={routes} />
                     <Toaster richColors position="top-right" />
+                    <InvoiceDialogHost />
                   </SpecializationProvider>
                 </GoogleOAuthProvider>
               </ServicesProvider>

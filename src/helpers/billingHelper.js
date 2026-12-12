@@ -14,6 +14,12 @@ export function invoiceGeneratedFromReceiptNote(bill) {
   return `Numer faktury ${invoiceNo} został wygenerowany z numeru paragonu ${receiptNo}.`;
 }
 
+export const OPEN_INVOICE_EVENT = "cm7-open-invoice";
+
+/** "Wysłano e-mailem [date, time] na [address]" */
+export const sentByEmailText = (sent) =>
+  `Wysłano e-mailem ${new Date(sent.at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })} na ${sent.to}`;
+
 /**
  * Billing helper functions for API interactions
  */
@@ -191,14 +197,36 @@ const billingHelper = {
   },
 
   /**
-   * Open invoice PDF in new tab (always via API so current layout is used).
+   * Show the invoice in the app's own window (InvoiceDialogHost), never a new tab.
    */
-  openInvoicePdf: async (billId) => {
+  openInvoicePdf: async (billId, { email = false } = {}) => {
     if (!billId) return;
-    const blob = await billingHelper.fetchInvoicePdfBlob(billId);
-    const objectUrl = URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
-    window.open(objectUrl, "_blank", "noopener,noreferrer");
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    window.dispatchEvent(new CustomEvent(OPEN_INVOICE_EVENT, { detail: { billId, email: email === true } }));
+  },
+
+  getInvoiceInfo: async (billId) => {
+    const response = await apiCaller("GET", `/patient-bills/${billId}/invoice/info`);
+    return response.data.data;
+  },
+
+  getInvoiceBuyer: async (patientId) => {
+    const response = await apiCaller("GET", `/patient-bills/invoice-buyer/${patientId}`);
+    return response.data.data;
+  },
+
+  createInvoiceOutsideVisit: async (payload) => {
+    const response = await apiCaller("POST", "/patient-bills/invoice-outside-visit", payload);
+    return response.data;
+  },
+
+  editInvoice: async (billId, payload) => {
+    const response = await apiCaller("PUT", `/patient-bills/${billId}/invoice`, payload);
+    return response.data;
+  },
+
+  sendInvoiceEmail: async (billId, email) => {
+    const response = await apiCaller("POST", `/patient-bills/${billId}/invoice/send-email`, { email });
+    return response.data;
   },
 
   /**

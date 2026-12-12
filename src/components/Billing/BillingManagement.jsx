@@ -1,28 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { useNavigate, useLocation } from "react-router-dom";
-import {
-  Search,
-  Filter,
-  Calendar,
-  Download,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ArrowUpDown,
-  DollarSign,
-  FileText,
-  Archive,
-  Printer,
-  Eye,
-  Edit,
-  X,
-  Plus,
-  Minus,
-  Save,
-  Loader,
-  Trash2
-} from "lucide-react";
+import { Search, Filter, Calendar, Download, ChevronDown, ChevronLeft, ChevronRight, ArrowUpDown, DollarSign, FileText, Archive, Printer, Eye, Edit, X, Plus, Minus, Save, Loader, Trash2, Mail } from "lucide-react";
 import billingHelper, {
   invoiceGeneratedFromReceiptNote,
 } from "../../helpers/billingHelper";
@@ -35,6 +14,8 @@ import { useServices } from "../../context/serviceContext";
 import BulkDeleteByIdsDialog from "../admin/BulkDeleteByIdsDialog";
 import PermanentDeleteDialog from "../admin/PermanentDeleteDialog";
 import PatientSettlementModal from "./PatientSettlementModal";
+import { NewInvoiceDialog } from "./InvoiceDialog";
+import { sentByEmailText } from "../../helpers/billingHelper";
 import GenerateBillModal from "./GenerateBillModal";
 import userServiceHelper, {
   mapDoctorServicesResponseToCatalog,
@@ -81,6 +62,7 @@ const LoaderOverlay = () => (
 );
 
 const BillingManagement = () => {
+  const [showNewInvoice, setShowNewInvoice] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useUser();
@@ -1413,6 +1395,15 @@ const BillingManagement = () => {
                 </button>
               </>
               )}
+              {user?.role === "admin" && (
+                <button
+                  type="button"
+                  onClick={() => setShowNewInvoice(true)}
+                  className="flex items-center gap-2 px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 text-sm font-medium"
+                >
+                  <FileText size={16} /> Wystaw fakturę
+                </button>
+              )}
               <button
                 onClick={() => setShowFilters(!showFilters)}
                 className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg"
@@ -1628,9 +1619,11 @@ const BillingManagement = () => {
                         <button
                           type="button"
                           onClick={() =>
-                            isBillingStaff
-                              ? handleEditBill(bill._id)
-                              : handleViewBillDetails(bill._id)
+                            bill.outsideVisit
+                              ? billingHelper.openInvoicePdf(bill._id)
+                              : isBillingStaff
+                                ? handleEditBill(bill._id)
+                                : handleViewBillDetails(bill._id)
                           }
                           className="text-left text-teal-700 hover:text-teal-900 hover:underline"
                           title={
@@ -1647,6 +1640,9 @@ const BillingManagement = () => {
                         {bill.documentType === "invoice" && (
                           <div className="text-xs text-gray-400 font-normal">Faktura</div>
                         )}
+                        {bill.invoiceEmails?.length > 0 && (
+                          <div className="text-xs text-emerald-700 font-normal max-w-[16rem] whitespace-normal">{sentByEmailText(bill.invoiceEmails[bill.invoiceEmails.length - 1])}</div>
+                        )}
                         {fromReceiptNote && (
                           <div className="text-xs text-teal-700 font-normal mt-1 max-w-[16rem] whitespace-normal leading-snug">
                             {fromReceiptNote}
@@ -1658,11 +1654,11 @@ const BillingManagement = () => {
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center">
                           <div className="h-8 w-8 rounded-full bg-gray-200 flex items-center justify-center">
-                            {bill.patient?.name?.first?.charAt(0) || "P"}
+                            {bill.patient?.name?.first?.charAt(0) || bill.invoiceSnapshot?.buyer?.name?.charAt(0) || "P"}
                           </div>
                           <div className="ml-3">
                             <div className="text-sm font-medium text-gray-900">
-                              {bill.patient?.name?.first} {bill.patient?.name?.last}
+                              {bill.outsideVisit ? bill.invoiceSnapshot?.buyer?.name : `${bill.patient?.name?.first || ""} ${bill.patient?.name?.last || ""}`}
                             </div>
                             <div className="text-xs text-gray-500">
                               {bill.patient?.patientId}
@@ -1696,14 +1692,22 @@ const BillingManagement = () => {
                       {!isDoctorViewOnly && (
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <div className="flex justify-end gap-2">
-                          <button
-                            onClick={() => handleViewBillDetails(bill._id)}
-                            className="text-indigo-600 hover:text-indigo-900"
-                            title="Zobacz szczegóły"
-                          >
-                            <Eye size={18} />
-                          </button>
-                          {isBillingStaff && (
+                          {isBillingStaff && bill.documentType === "invoice" && bill.invoiceSnapshot?.number && bill.invoiceSnapshot.status !== "draft" && (
+                            <>
+                              <button onClick={() => billingHelper.openInvoicePdf(bill._id)} className="text-teal-700 hover:text-teal-900" title="Podgląd faktury"><FileText size={18} /></button>
+                              <button onClick={() => billingHelper.openInvoicePdf(bill._id, { email: true })} className="text-teal-700 hover:text-teal-900" title="Wyślij e-mailem"><Mail size={18} /></button>
+                            </>
+                          )}
+                          {!bill.outsideVisit && (
+                            <button
+                              onClick={() => handleViewBillDetails(bill._id)}
+                              className="text-indigo-600 hover:text-indigo-900"
+                              title="Zobacz szczegóły"
+                            >
+                              <Eye size={18} />
+                            </button>
+                          )}
+                          {isBillingStaff && !bill.outsideVisit && (
                               <button
                                 onClick={() => handleEditBill(bill._id)}
                                 className="text-blue-600 hover:text-blue-900"
@@ -1712,7 +1716,7 @@ const BillingManagement = () => {
                                 <Edit size={18} />
                               </button>
                           )}
-                          {isBillingStaff && bill.paymentStatus !== "paid" && (
+                          {isBillingStaff && !bill.outsideVisit && bill.paymentStatus !== "paid" && (
                               <button
                                 onClick={() => handleEditBill(bill._id)}
                                 className="text-green-600 hover:text-green-900"
@@ -1787,6 +1791,7 @@ const BillingManagement = () => {
       </div>
 
       {/* Patient Settlement modal (reception/admin only) */}
+      {showNewInvoice && <NewInvoiceDialog onClose={(billId) => { setShowNewInvoice(false); if (billId) billingHelper.openInvoicePdf(billId); }} />}
       {isEditModalOpen && isBillingStaff && (
         <PatientSettlementModal
           isOpen={isEditModalOpen}

@@ -693,7 +693,7 @@ const PatientSettlementModal = ({ isOpen, onClose, billId, onUpdate }) => {
   };
 
   const openPdf = async () => {
-    if (!issuedPdfUrl || !billId) return;
+    if (!billId) return;
     try {
       await billingHelper.openInvoicePdf(billId, issuedPdfUrl);
     } catch (e) {
@@ -1103,7 +1103,7 @@ const PatientSettlementModal = ({ isOpen, onClose, billId, onUpdate }) => {
             <section className="border border-teal-200 bg-teal-50/40 rounded-lg p-4 space-y-4">
               <h4 className="font-medium text-teal-900">Faktura — dane dokumentu</h4>
               <p className="text-xs text-gray-600">
-                Dane faktury są niezależne od karty pacjenta / wizyty. Po wystawieniu edycja jest zablokowana.
+                Dane faktury są niezależne od karty pacjenta / wizyty. Po wystawieniu fakturę może poprawić administrator („Podgląd faktury” → „Edytuj”).
               </p>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -1380,11 +1380,10 @@ const PatientSettlementModal = ({ isOpen, onClose, billId, onUpdate }) => {
                   <button
                     type="button"
                     onClick={openPdf}
-                    disabled={!issuedPdfUrl}
                     className="inline-flex items-center gap-2 px-3 py-2 bg-white border rounded-md text-sm hover:bg-gray-50 disabled:opacity-50"
                   >
                     <Eye size={16} />
-                    Podgląd PDF
+                    Podgląd faktury
                   </button>
                   <button
                     type="button"

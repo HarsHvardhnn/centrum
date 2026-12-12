@@ -288,7 +288,7 @@ const BillDetails = () => {
                     </span>
                   </span>
                 </div>
-                {!isDoctorViewOnly && (billData.invoiceUrl || billData.invoiceSnapshot?.pdfUrl) && (
+                {!isDoctorViewOnly && billData.documentType === "invoice" && billData.invoiceSnapshot?.number && billData.invoiceSnapshot.status !== "draft" && (
                   <div className="mt-3 flex gap-2">
                     <button
                       type="button"
@@ -302,7 +302,7 @@ const BillDetails = () => {
                       className="inline-flex items-center px-3 py-1.5 text-sm border rounded-md hover:bg-gray-50"
                     >
                       <FileText size={14} className="mr-1" />
-                      Podgląd PDF
+                      Podgląd faktury
                     </button>
                   </div>
                 )}
