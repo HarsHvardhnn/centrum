@@ -270,8 +270,7 @@ const EhealthIntegrationsPage = () => {
     const toProduction = !confirmedEnv && targetEnvironment === "production" && savedMode.current.environment !== "production";
     const toLive = liveSendEnabled && !savedMode.current.live;
     if (toProduction || toLive) {
-      const typed = window.prompt(`${toProduction ? "Przełączasz połączenie na PRODUKCJĘ. " : ""}${toLive ? "Włączasz wystawianie NA ŻYWO (dokumenty trafią do pacjentów i do P1). " : ""}Zmiana zostanie zapisana w dzienniku zmian (kto i kiedy). Wpisz PRODUKCJA, aby potwierdzić:`);
-      if (String(typed || "").trim().toUpperCase() !== "PRODUKCJA") {
+      if (!(await appConfirm(`${toProduction ? "Przełączasz połączenie na PRODUKCJĘ. " : ""}${toLive ? "Włączasz wystawianie NA ŻYWO (dokumenty trafią do pacjentów i do P1). " : ""}Zmiana zostanie zapisana w dzienniku zmian (kto i kiedy). Wpisz PRODUKCJA, aby potwierdzić.`, { title: "Potwierdź zmianę", typeToConfirm: "PRODUKCJA" }))) {
         toast.error("Zmiana nie została zapisana – brak potwierdzenia.");
         return;
       }
