@@ -108,6 +108,7 @@ const DoctorDashboard = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
             <PatientsList
+              selectedDate={selectedDate}
               setAppointmentId={setAppointmentId}
               patientsData={patients}
               isLoading={isLoading}

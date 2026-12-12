@@ -1,3 +1,4 @@
+import { todayWarsaw } from "../../../utils/dateUtils";
 import React, { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "../../../context/userContext";
@@ -33,7 +34,12 @@ const PatientsList = ({
   onCheckIn,
   onReschedule,
   onPermanentDelete,
+  selectedDate,
 }) => {
+  // The counter says "dzisiaj" only when the chosen day is today in Poland.
+  const shownDay = selectedDate ? new Date(selectedDate) : new Date();
+  const dayKey = `${shownDay.getFullYear()}-${String(shownDay.getMonth() + 1).padStart(2, "0")}-${String(shownDay.getDate()).padStart(2, "0")}`;
+  const dayWords = dayKey === todayWarsaw() ? "dzisiaj" : `w dniu ${shownDay.toLocaleDateString("pl-PL")}`;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useUser();
@@ -206,7 +212,7 @@ const PatientsList = ({
             className="inline-flex items-center justify-center min-w-[2.25rem] h-9 rounded-full text-sm font-medium bg-teal-100 text-teal-800 px-3"
             style={{ backgroundColor: "var(--counter-bg, #ccfbf1)", color: "var(--counter-text, #0f766e)" }}
           >
-            {displayTotal} {displayTotal === 1 ? "wizyta dzisiaj" : "wizyt dzisiaj"}
+            {displayTotal} {displayTotal === 1 ? "wizyta" : "wizyt"} {dayWords}
           </span>
         </div>
       </div>
