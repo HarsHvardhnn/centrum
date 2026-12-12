@@ -1,3 +1,4 @@
+import InvoiceDialogHost from "./components/Billing/InvoiceDialog";
 import { LicenseBlockedHost } from "./components/ehealth/LicenseBlock";
 import React from "react";
 import ReactDOM from "react-dom/client";
@@ -37,6 +38,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                     <Toaster richColors position="top-right" />
                     <SigningPromptHost />
                     <LicenseBlockedHost />
+                    <InvoiceDialogHost />
                     <EhealthPreviewHost />
                   </SpecializationProvider>
                 </GoogleOAuthProvider>
