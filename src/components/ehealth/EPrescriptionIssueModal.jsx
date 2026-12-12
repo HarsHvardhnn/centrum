@@ -875,6 +875,7 @@ export default function EPrescriptionIssueModal({
   const [query, setQuery] = useState("");
   const [catalog, setCatalog] = useState([]);
   const [catalogTotal, setCatalogTotal] = useState(0);
+  const [catalogMore, setCatalogMore] = useState(false);
   const [historyDrugs, setHistoryDrugs] = useState([]);
   const [searching, setSearching] = useState(false);
   const [signOpen, setSignOpen] = useState(false);
@@ -947,6 +948,7 @@ export default function EPrescriptionIssueModal({
         if (!cancelled) {
           setCatalog(res?.data || []);
           setCatalogTotal(res?.total || 0);
+          setCatalogMore(Boolean(res?.more));
         }
       } catch (err) {
         if (!cancelled) {
@@ -1527,11 +1529,11 @@ export default function EPrescriptionIssueModal({
                   {!searching && query.trim().length >= 2 && catalog.length === 0 && (
                     <p className="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3">Brak leków w bazie dla „{query.trim()}”.</p>
                   )}
+                  {!searching && catalog.length > 0 && (catalogMore || catalogTotal > catalog.length) && (
+                    <p role="status" className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2">Pokazano {catalog.length} z {catalogMore ? "co najmniej " : ""}{catalogTotal} – zawęź wyszukiwanie.</p>
+                  )}
                   <DrugList key={`history-${query}`} title="Z historii wizyt" form={header.form} drugs={(query.trim() ? historyDrugs.filter((drug) => drugMatches(drug, query)) : []).filter((drug) => header.form !== "Rpw" || catalogClass(drug) === "Rpw")} onAdd={addDrug} />
                   <DrugList key={`base-${query}`} title="Baza leków" form={header.form} drugs={catalog.filter((drug) => header.form !== "Rpw" || catalogClass(drug) === "Rpw")} onAdd={addDrug} />
-                  {!searching && catalog.length > 0 && catalogTotal > catalog.length && (
-                    <p role="status" className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2">Pokazano {catalog.length} z {catalogTotal} – zawęź wyszukiwanie.</p>
-                  )}
                 </>
               )}
               {header.form !== "recipe" && items.map((item, index) => (
