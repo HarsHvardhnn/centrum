@@ -906,6 +906,14 @@ export default function EPrescriptionIssueModal({
     setTabs((prev) => prev.map((tab) => ({ ...tab, kind: "ZW" })));
   }, [paAllowed, tabs, header.kind]);
 
+  // Opened from the menu (no patient): the prescription is always "pro auctore" or "pro familiae", also after
+  // "Wyczyść formularz" or "Nowa recepta".
+  useEffect(() => {
+    if (patientId || !paAllowed || !initialPayload?.kind) return;
+    if (header.kind === "ZW") setHeader((prev) => ({ ...prev, kind: initialPayload.kind }));
+    if (tabs.some((tab) => (tab.kind || "ZW") === "ZW")) setTabs((prev) => prev.map((tab) => ((tab.kind || "ZW") === "ZW" ? { ...tab, kind: initialPayload.kind } : tab)));
+  }, [patientId, paAllowed, initialPayload, header.kind, tabs]);
+
   useEffect(() => {
     if (!open) return;
     setDetails(normalizePatient(patient));
