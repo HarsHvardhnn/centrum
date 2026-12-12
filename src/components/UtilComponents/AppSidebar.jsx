@@ -55,7 +55,7 @@ const NavItem = ({ icon, label, to, isActive, onClick, isExternal, externalHref,
   ) : (
     <>
       <span className="mr-3">{iconEl}</span>
-      <span className="truncate">{label}</span>
+      <span className={String(label).length > 24 ? "leading-tight" : "truncate"}>{label}</span>
     </>
   );
 

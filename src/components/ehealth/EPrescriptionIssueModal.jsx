@@ -801,7 +801,7 @@ function review(header, items, patient) {
 
 function reviewTabs(header, tabs, patient) {
   const filled = tabs.filter((tab) => tab.items.length);
-  if (!filled.length) return review({ ...header, form: tabs[0]?.form || header.form }, [], patient);
+  if (!filled.length) return review({ ...header, form: tabs[0]?.form || header.form }, [], header.kind === "PA" ? null : patient);
   const blocking = [];
   const passed = [];
   const warnings = [];
