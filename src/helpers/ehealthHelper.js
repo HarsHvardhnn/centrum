@@ -135,6 +135,14 @@ const ehealthHelper = {
     return apiCaller("DELETE", `/api/ehealth/drafts/${service}/${visitId}`, null).then(unwrap);
   },
 
+  getMyLicenses(service) {
+    return apiCaller("GET", `/api/ehealth/me/license${service ? `?service=${service}` : ""}`, null).then(unwrap);
+  },
+
+  requestLicense(service) {
+    return apiCaller("POST", "/api/ehealth/me/license/request", { service }).then(unwrap);
+  },
+
   nurseProfile() {
     return apiCaller("GET", "/api/ehealth/nurse/profile", null).then(unwrap);
   },

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import ehealthHelper, { unwrapEhealthError } from "../../helpers/ehealthHelper";
 import useEhealthAccess, { NO_ACCESS_HINT } from "../../hooks/useEhealthAccess";
 import { useUser } from "../../context/userContext";
+import { LicenseGate } from "./LicenseBlock";
 import EPrescriptionIssueModal from "./EPrescriptionIssueModal";
 import EReferralIssueModal from "./EReferralIssueModal";
 import EZlaIssueModal from "./EZlaIssueModal";
@@ -114,6 +115,7 @@ const EhealthDocumentPanel = ({
 
   if (service === "prescription") {
     return (
+      <LicenseGate service={service} onClose={handleClose}>
       <EPrescriptionIssueModal
         open
         onClose={handleClose}
@@ -125,11 +127,13 @@ const EhealthDocumentPanel = ({
         onDocumentsChanged={notifyChanged}
         onPatientSaved={onPatientSaved}
       />
+      </LicenseGate>
     );
   }
 
   if (service === "referral") {
     return (
+      <LicenseGate service={service} onClose={handleClose}>
       <EReferralIssueModal
         open
         onClose={handleClose}
@@ -142,11 +146,13 @@ const EhealthDocumentPanel = ({
         onDocumentsChanged={notifyChanged}
         onPatientSaved={onPatientSaved}
       />
+      </LicenseGate>
     );
   }
 
   if (service === "ezla") {
     return (
+      <LicenseGate service={service} onClose={handleClose}>
       <EZlaIssueModal
         onPatientSaved={onPatientSaved}
         open
@@ -159,6 +165,7 @@ const EhealthDocumentPanel = ({
         onDocumentsChanged={notifyChanged}
         onPatientSaved={onPatientSaved}
       />
+      </LicenseGate>
     );
   }
 

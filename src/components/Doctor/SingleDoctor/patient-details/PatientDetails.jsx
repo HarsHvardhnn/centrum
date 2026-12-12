@@ -32,6 +32,7 @@ import EhealthIssueShortcuts from "../../../ehealth/EhealthIssueShortcuts";
 import { takeInterrupted, interruptedMessage } from "../../../ehealth/signingInterrupted";
 import ReferralRealizationCard from "../../../ehealth/ReferralRealizationCard";
 import EhealthDocumentPanel from "../../../ehealth/EhealthDocumentPanel";
+import { LicensePendingNote } from "../../../ehealth/LicenseBlock";
 import { shownGender } from "../../../../utils/patientRules";
 import ehealthHelper from "../../../../helpers/ehealthHelper";
 import { Trash2, Calendar, PlusCircle, Info, X, FileText, Clock, User, Video, Activity, Save } from "lucide-react";
@@ -1888,6 +1889,8 @@ const PatientDetailsPage = () => {
                   onChange={(v) => setConsultationData((prev) => ({ ...prev, notes: v }))}
                   onChooseTemplate={() => setSectionTemplatePickerKey("notes")}
                 />
+
+                <LicensePendingNote />
 
                 <VisitClinicDocuments
                   visitId={currentAppointmentId}

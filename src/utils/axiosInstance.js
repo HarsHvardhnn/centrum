@@ -532,6 +532,9 @@ const apiCaller = async (method, url, data = {}, isFormData = false) => {
     return validateAPIResponse(response);
   } catch (error) {
     console.error("API call error:", error.message);
+    // A refusal for the licence limit opens the dialog with "Poproś o zgodę", wherever it happens.
+    const blockedService = error?.response?.data?.error?.licenseBlocked;
+    if (blockedService) window.dispatchEvent(new CustomEvent("cm7-license-blocked", { detail: blockedService }));
     throw error;
   }
 };

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
 import { useUser } from "../../context/userContext";
 import ehealthAdminHelper from "../../helpers/ehealthAdminHelper";
+import { LicenseGate } from "./LicenseBlock";
 import EPrescriptionIssueModal from "./EPrescriptionIssueModal";
 
 /**
@@ -42,6 +43,7 @@ export default function OwnAndFamilyPrescription() {
         ))}
       </div>
       {kind && (
+        <LicenseGate service="prescription" onClose={() => setKind("")}>
         <EPrescriptionIssueModal
           key={kind}
           open
@@ -52,6 +54,7 @@ export default function OwnAndFamilyPrescription() {
           initialPayload={{ kind }}
           diagnoses={[]}
         />
+        </LicenseGate>
       )}
     </div>
   );
