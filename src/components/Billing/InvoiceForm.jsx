@@ -144,7 +144,7 @@ export default function InvoiceForm({ invoice = null, onSubmit, onCancel }) {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4 p-4">
+    <form onSubmit={submit} className="flex min-h-full flex-col gap-4 px-4 pt-4">
       <section className="space-y-2 rounded-lg border p-3">
         <div className="flex flex-wrap items-center gap-4">
           <h4 className="text-sm font-semibold text-slate-800">Nabywca</h4>
@@ -225,7 +225,7 @@ export default function InvoiceForm({ invoice = null, onSubmit, onCancel }) {
         <Field className="sm:col-span-3" label="Uwagi (wewnętrzne)" value={form.notes} onChange={set("notes")} />
       </section>
 
-      <div className="flex justify-end gap-2">
+      <div className="sticky bottom-0 z-20 -mx-4 mt-auto flex justify-end gap-2 rounded-b-2xl border-t bg-white px-4 py-3">
         <button type="button" onClick={onCancel} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Anuluj</button>
         <button type="submit" disabled={saving} className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
           {saving ? "Zapisywanie…" : invoice ? "Zapisz zmiany" : "Wystaw fakturę"}
