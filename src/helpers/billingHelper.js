@@ -15,6 +15,7 @@ export function invoiceGeneratedFromReceiptNote(bill) {
 }
 
 export const OPEN_INVOICE_EVENT = "cm7-open-invoice";
+export const INVOICE_SAVED_EVENT = "cm7-invoice-saved";
 
 /** "Wysłano e-mailem [date, time] na [address]" */
 export const sentByEmailText = (sent) =>
@@ -199,9 +200,9 @@ const billingHelper = {
   /**
    * Show the invoice in the app's own window (InvoiceDialogHost), never a new tab.
    */
-  openInvoicePdf: async (billId, { email = false } = {}) => {
+  openInvoicePdf: async (billId, { email = false, edit = false } = {}) => {
     if (!billId) return;
-    window.dispatchEvent(new CustomEvent(OPEN_INVOICE_EVENT, { detail: { billId, email: email === true } }));
+    window.dispatchEvent(new CustomEvent(OPEN_INVOICE_EVENT, { detail: { billId, email: email === true, edit: edit === true } }));
   },
 
   getInvoiceInfo: async (billId) => {

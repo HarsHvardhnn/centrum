@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Download, Mail, Pencil, Printer, X } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
-import billingHelper, { OPEN_INVOICE_EVENT, sentByEmailText } from "../../helpers/billingHelper";
+import billingHelper, { OPEN_INVOICE_EVENT, INVOICE_SAVED_EVENT, sentByEmailText } from "../../helpers/billingHelper";
 import { useUser } from "../../context/userContext";
 import InvoiceForm from "./InvoiceForm";
 
@@ -26,14 +26,14 @@ function Shell({ title, onClose, children }) {
 }
 
 /** Preview of an issued invoice inside the app, with print, download, e-mail and (administrator) correction. */
-function InvoiceView({ billId, startWithEmail, onClose }) {
+function InvoiceView({ billId, startWithEmail, startInEdit, onClose }) {
   const { user } = useUser();
   const queryClient = useQueryClient();
   const staff = user?.role === "admin" || user?.role === "receptionist";
   const [info, setInfo] = useState(null);
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startInEdit);
   const [emailOpen, setEmailOpen] = useState(startWithEmail);
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
@@ -55,17 +55,19 @@ function InvoiceView({ billId, startWithEmail, onClose }) {
   }, [billId, staff]);
   useEffect(() => { load(); return () => { if (urlRef.current) URL.revokeObjectURL(urlRef.current); }; }, [load]);
 
-  const refreshLists = () => {
-    queryClient.invalidateQueries({ queryKey: ["billing-list"] });
-    queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes(billId) });
-  };
+  const refreshLists = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["billing-list"] }),
+    queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes(billId) }),
+  ]);
 
   const save = async (payload) => {
     const res = await billingHelper.editInvoice(billId, payload);
     toast.success(res?.message || "Faktura poprawiona");
     setEditing(false);
-    refreshLists();
     await load();
+    // a settlement window open underneath must show the corrected data too
+    await refreshLists();
+    window.dispatchEvent(new CustomEvent(INVOICE_SAVED_EVENT, { detail: { billId } }));
   };
 
   const send = async (event) => {
@@ -148,5 +150,5 @@ export default function InvoiceDialogHost() {
     return () => window.removeEventListener(OPEN_INVOICE_EVENT, show);
   }, []);
   if (!open) return null;
-  return <InvoiceView key={open.billId} billId={open.billId} startWithEmail={Boolean(open.email)} onClose={() => setOpen(null)} />;
+  return <InvoiceView key={open.billId} billId={open.billId} startWithEmail={Boolean(open.email)} startInEdit={Boolean(open.edit)} onClose={() => setOpen(null)} />;
 }

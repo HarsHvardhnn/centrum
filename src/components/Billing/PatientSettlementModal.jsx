@@ -10,10 +10,12 @@ import {
   FileDown,
   Pencil,
   Mail,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import billingHelper, {
   invoiceGeneratedFromReceiptNote,
+  INVOICE_SAVED_EVENT,
 } from "../../helpers/billingHelper";
 import { queryKeys } from "../../lib/queryKeys";
 import { useUser } from "../../context/userContext";
@@ -383,6 +385,13 @@ const PatientSettlementModal = ({ isOpen, onClose, billId, onUpdate }) => {
     setIssuedNumber(snap?.number || bill.invoiceId || "");
   }, [isOpen, bill, hydratedBillId]);
 
+  // after "Edytuj" the form is filled again from the saved invoice
+  useEffect(() => {
+    const reload = (event) => { if (event.detail?.billId === billId) setHydratedBillId(null); };
+    window.addEventListener(INVOICE_SAVED_EVENT, reload);
+    return () => window.removeEventListener(INVOICE_SAVED_EVENT, reload);
+  }, [billId]);
+
   useEffect(() => {
     if (!isOpen) {
       setHydratedBillId(null);
@@ -708,6 +717,19 @@ const PatientSettlementModal = ({ isOpen, onClose, billId, onUpdate }) => {
       await billingHelper.openInvoicePdf(billId, issuedPdfUrl);
     } catch (e) {
       toast.error("Nie udało się otworzyć PDF");
+    }
+  };
+
+  const downloadPdf = async () => {
+    try {
+      const url = URL.createObjectURL(new Blob([await billingHelper.fetchInvoicePdfBlob(billId)], { type: "application/pdf" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `faktura_${String(issuedNumber || "cm7").replace(/\//g, "_")}.pdf`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (_) {
+      toast.error("Nie udało się pobrać faktury");
     }
   };
 
@@ -1411,12 +1433,30 @@ const PatientSettlementModal = ({ isOpen, onClose, billId, onUpdate }) => {
                   )}
                   <button
                     type="button"
+                    onClick={downloadPdf}
+                    className="inline-flex items-center gap-2 px-3 py-2 bg-white border rounded-md text-sm hover:bg-gray-50"
+                  >
+                    <Download size={16} />
+                    Pobierz
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => billingHelper.openInvoicePdf(billId, { email: true })}
                     className="inline-flex items-center gap-2 px-3 py-2 bg-white border rounded-md text-sm hover:bg-gray-50"
                   >
                     <Mail size={16} />
                     Wyślij e-mailem
                   </button>
+                  {user?.role === "admin" && (
+                    <button
+                      type="button"
+                      onClick={() => billingHelper.openInvoicePdf(billId, { edit: true })}
+                      className="inline-flex items-center gap-2 px-3 py-2 bg-white border rounded-md text-sm hover:bg-gray-50"
+                    >
+                      <Pencil size={16} />
+                      Edytuj
+                    </button>
+                  )}
                 </div>
               )}
             </section>
