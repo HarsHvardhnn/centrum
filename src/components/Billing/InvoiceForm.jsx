@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import billingHelper from "../../helpers/billingHelper";
 import patientService from "../../helpers/patientHelper";
@@ -89,6 +89,19 @@ export default function InvoiceForm({ invoice = null, onSubmit, onCancel }) {
   }));
   const [services, setServices] = useState([]);
   const [saving, setSaving] = useState(false);
+  // as on a visit: a new invoice shows the next free number, typed by hand only after "Edytuj numer"
+  const [ownNumber, setOwnNumber] = useState(false);
+  const [suggested, setSuggested] = useState("");
+
+  useEffect(() => {
+    if (invoice) return undefined;
+    const [year, month] = form.issueDate.split("-").map(Number);
+    if (!year || !month) return undefined;
+    let alive = true;
+    setSuggested("");
+    billingHelper.suggestInvoiceId(month, year).then((next) => alive && setSuggested(next || "")).catch(() => {});
+    return () => { alive = false; };
+  }, [invoice, form.issueDate]);
 
   useEffect(() => { fetchStaffPickerServices().then(setServices).catch(() => setServices([])); }, []);
 
@@ -112,6 +125,8 @@ export default function InvoiceForm({ invoice = null, onSubmit, onCancel }) {
     try {
       await onSubmit({
         ...form,
+        // an untouched suggestion is not sent: the server gives out the number when the invoice is saved
+        number: invoice || ownNumber ? form.number.trim() : "",
         patientId: patientId || undefined,
         buyer,
         lineItems: lines.map(({ listPrice, ...line }) => {
@@ -178,7 +193,19 @@ export default function InvoiceForm({ invoice = null, onSubmit, onCancel }) {
       </section>
 
       <section className="grid gap-2 rounded-lg border p-3 sm:grid-cols-3">
-        <Field label="Numer (N/MM/RRRR)" value={form.number} onChange={set("number")} placeholder="nadany automatycznie" />
+        {invoice ? (
+          <Field label="Numer (N/MM/RRRR)" value={form.number} onChange={set("number")} />
+        ) : (
+          <div>
+            <label className="block text-xs text-slate-500" htmlFor="new-invoice-number">Numer (N/MM/RRRR)</label>
+            <div className="mt-0.5 flex items-center gap-1.5">
+              <input id="new-invoice-number" className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm read-only:bg-slate-50" readOnly={!ownNumber} value={ownNumber ? form.number : suggested} onChange={set("number")} />
+              <button type="button" onClick={() => { setOwnNumber(!ownNumber); setForm((f) => ({ ...f, number: suggested })); }} className="inline-flex shrink-0 items-center gap-1 rounded-md border border-teal-200 px-2 py-1.5 text-xs text-teal-700 hover:bg-teal-50">
+                {ownNumber ? "Kolejny" : <><Pencil size={14} /> Edytuj numer</>}
+              </button>
+            </div>
+          </div>
+        )}
         <Field label="Data wystawienia" type="date" required value={form.issueDate} onChange={set("issueDate")} />
         <Field label="Data sprzedaży" type="date" required value={form.sellDate} onChange={set("sellDate")} />
         <label className="block text-xs text-slate-500">Metoda płatności
