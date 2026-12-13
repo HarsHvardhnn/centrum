@@ -1,6 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader, Plus, Trash2, X, Eye, Printer, FileDown, Pencil } from "lucide-react";
+import {
+  Loader,
+  Plus,
+  Trash2,
+  X,
+  Eye,
+  Printer,
+  FileDown,
+  Pencil,
+  Mail,
+} from "lucide-react";
 import { toast } from "sonner";
 import billingHelper, {
   invoiceGeneratedFromReceiptNote,
@@ -1399,9 +1409,14 @@ const PatientSettlementModal = ({ isOpen, onClose, billId, onUpdate }) => {
                       Nr {issuedNumber}
                     </span>
                   )}
-                  <span className="text-xs text-gray-400 self-center">
-                    Wysyłka e-mail niedostępna w tej fazie
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => billingHelper.openInvoicePdf(billId, { email: true })}
+                    className="inline-flex items-center gap-2 px-3 py-2 bg-white border rounded-md text-sm hover:bg-gray-50"
+                  >
+                    <Mail size={16} />
+                    Wyślij e-mailem
+                  </button>
                 </div>
               )}
             </section>
