@@ -880,6 +880,9 @@ export default function EPrescriptionIssueModal({
   const [historyDrugs, setHistoryDrugs] = useState([]);
   const [searching, setSearching] = useState(false);
   const [signOpen, setSignOpen] = useState(false);
+  const [notDrugAccepted, setNotDrugAccepted] = useState(false);
+  // Asked again every time the signing window is opened.
+  useEffect(() => { if (!signOpen) setNotDrugAccepted(false); }, [signOpen]);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [issued, setIssued] = useState([]);
@@ -1584,6 +1587,7 @@ export default function EPrescriptionIssueModal({
       <P1SignDialog
         open={signOpen}
         title="Autoryzacja wysyłki do P1"
+        blockedLabel={!checkOnly && !notDrugAccepted && notDrugNames(packages).length ? "Potwierdź ostrzeżenie…" : ""}
         actionText={checkOnly ? "Sprawdź (bez wysyłki)" : "Podpisz i wyślij"}
         plainText={checkOnly ? "Recepta zostanie tylko sprawdzona – nic nie zostanie wysłane do P1." : undefined}
         pinNote={packages.length > 1 ? `Certyfikat jest już wgrany. Jedno hasło zatwierdza wszystkie recepty z listy (${packages.length}) i nie jest nigdzie zapisywane.` : undefined}
@@ -1602,6 +1606,16 @@ export default function EPrescriptionIssueModal({
           }
         }}
       >
+        {!checkOnly && notDrugNames(packages).length > 0 && (
+          <div role="alert" className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+            <p className="font-semibold">{notDrugNames(packages).join(", ")}</p>
+            <p className="mt-1">{NOT_REGISTERED}.</p>
+            <label className="mt-2 flex items-start gap-2 font-semibold">
+              <input type="checkbox" checked={notDrugAccepted} onChange={(e) => setNotDrugAccepted(e.target.checked)} className="mt-0.5" />
+              Rozumiem, że ten produkt nie jest lekiem, i chcę go przepisać.
+            </label>
+          </div>
+        )}
         <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-sm space-y-2">
           <div className="font-semibold">{packages.length <= 1 ? "1 e-recepta" : `${packages.length} ${polishInflection(packages.length, "e-recepta", "e-recepty", "e-recept")} – jeden podpis, każda dostanie osobny kod`}</div>
           <ol className="max-h-40 overflow-y-auto space-y-1 text-xs text-slate-700">
@@ -2441,6 +2455,7 @@ function Small({ label, value, onChange }) {
 const PAGE = 40;
 
 const NOT_REGISTERED = "Tego produktu nie ma w rejestrze produktów leczniczych – prawdopodobnie nie jest lekiem";
+const notDrugNames = (packs) => packs.filter((pack) => pack.form !== "recipe").flatMap((pack) => pack.items).filter((item) => item.drug?.unregistered).map((item) => item.drug.name);
 
 function DrugList({ title, drugs: found, form, onAdd, total = 0, more = false }) {
   const [shown, setShown] = useState(PAGE);

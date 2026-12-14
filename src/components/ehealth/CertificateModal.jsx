@@ -28,6 +28,7 @@ const CertificateModal = ({
   offlineText = "Brak połączenia – nic nie zostało wysłane. Spróbuj ponownie.",
   onCancel,
   onSubmit,
+  blockedLabel = "",
 }) => {
   const [signing, setSigning] = useState({ certificate: "", pin: "" });
   const [info, setInfo] = useState(null);
@@ -64,7 +65,8 @@ const CertificateModal = ({
 
   // The certificate was uploaded once and stays with Medfile: only the PIN is asked for.
   const pinOnly = needsCertificate && (passwordOnly || (stored && !forceFile));
-  const ready = !needsCertificate || (pinOnly ? Boolean(signing.pin) : signing.certificate && signing.pin);
+  const filled = !needsCertificate || (pinOnly ? Boolean(signing.pin) : signing.certificate && signing.pin);
+  const ready = !blockedLabel && filled;
 
   const submit = async () => {
     if (busy || !ready) return;
@@ -186,7 +188,7 @@ const CertificateModal = ({
                 onClick={submit}
                 className={`h-10 rounded-xl px-5 text-xs font-semibold ${ready ? `${accent} text-white` : "cursor-not-allowed bg-slate-200 text-slate-400"}`}
               >
-                {ready ? actionText : pinOnly ? "Wpisz hasło…" : needsCertificate ? "Wybierz plik certyfikatu i wpisz hasło…" : actionText}
+                {ready ? actionText : blockedLabel ? blockedLabel : pinOnly ? "Wpisz hasło…" : needsCertificate ? "Wybierz plik certyfikatu i wpisz hasło…" : actionText}
               </button>
             </div>
           </div>

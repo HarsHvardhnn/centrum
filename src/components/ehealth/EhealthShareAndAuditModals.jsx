@@ -169,7 +169,8 @@ export function AuditLogModal({ onClose }) {
       r.userRole,
       ACTION_LABELS[r.action] || r.action,
       SERVICE_LABELS[r.service] || r.service,
-      r.externalId,
+      // As text: a spreadsheet would round the 22 digits.
+      r.documentNumber ? `\t${r.documentNumber}` : r.externalId,
       r.patientName,
       r.doctorName,
       r.status,
@@ -247,7 +248,7 @@ export function AuditLogModal({ onClose }) {
                     <td className={cell} title={user}>{user}</td>
                     <td className={`${cell} font-medium`} title={action}>{action}</td>
                     <td className={cell} title={service}>{service}</td>
-                    <td className={`${cell} font-mono text-[11px]`} title={r.externalId || ""}>{r.externalId || "—"}</td>
+                    <td className={`${cell} font-mono text-[11px]`} title={r.documentNumber || r.externalId || ""}>{r.documentNumber || r.externalId || "—"}</td>
                     <td className={cell} title={r.patientName || ""}>{r.patientName || "—"}</td>
                     <td className={cell} title={r.doctorName || ""}>{r.doctorName || "—"}</td>
                     <td className={`${cell} ${r.errorCategory ? "text-red-700" : ""}`} title={status}>{r.status}</td>

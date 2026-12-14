@@ -97,6 +97,7 @@ function dialogProblems(form, country) {
     phone: phonePartsProblem(form.phoneCode, form.phone),
     email: emailProblem(form.email),
     postalCode: form.postalCode ? postcodeProblem(form.postalCode, country) : "",
+    houseNumber: isPoland(country) && /^\d{2}-\d{3}$/.test(String(form.houseNumber || "").trim()) ? "To kod pocztowy, a nie numer domu." : "",
   };
   return Object.fromEntries(Object.entries(found).filter(([, problem]) => problem));
 }
@@ -128,7 +129,7 @@ export default function IssuePatientCard({ patient, patientId, onChange, onSaved
       toast.error("Miejscowość, numer domu i kod pocztowy są wymagane (ulica jest opcjonalna).");
       return;
     }
-    if (isPoland(card.country) && !form.houseNumber.trim()) {
+    if (isPoland(card.country) && !form.houseNumber.trim() && !splitStreet(form.street).houseNumber) {
       toast.error("Wpisz numer domu.");
       return;
     }
@@ -202,7 +203,8 @@ export default function IssuePatientCard({ patient, patientId, onChange, onSaved
             <dd className="text-slate-800 break-all" title={card.email || ""}>{card.email || "brak"}</dd>
           </dl>
           {sexWarning(card.pesel, card) && <p role="alert" className="mt-1 rounded-lg border border-amber-300 bg-amber-50 p-1.5 text-[11px] text-amber-900">{sexWarning(card.pesel, card)}</p>}
-          {!card.phone && !card.email && sendsCode && <p className="mt-1 text-[11px] text-amber-800">{family ? "Brak telefonu i e-maila – wpisz je („Wpisz dane”), aby wysłać kod." : "Brak telefonu i e-maila pacjenta – uzupełnij je w kartotece, aby wysłać kod."}</p>}
+          {family && <p className="mt-1 text-[11px] text-amber-800">Przy recepcie pro familiae SMS z kodem nie jest wysyłany – wydrukuj informację dla pacjenta lub przekaż kod.</p>}
+          {!family && !card.phone && !card.email && sendsCode && <p className="mt-1 text-[11px] text-amber-800">Brak telefonu i e-maila pacjenta – uzupełnij je w kartotece, aby wysłać kod.</p>}
         </div>
         <button type="button" onClick={() => setOpen(true)} className="shrink-0 text-xs font-semibold text-[#0D5C46]">
           {family ? "Wpisz dane" : "Popraw dane"}
@@ -261,7 +263,7 @@ function PatientEditDialog({ patient, busy, canSaveRecord, peselOnlyWithRecord, 
             <label className="col-span-2 text-xs block">Ulica (jeśli jest)
               <input value={form.street} onChange={set("street")} maxLength={ADDRESS_LIMITS.street} className="mt-1 w-full p-2 border rounded-lg" />
             </label>
-            <Field label="Nr domu *" value={form.houseNumber} onChange={set("houseNumber")} maxLength={ADDRESS_LIMITS.house} />
+            <Field label="Nr domu *" value={form.houseNumber} onChange={set("houseNumber")} maxLength={ADDRESS_LIMITS.house} error={problems.houseNumber} />
             <Field label="Nr lokalu" value={form.unitId} onChange={set("unitId")} maxLength={ADDRESS_LIMITS.house} />
           </div>
           <label className="text-xs block">Kod pocztowy *

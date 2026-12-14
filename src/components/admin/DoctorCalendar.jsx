@@ -288,7 +288,7 @@ const DoctorCalendar = () => {
 
     return (
       <div
-        title={`${event.title} · ${time} · ${isOnline ? 'Online' : 'W gabinecie'}`}
+        title={`${event.title} · ${time} · ${isOnline ? 'Online' : 'Stacjonarna'}`}
         style={{
           padding: '0 5px',
           backgroundColor: isOnline ? '#e6f7ff' : '#f6ffed',
@@ -358,7 +358,7 @@ const DoctorCalendar = () => {
              appointment.status === 'cancelled' ? 'Anulowana' : appointment.status}
           </Descriptions.Item>
           <Descriptions.Item label="Tryb wizyty">
-            {appointment.mode === 'online' ? 'Online' : 'W gabinecie'}
+            {appointment.mode === 'online' ? 'Online' : 'Stacjonarna'}
           </Descriptions.Item>
         </Descriptions>
       </Modal>

@@ -18,6 +18,7 @@ import appointmentHelper from "../../../helpers/appointmentHelper";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { prefetchVisitDetails, visitPagePath } from "../../../utils/visitNavigation";
+import { visitWord } from "../../../utils/visitWord";
 
 const HIGHLIGHT_COLOR = "#008C8C";
 
@@ -213,7 +214,7 @@ const PatientsList = ({
             className="inline-flex items-center justify-center min-w-[2.25rem] h-9 rounded-full text-sm font-medium bg-teal-100 text-teal-800 px-3"
             style={{ backgroundColor: "var(--counter-bg, #ccfbf1)", color: "var(--counter-text, #0f766e)" }}
           >
-            {isLoading ? "Ładowanie…" : <>{displayTotal} {displayTotal === 1 ? "wizyta" : "wizyt"} {dayWords}</>}
+            {isLoading ? "Ładowanie…" : <>{displayTotal} {visitWord(displayTotal)} {dayWords}</>}
           </span>
         </div>
       </div>

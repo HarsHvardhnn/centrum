@@ -670,7 +670,7 @@ const RescheduleModal = ({
                   onChange={(e) => setConsultationType(e.target.value)}
                   className="mr-2"
                 />
-                <span className="text-sm">W gabinecie</span>
+                <span className="text-sm">Stacjonarna</span>
               </label>
               <label className="flex items-center">
                 <input

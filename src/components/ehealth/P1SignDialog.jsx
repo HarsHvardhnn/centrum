@@ -24,6 +24,7 @@ const P1SignDialog = ({
   pinNote,
   verify = true,
   layer,
+  blockedLabel,
   children,
 }) => {
   const shown = open ?? isOpen;
@@ -55,6 +56,7 @@ const P1SignDialog = ({
       offlineText={offlineText}
       passwordOnly={passwordOnly}
       pinNote={pinNote}
+      blockedLabel={blockedLabel}
       {...(layer ? { layer } : {})}
       plainText={plainText ?? (isDestructive ? "Potwierdź anulowanie dokumentu w P1." : "Potwierdź wystawienie. Dokument zostanie wysłany do P1.")}
       onCancel={onClose}

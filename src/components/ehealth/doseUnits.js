@@ -66,6 +66,8 @@ export function doseWords(unit, amount) {
   if (k === "aplikacja") return plural(amount, "aplikacji", "aplikacje", "aplikacji");
   if (k === "wstrzyknięcie") return plural(amount, "wstrzyknięciu", "wstrzyknięcia", "wstrzyknięć");
   if (k === "plaster") return plural(amount, "plastrze", "plastry", "plastrów");
+  if (/^toreb(ek|ka|ki|ce)$/.test(k)) return plural(amount, "torebce", "torebki", "torebek");
+  if (/^saszet(ek|ka|ki|ce)$/.test(k)) return plural(amount, "saszetce", "saszetki", "saszetek");
   if (/^(tabl|kaps|szt|amp|czop|sasz|fiol|wkł)$/.test(k)) return `${k}.`;
   return clean;
 }

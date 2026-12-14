@@ -1,5 +1,6 @@
 import React from "react";
 import { todayWarsaw } from "../../../utils/dateUtils";
+import { visitWord } from "../../../utils/visitWord";
 
 const formatDateLong = (date) => {
   if (!date || !(date instanceof Date) || isNaN(date.getTime())) return "";
@@ -49,7 +50,7 @@ const DoctorInfoCard = ({ doctor, dailySummary, selectedDate }) => {
         </div>
         <div className="flex-1 min-w-[120px] rounded-xl px-4 py-3 bg-white border border-gray-200 shadow-sm text-center">
           <p className="text-2xl font-bold text-gray-900">{liczbaWizyt}</p>
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-500 mt-0.5">{isToday ? "Wizyt dziś" : "Wizyt w dniu"}</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-gray-500 mt-0.5">{visitWord(liczbaWizyt)} {isToday ? "dziś" : "w dniu"}</p>
         </div>
         <div className="flex-1 min-w-[120px] rounded-xl px-4 py-3 bg-white border border-gray-200 shadow-sm text-center">
           <p className="text-2xl font-bold text-gray-900">{pozostaloWizyt}</p>
