@@ -1,9 +1,8 @@
 import React, { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
-const Calendar = ({ viewMode = "week", onDateSelect }) => {
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const [selectedDay, setSelectedDay] = useState(new Date().getDate());
+const Calendar = ({ viewMode = "week", selectedDate: chosen, onDateSelect }) => {
+  const [currentDate, setCurrentDate] = useState(() => (chosen ? new Date(chosen) : new Date()));
 
   const changeDate = (direction) => {
     let newDate;
@@ -50,9 +49,11 @@ const Calendar = ({ viewMode = "week", onDateSelect }) => {
       ? generateMonthDays()
       : generateWeekDays().map((date) => date.getDate());
 
-  const handleDateSelect = (day) => {
-    setSelectedDay(day);
+  // The highlight is the day the page is showing (also one restored from the last visit), only in its own month.
+  const chosenDay = chosen ? new Date(chosen) : new Date();
+  const selectedDay = viewMode !== "month" || (chosenDay.getMonth() === currentDate.getMonth() && chosenDay.getFullYear() === currentDate.getFullYear()) ? chosenDay.getDate() : null;
 
+  const handleDateSelect = (day) => {
     let selectedDate;
     if (viewMode === "month") {
       selectedDate = new Date(

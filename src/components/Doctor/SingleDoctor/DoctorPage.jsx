@@ -412,6 +412,13 @@ function DoctorsPage() {
   };
 
   const handleDateSelect = (date) => {
+    // Another day: the previous day's list and counters go at once.
+    if (date && formatDateToYYYYMMDD(date) !== formatDateToYYYYMMDD(selectedDate)) {
+      setListLoading(true);
+      setPatients([]);
+      setTotalPatients(0);
+      setDailySummary({ liczbaWizyt: "…", pozostaloWizyt: "…" });
+    }
     setSelectedDate((prev) => {
       if (
         prev &&

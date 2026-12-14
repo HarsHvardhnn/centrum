@@ -14,8 +14,11 @@ const calendarStyles = `
     min-height: 60px !important;
   }
   .rbc-event {
-    min-height: 60px !important;
-    margin: 2px 4px !important;
+    min-height: 22px !important;
+    padding: 0 !important;
+  }
+  .rbc-event-label {
+    display: none !important;
   }
   .rbc-time-content {
     min-height: 60px !important;
@@ -78,7 +81,7 @@ const calendarStyles = `
     min-height: 60px !important;
   }
 `;
-import { VideoCameraOutlined, ClockCircleOutlined, DesktopOutlined, UserOutlined } from '@ant-design/icons';
+import { VideoCameraOutlined, ClockCircleOutlined, DesktopOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { apiCaller } from '../../utils/axiosInstance';
 import doctorStatsHelper from '../../helpers/doctorStatsHelper';
@@ -268,87 +271,46 @@ const DoctorCalendar = () => {
   // Handler for calendar navigation (next, prev, today)
   const handleNavigate = (newDate) => {
     setCurrentDate(newDate);
+    // The loaded dates move with the shown week (also into the past).
+    const weekStart = dayjs(newDate).subtract(dayjs(newDate).day(), 'day').startOf('day');
+    const [from, to] = dateRange || [];
+    if (!from || !to || weekStart.isBefore(from, 'day') || weekStart.add(6, 'day').isAfter(to, 'day')) {
+      setDateRange([weekStart, weekStart.add(36, 'day')]);
+    }
   };
 
   const EventComponent = ({ event }) => {
     const isCurrentTimeNear = Math.abs(new Date().getTime() - event.start.getTime()) < 30 * 60000; // Within 30 minutes
     const isOnline = event.appointment.mode === 'online';
-    const hasMeetLink = event.appointment.meetLink;
+    const short = event.end.getTime() - event.start.getTime() < 20 * 60000;
+    const time = `${format(event.start, 'HH:mm')}–${format(event.end, 'HH:mm')}`;
+    const line = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 
     return (
       <div
+        title={`${event.title} · ${time} · ${isOnline ? 'Online' : 'W gabinecie'}`}
         style={{
-          padding: '8px',
+          padding: '0 5px',
           backgroundColor: isOnline ? '#e6f7ff' : '#f6ffed',
-          border: isCurrentTimeNear ? '2px solid #1890ff' : isOnline ? '2px solid #1890ff' : '2px solid #52c41a',
+          border: isCurrentTimeNear || isOnline ? '2px solid #1890ff' : '2px solid #52c41a',
           borderRadius: '6px',
           height: '100%',
-          minHeight: '60px',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
+          overflow: 'hidden',
           color: '#222',
-          fontWeight: 500,
-          fontSize: '12px',
-          lineHeight: '1.3',
+          fontSize: '11px',
+          lineHeight: '15px',
         }}
       >
-        <div>
-          <div style={{ 
-            fontWeight: 'bold', 
-            color: '#222',
-            fontSize: '13px',
-            marginBottom: '4px',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap'
-          }}>
-            {event.title}
-          </div>
-          <div style={{ 
-            fontSize: '11px', 
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: '4px', 
-            color: '#666',
-            marginBottom: '4px'
-          }}>
-            <ClockCircleOutlined /> {format(event.start, 'HH:mm')}
-          </div>
-        </div>
-        <div style={{ 
-          fontSize: '11px', 
-          display: 'flex', 
-          alignItems: 'center', 
-          gap: '4px', 
-          marginTop: '4px', 
-          color: isOnline ? '#1890ff' : '#52c41a',
-          flexWrap: 'wrap'
-        }}>
-          {isOnline ? (
-            <>
-              <DesktopOutlined /> Online
-              {hasMeetLink && (
-                <Button
-                  type="link"
-                  icon={<VideoCameraOutlined />}
-                  size="small"
-                  style={{ padding: 0, marginLeft: 4, fontSize: '10px' }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    window.open(event.appointment.meetLink, '_blank');
-                  }}
-                >
-                  Dołącz
-                </Button>
-              )}
-            </>
-          ) : (
-            <>
-              <UserOutlined /> W gabinecie
-            </>
-          )}
-        </div>
+        {short ? (
+          <div style={line}><b>{format(event.start, 'HH:mm')}</b> {event.title}</div>
+        ) : (
+          <>
+            <div style={{ ...line, fontWeight: 'bold', fontSize: '12px' }}>{event.title}</div>
+            <div style={{ ...line, color: '#555' }}>
+              {isOnline ? <DesktopOutlined /> : <ClockCircleOutlined />} {time}
+            </div>
+          </>
+        )}
       </div>
     );
   };
@@ -502,7 +464,6 @@ const DoctorCalendar = () => {
                 borderRadius: '6px',
                 color: '#222',
                 fontWeight: 500,
-                minHeight: '60px',
               },
             })}
           />

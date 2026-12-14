@@ -1145,7 +1145,7 @@ function LabAppointmentsContent({ clinic }) {
       ? "Zameldowany"
       : statusFilter?.toLowerCase() === "cancelled" || statusFilter?.toLowerCase() === "canceled"
       ? "Anulowane"
-      : statusFilter === "completed"
+      : String(statusFilter).toLowerCase() === "completed"
       ? "Zakończone"
       : statusFilter === "patientLess"
       ? "Do rejestracji"

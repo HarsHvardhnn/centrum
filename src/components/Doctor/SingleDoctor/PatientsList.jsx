@@ -202,6 +202,7 @@ const PatientsList = ({
       {isLoading && (
         <div className="absolute inset-0 z-10 bg-white/60 flex items-center justify-center rounded-lg">
           <div className="h-8 w-8 border-2 border-teal-500 border-t-transparent rounded-full animate-spin" />
+          <span role="status" className="ml-3 text-sm font-medium text-gray-600">Ładowanie…</span>
         </div>
       )}
       {/* Header: title + circular counter "X wizyt dzisiaj", no three-dot */}
@@ -212,7 +213,7 @@ const PatientsList = ({
             className="inline-flex items-center justify-center min-w-[2.25rem] h-9 rounded-full text-sm font-medium bg-teal-100 text-teal-800 px-3"
             style={{ backgroundColor: "var(--counter-bg, #ccfbf1)", color: "var(--counter-text, #0f766e)" }}
           >
-            {displayTotal} {displayTotal === 1 ? "wizyta" : "wizyt"} {dayWords}
+            {isLoading ? "Ładowanie…" : <>{displayTotal} {displayTotal === 1 ? "wizyta" : "wizyt"} {dayWords}</>}
           </span>
         </div>
       </div>

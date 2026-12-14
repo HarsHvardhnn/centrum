@@ -761,6 +761,7 @@ function review(header, items, patient) {
     itemProblems(item, kind).forEach((problem) => blocking.push(`${name}: ${problem}`));
     // On a prescription paid in full a quantity that does not fit is a warning; with a refund or for a year it blocks.
     if (header.form !== "recipe") {
+      if (item.drug?.unregistered) warnings.push(`${name}: ${NOT_REGISTERED}. Sprawdź przed podpisaniem.`);
       const structured = item.annual || (item.payment && item.payment !== "100%");
       const mismatch = structured ? "" : quantityProblem(item);
       if (mismatch) warnings.push(`${name}: ${mismatch}`);
@@ -1343,7 +1344,7 @@ export default function EPrescriptionIssueModal({
     setIssued(rows);
     const failed = rows.filter((row) => row.error || row.result?.status === "failed");
     if (failed.length) toast.error(failed[0].error || failed[0].result?.error?.message || "Część recept nie została przyjęta.");
-    else toast.success(rows.length > 1 ? `Podpisano ${rows.length} ${polishInflection(rows.length, "receptę", "recepty", "recept")}. Każda ma osobny kod.` : "E-recepta jest na liście dokumentów tej wizyty.");
+    else toast.success(rows.length > 1 ? `Podpisano ${rows.length} ${polishInflection(rows.length, "receptę", "recepty", "recept")}. Każda ma osobny kod.` : visitId ? "E-recepta jest na liście dokumentów tej wizyty." : "E-recepta jest w „Historia e-Zdrowie”.");
   };
 
   const applyCancelled = (cancelled) => {
@@ -1530,11 +1531,8 @@ export default function EPrescriptionIssueModal({
                   {!searching && query.trim().length >= 2 && catalog.length === 0 && (
                     <p className="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3">Brak leków w bazie dla „{query.trim()}”.</p>
                   )}
-                  {!searching && catalog.length > 0 && (catalogMore || catalogTotal > catalog.length) && (
-                    <p role="status" className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2">Pokazano {catalog.length} z {catalogMore ? "co najmniej " : ""}{catalogTotal} – zawęź wyszukiwanie.</p>
-                  )}
                   <DrugList key={`history-${query}`} title="Z historii wizyt" form={header.form} drugs={(query.trim() ? historyDrugs.filter((drug) => drugMatches(drug, query)) : []).filter((drug) => header.form !== "Rpw" || catalogClass(drug) === "Rpw")} onAdd={addDrug} />
-                  <DrugList key={`base-${query}`} title="Baza leków" form={header.form} drugs={catalog.filter((drug) => header.form !== "Rpw" || catalogClass(drug) === "Rpw")} onAdd={addDrug} />
+                  <DrugList key={`base-${query}`} title="Baza leków" total={catalogTotal} more={catalogMore} form={header.form} drugs={catalog.filter((drug) => header.form !== "Rpw" || catalogClass(drug) === "Rpw")} onAdd={addDrug} />
                 </>
               )}
               {header.form !== "recipe" && items.map((item, index) => (
@@ -1907,11 +1905,14 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
       const prevLimit = recipePackLimit(item);
       const shown = newLimit ? newLimit.toFixed(1).replace(".", ",") : "";
       const otherKind = FORM_KIND(before) !== FORM_KIND(form);
-      patch.ingredients = (patch.ingredients || ingredients).map((row) => {
+      const rows = patch.ingredients || ingredients;
+      // Only the base (the last "ad" row) becomes "q.s."; any other "ad" row gets an exact amount.
+      const base = [...rows].reverse().find((row) => row.modifier === "ad" || row.modifier === "aa ad");
+      patch.ingredients = rows.map((row) => {
         const fills = row.modifier === "ad" || row.modifier === "aa ad";
         // The formula goes back to the new form's default too: a suppository base is "q.s.", not "ad".
         if (otherKind) {
-          const modifier = !fills ? row.modifier : FORM_KIND(form) === "czopki" ? "q.s." : "none";
+          const modifier = !fills ? row.modifier : FORM_KIND(form) === "czopki" && row === base ? "q.s." : "none";
           return { ...row, modifier, amount: "" };
         }
         const typed = asNumber(row.amount);
@@ -2018,8 +2019,8 @@ function RecipeCard({ item, diagnoses, onChange, onClear }) {
                     <select value={ingredient.modifier || "none"} onChange={(e) => updateIngredient(ingredient.key, { modifier: e.target.value })} className="md:col-span-3 p-2 bg-white border border-slate-300 rounded-lg">
                       {RECIPE_MODIFIERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                     </select>
-                    <span className={`md:col-span-2 h-8 flex items-center bg-white border rounded-lg overflow-hidden ${String(ingredient.name || "").trim() && !(asNumber(ingredient.amount) > 0) ? "border-red-500 bg-red-50/40" : "border-slate-300"}`}>
-                      <input value={ingredient.amount || ""} onChange={(e) => updateIngredient(ingredient.key, { amount: e.target.value })} className="w-full px-2 text-right font-medium outline-none" />
+                    <span className={`md:col-span-2 h-8 flex items-center bg-white border rounded-lg overflow-hidden ${String(ingredient.name || "").trim() && ingredient.modifier !== "q.s." && !(asNumber(ingredient.amount) > 0) ? "border-red-500 bg-red-50/40" : "border-slate-300"}`}>
+                      <input value={ingredient.modifier === "q.s." ? "" : ingredient.amount || ""} disabled={ingredient.modifier === "q.s."} placeholder={ingredient.modifier === "q.s." ? "q.s." : ""} onChange={(e) => updateIngredient(ingredient.key, { amount: e.target.value })} className="w-full px-2 text-right font-medium outline-none disabled:bg-slate-100" />
                       <select value={ingredient.unit || "g"} onChange={(e) => updateIngredient(ingredient.key, { unit: e.target.value })} className="h-full bg-slate-50 border-l border-slate-200 px-1 font-semibold">
                         {[...new Set([...(UNITS_BY_KIND[FORM_KIND(item.recipeForm || RECIPE_FORMS[0])]), ingredient.unit || "g"])].map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                       </select>
@@ -2439,9 +2440,14 @@ function Small({ label, value, onChange }) {
 
 const PAGE = 40;
 
-function DrugList({ title, drugs, form, onAdd }) {
+const NOT_REGISTERED = "Tego produktu nie ma w rejestrze produktów leczniczych – prawdopodobnie nie jest lekiem";
+
+function DrugList({ title, drugs: found, form, onAdd, total = 0, more = false }) {
   const [shown, setShown] = useState(PAGE);
-  if (!drugs?.length) return null;
+  if (!found?.length) return null;
+  // Products outside the register of medicines come last, under their own heading.
+  const drugs = [...found].sort((a, b) => Number(Boolean(a.unregistered)) - Number(Boolean(b.unregistered)));
+  const cut = drugs.length >= 200 || more || total > drugs.length;
   const hint = (drug) => {
     const klass = classifyDrug(drug);
     if (form === "Rp" && (klass === "Rpw" || klass === "Rpz")) return `To lek ${klass} – po kliknięciu dostanie osobną receptę ${klass}.`;
@@ -2450,10 +2456,12 @@ function DrugList({ title, drugs, form, onAdd }) {
   };
   return (
     <div className="space-y-1">
-      <p className="text-[11px] font-semibold text-slate-500">{title}</p>
+      {!drugs[0].unregistered && <p className="text-[11px] font-semibold text-slate-500">{title}</p>}
       {form === "Rpz" && !drugs.some((drug) => classifyDrug(drug) === "Rpz") && <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2">Wśród wyników nie ma leków Rpz.</p>}
       {drugs.slice(0, shown).map((drug, index) => (
-        <button key={`${title}-${drug.ean || drug.name}-${index}`} type="button" onClick={() => onAdd(drug)} title={drug.nurseProblem || hint(drug)} className={`w-full text-left border rounded-lg px-3 py-2 ${drug.nurseProblem ? "bg-slate-50 border-slate-200 opacity-60" : "bg-white border-slate-200 hover:border-[#0D5C46]"}`}>
+        <React.Fragment key={`${title}-${drug.ean || drug.name}-${index}`}>
+        {drug.unregistered && !drugs[index - 1]?.unregistered && <p className="pt-1 text-[11px] font-semibold text-amber-800">Inne produkty (spoza rejestru leków)</p>}
+        <button type="button" onClick={() => onAdd(drug)} title={drug.nurseProblem || hint(drug)} className={`w-full text-left border rounded-lg px-3 py-2 ${drug.nurseProblem ? "bg-slate-50 border-slate-200 opacity-60" : "bg-white border-slate-200 hover:border-[#0D5C46]"}`}>
           {drug.nurseProblem ? <span className="block text-[11px] font-semibold text-amber-800">Niedostępny dla pielęgniarki w tym trybie</span> : null}
           <div className="text-sm font-medium flex items-center gap-2">
             <span>{drug.name}</span>
@@ -2463,14 +2471,16 @@ function DrugList({ title, drugs, form, onAdd }) {
             )}
           </div>
           <div className="text-[11px] text-slate-500">{[classifyDrug(drug) || drug.kdlek, drug.activeSubstance, drug.strength, drug.form, drug.package, drug.ean ? `EAN ${drug.ean}` : ""].filter(Boolean).join(" · ")}</div>
-          {!drug.activeSubstance && !classifyDrug(drug) && !drug.kdlek && <div className="text-[11px] font-semibold text-amber-800">Spoza bazy leków – wyszukaj go w „Baza leków”.</div>}
+          {title !== "Baza leków" && !drug.activeSubstance && !classifyDrug(drug) && !drug.kdlek && <div className="text-[11px] font-semibold text-amber-800">Spoza bazy leków – wyszukaj go w „Baza leków”.</div>}
+          {drug.unregistered && <div className="text-[11px] font-semibold text-amber-800">{NOT_REGISTERED}.</div>}
           {hint(drug) && <div className="text-[11px] font-semibold text-amber-800">{hint(drug)}</div>}
         </button>
+        </React.Fragment>
       ))}
       {drugs.length > shown && (
         <button type="button" onClick={() => setShown((count) => count + PAGE)} className="w-full rounded-lg border border-slate-300 bg-white py-2 text-xs font-semibold text-[#0D5C46]">Pokaż więcej{drugs.length >= 200 ? "" : ` (jeszcze ${drugs.length - shown})`}</button>
       )}
-      {drugs.length >= 200 && <p className="text-[11px] text-slate-500">Pokazano {Math.min(shown, drugs.length)} z 200+ – zawęź wyszukiwanie (np. dopisz dawkę).</p>}
+      {cut && <p role="status" className="text-[11px] text-slate-500">Pokazano {Math.min(shown, drugs.length)} z {drugs.length >= 200 ? "200+" : `${Math.max(total, drugs.length)}${more ? "+" : ""}`} – zawęź wyszukiwanie (np. dopisz dawkę).</p>}
     </div>
   );
 }
