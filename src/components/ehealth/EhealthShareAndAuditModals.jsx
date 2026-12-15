@@ -169,13 +169,12 @@ export function AuditLogModal({ onClose }) {
       r.userRole,
       ACTION_LABELS[r.action] || r.action,
       SERVICE_LABELS[r.service] || r.service,
-      // As text: a spreadsheet would round the 22 digits.
-      r.documentNumber ? `\t${r.documentNumber}` : r.externalId,
+      r.documentNumber ? { text: r.documentNumber } : r.externalId,
       r.patientName,
       r.doctorName,
       r.status,
       r.detail,
-    ].map(csvCell).join(";"));
+    ].map((v) => (v?.text && /^\d+$/.test(v.text) ? `"=""${v.text}"""` : csvCell(v))).join(";"));
     const blob = new Blob(["﻿" + [header.map(csvCell).join(";"), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

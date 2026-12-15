@@ -91,7 +91,9 @@ function SendWindow({ documentId, onClose }) {
           {data && (
             <>
               <p><span className="font-semibold">Numer pacjenta:</span> <span className="font-mono">{data.recipient || "—"}</span></p>
-              <p className="text-[11px] text-slate-500">Numer z kartoteki pacjenta – zmienisz go przez „Popraw dane” (zapis w karcie pacjenta) albo w kartotece.</p>
+              <p className="text-[11px] text-slate-500">{data.family
+                ? "Numer wpisany dla członka rodziny – zmienisz go w oknie „Wpisz dane”."
+                : "Numer z kartoteki pacjenta – zmienisz go przez „Popraw dane” (zapis w karcie pacjenta) albo w kartotece."}</p>
               {data.simulated && !production && (
                 <p className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-900">Symulacja: nic nie zostanie wysłane.</p>
               )}
