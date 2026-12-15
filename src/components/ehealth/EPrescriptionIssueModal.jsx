@@ -879,6 +879,7 @@ export default function EPrescriptionIssueModal({
   const [catalogMore, setCatalogMore] = useState(false);
   const [historyDrugs, setHistoryDrugs] = useState([]);
   const [searching, setSearching] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [signOpen, setSignOpen] = useState(false);
   const [notDrugAccepted, setNotDrugAccepted] = useState(false);
   // Asked again every time the signing window is opened.
@@ -948,6 +949,7 @@ export default function EPrescriptionIssueModal({
     const timer = setTimeout(async () => {
       try {
         setSearching(true);
+        setSearchFailed(false);
         const res = await ehealthHelper.searchDrugs(term, "", ["Rpw", "Rpz"].includes(header.form) ? header.form : "", nurse ? nurseOrder.mode : "");
         if (!cancelled) {
           setCatalog(res?.data || []);
@@ -957,6 +959,7 @@ export default function EPrescriptionIssueModal({
       } catch (err) {
         if (!cancelled) {
           setCatalog([]);
+          setSearchFailed(true);
           toast.error(unwrapEhealthError(err).message);
         }
       } finally {
@@ -1531,7 +1534,7 @@ export default function EPrescriptionIssueModal({
                   {header.form === "Rpw" && !searching && catalog.length > 0 && !catalog.some((drug) => catalogClass(drug) === "Rpw") && (
                     <p className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3">Znalezione leki nie są odurzające ani psychotropowe. Na recepcie Rpw można dodać tylko lek typu Rpw.</p>
                   )}
-                  {!searching && query.trim().length >= 2 && catalog.length === 0 && (
+                  {!searching && !searchFailed && query.trim().length >= 2 && catalog.length === 0 && (
                     <p className="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3">Brak leków w bazie dla „{query.trim()}”.</p>
                   )}
                   <DrugList key={`history-${query}`} title="Z historii wizyt" form={header.form} drugs={(query.trim() ? historyDrugs.filter((drug) => drugMatches(drug, query)) : []).filter((drug) => header.form !== "Rpw" || catalogClass(drug) === "Rpw")} onAdd={addDrug} />

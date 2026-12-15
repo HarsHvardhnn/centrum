@@ -1,3 +1,4 @@
+import { DEFAULT_AVATAR, onAvatarError } from "../../utils/defaultAvatar";
 import React, { useState, useEffect } from "react";
 import userService from "../../helpers/profileHelper";
 import { toast } from "sonner";
@@ -279,9 +280,10 @@ const ProfilePage = () => {
                 src={
                   imagePreview ||
                   profile.profilePicture ||
-                  "/assets/images/default-avatar.png"
+                  DEFAULT_AVATAR
                 }
                 alt="Profile"
+                onError={onAvatarError}
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover"
               />

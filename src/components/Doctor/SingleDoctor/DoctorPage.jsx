@@ -1,3 +1,4 @@
+import { DEFAULT_AVATAR } from "../../../utils/defaultAvatar";
 import { useNavigate, useParams } from "react-router-dom";
 import DoctorDashboard from "./DoctorDashboard";
 import { useEffect, useState, useRef, useCallback } from "react";
@@ -310,7 +311,7 @@ function DoctorsPage() {
       description:
         apiDoctor.bio ||
         "Infectious Diseases Hub aims to provide up-to-date, essential research and on aspects of microbiology, virology, and parasitology.",
-      avatarUrl: apiDoctor.profilePicture || "/images/default-doctor.png",
+      avatarUrl: apiDoctor.profilePicture || DEFAULT_AVATAR,
     };
   };
 

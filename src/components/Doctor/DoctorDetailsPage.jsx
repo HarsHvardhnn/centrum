@@ -1,3 +1,4 @@
+import { DEFAULT_AVATAR } from "../../utils/defaultAvatar";
 import React, { useState, useEffect } from "react";
 import Calendar from "./SingleDoctor/Calendar";
 import { RiVerifiedBadgeFill } from "react-icons/ri";
@@ -155,7 +156,7 @@ export default function DoctorDetailPage() {
 
     return {
       id: apiDoctor._id || apiDoctor.id, // Ensure we have the doctor ID
-      profilePic: apiDoctor.profilePicture || "/images/default-doctor.png",
+      profilePic: apiDoctor.profilePicture || DEFAULT_AVATAR,
       name: fullName,
       rating: apiDoctor.averageRating || 0, // Default or calculate from reviews if available
       qualification: qualification,

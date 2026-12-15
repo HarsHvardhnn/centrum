@@ -1,3 +1,4 @@
+import { DEFAULT_AVATAR, onAvatarError } from "../../../utils/defaultAvatar";
 import React from "react";
 import { todayWarsaw } from "../../../utils/dateUtils";
 import { visitWord } from "../../../utils/visitWord";
@@ -27,7 +28,8 @@ const DoctorInfoCard = ({ doctor, dailySummary, selectedDate }) => {
       <div className="flex items-center gap-4 min-w-0">
         <div className="flex-shrink-0 w-20 h-20 rounded-xl overflow-hidden border border-gray-100 bg-gray-50">
           <img
-            src={avatarUrl}
+            src={avatarUrl || DEFAULT_AVATAR}
+            onError={onAvatarError}
             alt={name || "Lekarz"}
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover"
