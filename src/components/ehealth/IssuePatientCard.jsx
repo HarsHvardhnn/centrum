@@ -203,7 +203,7 @@ export default function IssuePatientCard({ patient, patientId, onChange, onSaved
             <dd className="text-slate-800 break-all" title={card.email || ""}>{card.email || "brak"}</dd>
           </dl>
           {sexWarning(card.pesel, card) && <p role="alert" className="mt-1 rounded-lg border border-amber-300 bg-amber-50 p-1.5 text-[11px] text-amber-900">{sexWarning(card.pesel, card)}</p>}
-          {family && <p className="mt-1 text-[11px] text-amber-800">Przy recepcie pro familiae SMS z kodem nie jest wysyłany – wydrukuj informację dla pacjenta lub przekaż kod.</p>}
+          {family && !card.phone && <p className="mt-1 text-[11px] text-amber-800">Brak telefonu członka rodziny – wpisz go („Wpisz dane”), aby wysłać kod SMS.</p>}
           {!family && !card.phone && !card.email && sendsCode && <p className="mt-1 text-[11px] text-amber-800">Brak telefonu i e-maila pacjenta – uzupełnij je w kartotece, aby wysłać kod.</p>}
         </div>
         <button type="button" onClick={() => setOpen(true)} className="shrink-0 text-xs font-semibold text-[#0D5C46]">
