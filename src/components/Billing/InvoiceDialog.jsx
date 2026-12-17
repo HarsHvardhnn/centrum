@@ -36,6 +36,8 @@ function InvoiceView({ billId, startWithEmail, startInEdit, onClose }) {
   const [editing, setEditing] = useState(startInEdit);
   const [emailOpen, setEmailOpen] = useState(startWithEmail);
   const [email, setEmail] = useState("");
+  const [mailPreview, setMailPreview] = useState(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
   const [sending, setSending] = useState(false);
   const frame = useRef(null);
   const urlRef = useRef("");
@@ -68,6 +70,17 @@ function InvoiceView({ billId, startWithEmail, startInEdit, onClose }) {
     // a settlement window open underneath must show the corrected data too
     await refreshLists();
     window.dispatchEvent(new CustomEvent(INVOICE_SAVED_EVENT, { detail: { billId } }));
+  };
+
+  const showMailPreview = async () => {
+    setLoadingPreview(true);
+    try {
+      setMailPreview(await billingHelper.previewInvoiceEmail(billId, email.trim()));
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Nie udało się przygotować podglądu e-maila.");
+    } finally {
+      setLoadingPreview(false);
+    }
   };
 
   const send = async (event) => {
@@ -107,8 +120,25 @@ function InvoiceView({ billId, startWithEmail, startInEdit, onClose }) {
               <label className="min-w-[16rem] flex-1 text-xs text-slate-500">Adres e-mail
                 <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="mt-0.5 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
               </label>
+              <button type="button" disabled={loadingPreview} onClick={showMailPreview} className={button}>{loadingPreview ? "Ładowanie…" : "Podgląd e-maila"}</button>
               <button type="submit" disabled={sending} className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{sending ? "Wysyłanie…" : "Wyślij"}</button>
             </form>
+          )}
+          {mailPreview && (
+            <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" onClick={() => setMailPreview(null)}>
+              <div className="flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
+                <div className="space-y-0.5 border-b px-4 py-3 text-sm">
+                  <p><span className="text-slate-500">Do:</span> {email.trim() || "—"}</p>
+                  <p><span className="text-slate-500">Kopia (UDW):</span> {mailPreview.copyTo || "—"}</p>
+                  <p><span className="text-slate-500">Temat:</span> <b>{mailPreview.subject}</b></p>
+                  <p><span className="text-slate-500">Załącznik:</span> {mailPreview.attachment}</p>
+                </div>
+                <iframe title="Podgląd e-maila" sandbox="" srcDoc={mailPreview.html} className="h-[28rem] w-full flex-1 border-0 bg-white" />
+                <div className="flex justify-end border-t px-4 py-2">
+                  <button type="button" className={button} onClick={() => setMailPreview(null)}>Zamknij</button>
+                </div>
+              </div>
+            </div>
           )}
           <div className="min-h-0 flex-1 bg-slate-100">
             {error ? <p className="p-6 text-sm text-rose-700">{error}</p> : url ? <iframe ref={frame} title="Podgląd faktury" src={url} className="h-full w-full border-0 bg-white" /> : <p className="p-6 text-sm text-slate-500">Ładowanie…</p>}
