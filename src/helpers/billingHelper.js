@@ -225,6 +225,11 @@ const billingHelper = {
     return response.data;
   },
 
+  previewInvoiceEmail: async (billId, email) => {
+    const response = await apiCaller("GET", `/patient-bills/${billId}/invoice/email-preview?email=${encodeURIComponent(email || "")}`);
+    return response.data?.data;
+  },
+
   sendInvoiceEmail: async (billId, email) => {
     const response = await apiCaller("POST", `/patient-bills/${billId}/invoice/send-email`, { email });
     return response.data;
