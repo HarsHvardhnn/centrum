@@ -35,7 +35,11 @@ function PatientPicker({ onPick }) {
     }, 300);
     return () => { alive = false; clearTimeout(timer); };
   }, [query]);
-  const label = (p) => (typeof p.name === "string" ? p.name : `${p.name?.first || ""} ${p.name?.last || ""}`.trim()) || p.fullName || "Pacjent";
+  const label = (p) => {
+    const name = (typeof p.name === "string" ? p.name : `${p.name?.first || ""} ${p.name?.last || ""}`.trim()) || p.fullName || "Pacjent";
+    const pesel = String(p.pesel || "").trim();
+    return pesel ? `${name} (${pesel})` : name;
+  };
   const pick = async (patient) => {
     const id = patient._id || patient.id || patient.patient_id;
     setQuery("");
