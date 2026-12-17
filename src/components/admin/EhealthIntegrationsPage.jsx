@@ -716,7 +716,7 @@ const EhealthIntegrationsPage = () => {
                 Przychodnia ma umowę z NFZ
               </label>
               <p className="text-xs text-gray-500">
-                Domyślnie wyłączone: placówka prywatna bez kontraktu, recepty refundowane wystawia lekarz na własny numer PWZ. Gdy wyłączone, oddział i numer umowy nie są wymagane ani wysyłane.
+                Domyślnie wyłączone: placówka prywatna bez umowy z NFZ. Oddział NFZ (13 – świętokrzyski) jest wysyłany zawsze, numer umowy tylko gdy placówka ma umowę.
               </p>
               <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {[["nfzDepartment", "Oddział NFZ (01–16)", "np. 07"], ["nfzContract", "Numer umowy z NFZ", "np. 01-06-02336-20-03/06"]].map(([key, label, ph]) => (
@@ -724,7 +724,7 @@ const EhealthIntegrationsPage = () => {
                     {label}
                     <input
                       type="text"
-                      disabled={envForm.org?.hasNfz !== "true"}
+                      disabled={key === "nfzContract" && envForm.org?.hasNfz !== "true"}
                       value={envForm.org?.[key] || ""}
                       placeholder={ph}
                       onChange={(e) => setEnvForm({ ...envForm, org: { ...(envForm.org || {}), [key]: e.target.value } })}
