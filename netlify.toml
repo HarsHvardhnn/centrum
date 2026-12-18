@@ -5,3 +5,9 @@
 
 [build.environment]
   VITE_REACT_APP_API_BASE_URL = "https://centrum-be.onrender.com/"
+
+# This is a test server: never to be indexed by search engines.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
