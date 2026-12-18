@@ -1395,7 +1395,7 @@ const BillingManagement = () => {
                 </button>
               </>
               )}
-              {user?.role === "admin" && (
+              {(user?.role === "admin" || user?.role === "receptionist") && (
                 <button
                   type="button"
                   onClick={() => setShowNewInvoice(true)}
