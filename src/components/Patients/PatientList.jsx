@@ -36,6 +36,7 @@ import { translateStatus, getStatusStyle, getVisitMode, getVisitModeLabel, getVi
 import BillingConfirmationModal from "../Billing/BillingConfirmationModal";
 import { FormProvider, useFormContext } from "../../context/SubStepFormContext";
 import PatientStepForm from "../SubComponentForm/PatientStepForm";
+import PatientKioskCorrectionPanel from "../admin/PatientKioskCorrectionPanel";
 import patientService from "../../helpers/patientHelper";
 import RescheduleModal from "../Dashboard/RescheduleModal";
 import BulkDeleteByIdsDialog from "../admin/BulkDeleteByIdsDialog";
@@ -2726,6 +2727,19 @@ function PatientStepFormWrapper({
       isEditMode={isEditMode}
       currentPatientId={currentPatientId}
       completedSteps={completedSteps}
+      footerCenter={
+        isEditMode && currentPatientId ? (
+          <PatientKioskCorrectionPanel
+            compact
+            patientId={currentPatientId}
+            onCompleted={() => {
+              toast.success(
+                "Pacjent zaktualizował dane na tablecie. Odśwież formularz, aby zobaczyć zmiany."
+              );
+            }}
+          />
+        ) : null
+      }
     />
   );
 }
