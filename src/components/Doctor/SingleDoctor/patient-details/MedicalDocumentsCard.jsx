@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { CloudUpload, ChevronDown, X } from "lucide-react";
+import { CloudUpload, ChevronDown, X, Smartphone } from "lucide-react";
 import { apiCaller } from "../../../../utils/axiosInstance";
 import { toast } from "sonner";
+import PhoneUploadDialog from "./PhoneUploadDialog";
 
 const DOC_TYPES = [
   "Wynik badania laboratoryjnego",
@@ -24,6 +25,7 @@ const MedicalDocumentsCard = ({ appointmentId, onSuccess }) => {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [dragOver, setDragOver] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
 
   const handleFileChange = (e) => {
     const f = e.target.files?.[0];
@@ -92,6 +94,15 @@ const MedicalDocumentsCard = ({ appointmentId, onSuccess }) => {
       {!collapsed && (
         <div className="px-5 pb-5 space-y-4">
           {error && <p className="text-sm text-red-600">{error}</p>}
+          {appointmentId && (
+            <button
+              type="button"
+              onClick={() => setPhoneOpen(true)}
+              className="w-full inline-flex items-center justify-center gap-2 py-2 px-4 border border-teal-600 text-teal-700 rounded text-sm font-medium hover:bg-teal-50"
+            >
+              <Smartphone size={16} /> Prześlij z telefonu (kod QR)
+            </button>
+          )}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Nazwa dokumentu</label>
@@ -162,6 +173,9 @@ const MedicalDocumentsCard = ({ appointmentId, onSuccess }) => {
             </button>
           </form>
         </div>
+      )}
+      {phoneOpen && (
+        <PhoneUploadDialog appointmentId={appointmentId} onClose={() => setPhoneOpen(false)} onChanged={() => onSuccess?.()} />
       )}
     </div>
   );

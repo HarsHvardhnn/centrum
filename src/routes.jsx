@@ -72,6 +72,7 @@ import EhealthIntegrationsPage from "./components/admin/EhealthIntegrationsPage"
 import WebsiteBookingPage from "./components/admin/WebsiteBookingPage";
 import EhealthHistoryPage from "./components/ehealth/EhealthHistoryPage";
 import KioskApp from "./components/Kiosk/KioskApp";
+import PhoneUploadPage from "./components/PhoneUpload/PhoneUploadPage";
 
 // Protected image route component
 const ProtectedImage = () => {
@@ -155,6 +156,11 @@ function MainLayout() {
 }
 
 const routes = createBrowserRouter([
+  // Doctor's phone: documents for one visit (QR code + PIN). Outside every login guard on purpose.
+  {
+    path: "/przeslij/:token",
+    element: <PhoneUploadPage />,
+  },
   // Root route - redirects to login
   {
     path: "/",
