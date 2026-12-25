@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { FileText, Plus, Eye, Printer, Pencil, User, X, Upload, Trash2, Share2 } from "lucide-react";
+import { FileText, Plus, Eye, Printer, Pencil, User, X, Upload, Trash2, Share2, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { useUser } from "../../../../context/userContext";
 import clinicDocumentsHelper from "../../../../helpers/clinicDocumentsHelper";
@@ -8,6 +8,7 @@ import { OrderDetailsDialog } from "../../../Dashboard/InternalOrdersPanel";
 import patientService from "../../../../helpers/patientHelper";
 import { apiCaller } from "../../../../utils/axiosInstance";
 import ClinicTemplatePicker from "./ClinicTemplatePicker";
+import PhoneUploadDialog from "./PhoneUploadDialog";
 import ClinicDocumentSheet, { ClinicSheetPdfView, initialFieldValue, printClinicSheet } from "../../../ehealth/ClinicDocumentSheet";
 
 const UPLOAD_TYPES = [
@@ -473,6 +474,7 @@ const VisitClinicDocuments = ({ visitId, patientId, patient, doctorName, doctorT
   const [patientSaveBusy, setPatientSaveBusy] = useState(false);
   const [renameField, setRenameField] = useState(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [cardPreview, setCardPreview] = useState(null);
   const [incoming, setIncoming] = useState([]);
@@ -802,6 +804,11 @@ const VisitClinicDocuments = ({ visitId, patientId, patient, doctorName, doctorT
         <button type="button" onClick={() => setUploadOpen(true)} className="h-10 px-3 rounded-lg border border-[#1b766a] bg-white text-[#1b766a] text-sm font-semibold inline-flex items-center gap-1.5">
           <Upload size={16} /> Dodaj plik
         </button>
+        {visitId && (
+          <button type="button" onClick={() => setPhoneOpen(true)} title="Prześlij dokumenty z telefonu (kod QR)" className="h-10 px-3 rounded-lg border border-[#1b766a] bg-white text-[#1b766a] text-sm font-semibold inline-flex items-center gap-1.5">
+            <Smartphone size={16} /> Z telefonu
+          </button>
+        )}
         {canShare && (
           <button type="button" onClick={openOrderForm} className="h-10 px-3 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-semibold">
             Zleć badanie
@@ -995,6 +1002,10 @@ const VisitClinicDocuments = ({ visitId, patientId, patient, doctorName, doctorT
 
       {uploadOpen && (
         <UploadVisitFileDialog busy={uploading} onClose={() => !uploading && setUploadOpen(false)} onSubmit={uploadFile} />
+      )}
+
+      {phoneOpen && (
+        <PhoneUploadDialog appointmentId={visitId} onClose={() => setPhoneOpen(false)} onChanged={() => onReportsChanged?.()} />
       )}
 
       {sharedPreview && (
